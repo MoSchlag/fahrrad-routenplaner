@@ -117,6 +117,7 @@ ol.turns small{display:block;color:var(--mute)}
 #status{top:calc(64px + env(safe-area-inset-top))}
 .leaflet-top{top:env(safe-area-inset-top)}
 @media(pointer:coarse){.via{width:24px;height:24px;border-width:5px}.wp{width:34px;height:34px;font-size:15px}.seg button,.maps button,button.b{min-height:44px}.saved button{min-width:44px;min-height:44px}}
+@media(pointer:coarse) and (min-width:801px){#panel{padding-top:max(52px,env(safe-area-inset-top))}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -381,7 +382,42 @@ async function serverProfile(name=profile){
   return (await pidP[name])||P.fallback;
 }
 
+// ---------- Eigene Verbindungen ----------
+// Wege, die es gibt, die in den Kartendaten des Routing-Dienstes aber noch fehlen.
+// Kann gelöscht werden, sobald OpenStreetMap sie als fertig führt.
+const EIGENE=[
+  {name:'Unterführung Sterkrader Straße (Barmingholten)', pts:[[51.548424,6.7808359],[51.548378,6.7805595],[51.5485319,6.7802447],[51.548538,6.7802034],[51.5485292,6.7801849],[51.5485104,6.7801775],[51.5484931,6.7801991],[51.5482682,6.7806817],[51.5482514,6.7806616],[51.5481174,6.780502],[51.5481055,6.7804879],[51.5483058,6.7800294],[51.5481351,6.7802626],[51.5479314,6.7806581],[51.5479339,6.780899]]}
+];
+function joinLegs(x,e,y){
+  const mid=e.map(p=>[p[0],p[1],null]), pts=[...x.pts,...mid,...y.pts];
+  const e0=x.pts[x.pts.length-1][2], n=mid.length;
+  mid.forEach((p,i)=>{p[2]=e0==null||y.pts[0][2]==null?null:Math.round(e0+(y.pts[0][2]-e0)*(i+1)/(n+1))});
+  const cd=[0]; for(let k=1;k<pts.length;k++) cd.push(cd[k-1]+hav(pts[k-1],pts[k]));
+  const extra=cd[x.pts.length+n]-cd[x.pts.length-1], off=x.pts.length+n;
+  return {pts, cd,
+    cls:[...x.cls,...new Array(n+1).fill('rad'),...y.cls],
+    scls:[...x.scls,...new Array(n+1).fill('unbekannt'),...y.scls],
+    hints:[...x.hints,...y.hints.map(h=>({...h,i:h.i+off}))],
+    dist:x.dist+extra+y.dist, up:x.up+y.up, time:x.time+extra/4+y.time, cost:x.cost+extra*1.2+y.cost};
+}
 async function fetchLeg(a,b,retry=true,nogos=''){
+  let best=await fetchLegBase(a,b,retry,nogos);
+  if(nogos) return best;
+  const A=[a.lat,a.lng], B=[b.lat,b.lng], at=q=>({lat:q[0],lng:q[1]});
+  for(const v of EIGENE){
+    const n=v.pts.length-1;
+    const p=hav(A,v.pts[0])+hav(v.pts[n],B) <= hav(A,v.pts[n])+hav(v.pts[0],B) ? v.pts : [...v.pts].reverse();
+    // kann nur lohnen, wenn schon die Luftlinie darüber kürzer ist als die bisherige Strecke
+    if(hav(A,p[0])+hav(p[0],p[n])+hav(p[n],B)>=best.dist) continue;
+    try{
+      const x=await fetchLegBase(a,at(p[0])), y=await fetchLegBase(at(p[n]),b);
+      if(x.pts.length && y.pts.length){const l=joinLegs(x,p,y); if(l.cost<best.cost) best=l}
+    }catch{}
+  }
+  return best;
+}
+
+async function fetchLegBase(a,b,retry=true,nogos=''){
   const prof=await serverProfile();
   const gravel=noGravel && prof.startsWith('custom_');
   const key=`${prof}|${gravel}|${a.lat.toFixed(6)},${a.lng.toFixed(6)}|${b.lat.toFixed(6)},${b.lng.toFixed(6)}|${nogos}`;
@@ -414,15 +450,16 @@ async function fetchLeg(a,b,retry=true,nogos=''){
       hints:(f.properties.voicehints||[]).map(v=>({i:v[0],cmd:v[1],exit:v[2],ang:v[4]})),
       dist:+f.properties['track-length']||0,
       up:+f.properties['filtered ascend']||0,
-      time:+f.properties['total-time']||0
+      time:+f.properties['total-time']||0,
+      cost:+f.properties.cost||0
     };
   })();
   cache.set(key,p);
   return p.catch(e=>{
     cache.delete(key);
     // hinterlegtes Profil abgelaufen? neu hochladen und nochmal versuchen
-    if(retry && prof===pid[profile] && (!e.message.trim() || /profile|not found/i.test(e.message))){pid[profile]=null; uploadProfile(profile); return fetchLeg(a,b,false,nogos)}
-    if(nogos && !/retry later|watchdog/i.test(e.message)) return fetchLeg(a,b,retry,'');
+    if(retry && prof===pid[profile] && (!e.message.trim() || /profile|not found/i.test(e.message))){pid[profile]=null; uploadProfile(profile); return fetchLegBase(a,b,false,nogos)}
+    if(nogos && !/retry later|watchdog/i.test(e.message)) return fetchLegBase(a,b,retry,'');
     throw e;
   });
 }
