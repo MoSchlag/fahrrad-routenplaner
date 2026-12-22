@@ -1,0 +1,23 @@
+RADROUTE FÜR DEN MAC
+
+Läuft ab macOS 12, auf Macs mit Apple-Chip und mit Intel.
+
+INSTALLIEREN
+1. "Radroute" in diesem Fenster auf den Ordner "Applications" (Programme) ziehen.
+2. Radroute im Ordner "Programme" öffnen.
+
+BEIM ERSTEN START
+Der Mac meldet, dass er die App nicht überprüfen konnte. Das liegt daran,
+dass sie nicht bei Apple angemeldet ist. So geht es weiter:
+1. Die Meldung mit "Fertig" schließen (nicht in den Papierkorb legen).
+2. Systemeinstellungen > "Datenschutz & Sicherheit" öffnen.
+3. Ganz nach unten scrollen. Bei "Radroute" auf "Dennoch öffnen" klicken.
+4. Mit dem Mac-Passwort bestätigen.
+Das ist nur einmal nötig. Auf älteren Macs (bis macOS 14) reicht auch:
+Rechtsklick auf Radroute > "Öffnen" > "Öffnen".
+
+Nur öffnen, wenn du die Datei von jemandem hast, dem du vertraust.
+
+GUT ZU WISSEN
+Zum Planen wird Internet gebraucht. Neue Fassungen kommen von selbst.
+Gemerkte Routen bleiben auf dem jeweiligen Mac.

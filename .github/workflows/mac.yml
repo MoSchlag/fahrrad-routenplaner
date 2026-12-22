@@ -1,0 +1,32 @@
+name: Mac-App
+on:
+  push:
+    branches: [main, claude/mac-app]
+    paths: ['mac/**', '.github/workflows/mac.yml']
+permissions:
+  contents: write
+jobs:
+  mac:
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - run: mac/build.sh
+      - name: Selbsttest
+        run: |
+          hdiutil attach -nobrowse -readonly -mountpoint /tmp/r mac/build/Radroute.dmg >/dev/null
+          ls -la /tmp/r; lipo -archs /tmp/r/Radroute.app/Contents/MacOS/Radroute
+          cp -R /tmp/r/Radroute.app /tmp/Radroute.app
+          for m in online offline; do
+            echo "== $m"
+            RADROUTE_TEST=$m RADROUTE_BILD=/tmp/$m.jpg perl -e 'alarm 90; exec @ARGV' /tmp/Radroute.app/Contents/MacOS/Radroute 2>&1 | tee /tmp/$m.txt | grep TEST || true
+            grep -q 'TEST Route: [0-9].* km' /tmp/$m.txt || { tail -20 /tmp/$m.txt; exit 1; }
+          done
+          sips -Z 900 /tmp/online.jpg --out /tmp/k.jpg >/dev/null; echo "BILD $(base64 -i /tmp/k.jpg | tr -d '\n')"
+      - name: Veröffentlichen
+        if: github.ref == 'refs/heads/main'
+        env: {GH_TOKEN: '${{ github.token }}'}
+        run: |
+          V=v$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' mac/Info.plist)
+          gh release view $V >/dev/null 2>&1 || gh release create $V --title "Radroute für Mac ${V#v}" --notes-file "mac/Zuerst lesen.txt"
+          gh release upload $V mac/build/Radroute.dmg --clobber

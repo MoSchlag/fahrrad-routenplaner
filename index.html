@@ -38,7 +38,7 @@ input:focus,select:focus{outline:2px solid var(--acc);border-color:transparent;b
 .cmp{display:none;margin-top:8px;padding:10px 12px;border:1px solid var(--line);border-radius:9px;font-size:14px}
 .cmp.on{display:block}
 .cmp b{display:flex;align-items:center;gap:8px}
-.cmp b i{width:26px;height:8px;border-radius:4px;background:#d6336c;opacity:.5;flex:none}
+.cmp b i{width:26px;height:8px;border-radius:4px;background:#7b2ff2;opacity:.5;flex:none}
 .cmp small{display:block;color:var(--mute);font-size:13px;margin:2px 0 8px}
 .chk{display:flex;align-items:center;gap:8px;font-size:14px;margin-top:8px;cursor:pointer}
 .chk input{width:18px;height:18px;accent-color:var(--acc);flex:none}
@@ -610,7 +610,7 @@ async function showCompare(){
   const box=$('cmpOut'); box.classList.add('on');
   if(res.some(l=>l.err)){box.innerHTML='<small style="margin:0">Die Vergleichsroute ließ sich gerade nicht berechnen. Bitte gleich nochmal versuchen.</small>'; return}
   cmpLayer.clearLayers();
-  for(const l of res) L.polyline(l.pts.map(p=>[p[0],p[1]]),{color:'#d6336c',weight:10,opacity:.45,interactive:false}).addTo(cmpLayer).bringToBack();
+  for(const l of res) L.polyline(l.pts.map(p=>[p[0],p[1]]),{color:'#7b2ff2',weight:10,opacity:.5,interactive:false}).addTo(cmpLayer).bringToBack();
   const sum=(a,k)=>a.reduce((x,l)=>x+l[k],0);
   const rad=a=>{let t=0,q=0; for(const l of a) l.cls.forEach((c,k)=>{const d=l.cd[k+1]-l.cd[k]; t+=d; if(c==='rad') q+=d}); return t?Math.round(q/t*100):0};
   const dk=sum(res,'dist')-sum(main,'dist');
@@ -879,6 +879,7 @@ $('bPrint').onclick=()=>{
   <body><h1>${esc(name)}</h1><p>${$('vDist').textContent} · ${$('vTime').textContent} · ${$('vUp').textContent} Anstieg</p><table>
   ${turns.map(x=>`<tr><td>${km1(x.d)} km</td><td>${esc(x.t)}${x.sub?`<br><small>${esc(x.sub)}</small>`:''}</td></tr>`).join('')}
   </table><script>print()<\/script></body></html>`;
+  if(window.webkit?.messageHandlers?.radroute){window.webkit.messageHandlers.radroute.postMessage({art:'drucken',text:html}); return}
   const w=window.open('','_blank');
   if(w){w.document.write(html); w.document.close()} else status('Bitte Pop-ups für diese Seite erlauben.',4000);
 };
@@ -1214,7 +1215,10 @@ function gpxFrom(name,pts){
     pts.map(p=>`<trkpt lat="${p[0].toFixed(6)}" lon="${p[1].toFixed(6)}">${p[2]!=null?`<ele>${p[2]}</ele>`:''}</trkpt>`).join('\n')+
     `\n</trkseg></trk>\n</gpx>\n`;
 }
+// In der Mac-App übernimmt das Programm Speichern und Drucken
+const MAC=window.webkit?.messageHandlers?.radroute;
 function downloadGpx(name,gpx){
+  if(MAC){MAC.postMessage({art:'speichern',name:name.replace(/[^\wäöüÄÖÜß .-]/g,'-')+'.gpx',text:gpx}); return}
   const a=document.createElement('a');
   a.href=URL.createObjectURL(new Blob([gpx],{type:'application/gpx+xml'}));
   a.download=name.replace(/[^\wäöüÄÖÜß .-]/g,'-')+'.gpx';
@@ -1224,7 +1228,7 @@ async function shareGpx(name,gpx){
   const note=$('garminNote');
   if(!gpx){status('Noch keine Route vorhanden.',2500); return}
   const file=new File([gpx],name.replace(/[^\wäöüÄÖÜß .-]/g,'-')+'.gpx',{type:'application/gpx+xml'});
-  if(navigator.canShare?.({files:[file]})){
+  if(!MAC && navigator.canShare?.({files:[file]})){
     // iPad/iPhone bieten Garmin Connect erst an, wenn die Datei aus „Dateien“ geteilt wird
     if(TOUCH){
       note.innerHTML='<b>So kommt die Route zu Garmin</b>1. „In Dateien sichern“ wählen.<br>2. App „Dateien“ öffnen und lange auf die Route drücken.<br>3. „Teilen“, dann „Connect“ und „Speichern“.<br>4. In Garmin Connect die Strecke an dein Gerät senden.';
@@ -1234,7 +1238,7 @@ async function shareGpx(name,gpx){
     catch(e){if(e.name==='AbortError'){if(TOUCH) note.scrollIntoView({block:'center'}); return}}
   }
   downloadGpx(name,gpx);
-  status('Als GPX gespeichert.',3000);
+  if(!MAC) status('Als GPX gespeichert.',3000);
   note.innerHTML='<b>Route als GPX gespeichert</b>Die Datei kannst du in Garmin Connect unter „Strecken“ importieren.';
   note.classList.add('on');
 }
