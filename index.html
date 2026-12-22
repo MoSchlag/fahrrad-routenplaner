@@ -91,6 +91,14 @@ ol.turns small{display:block;color:var(--mute)}
 .pois li:hover{background:#eef7f1}
 .pois b{font-variant-numeric:tabular-nums;color:var(--mute);font-weight:600}
 .pois small{display:block;color:var(--mute)}
+.days{list-style:none;margin:10px 0 0;padding:0}
+.days li{padding:10px 0;border-top:1px solid var(--line)}
+.days .dh{display:flex;gap:8px;align-items:baseline;justify-content:space-between}
+.days .dh b{font-size:16px}
+.days small{display:block;color:var(--mute);font-size:13px}
+.days .dr{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.days label{display:block;font-size:13px;font-weight:600;margin-top:8px}
+.nacht{background:#16201a;color:#fff;border:2px solid #fff;border-radius:14px;padding:3px 9px;font-weight:700;font-size:12px;white-space:nowrap;box-shadow:0 2px 6px #0006;width:max-content;transform:translate(-50%,-50%)}
 .pchk{display:grid;grid-template-columns:1fr 1fr;gap:2px 8px}
 .pchk i{display:inline-block;width:12px;height:12px;border-radius:50%;flex:none}
 .wind{display:grid;grid-template-columns:64px 1fr;gap:10px;align-items:center;margin:10px 0}
@@ -185,6 +193,17 @@ ol.turns small{display:block;color:var(--mute)}
     <canvas id="ele"></canvas>
     <div class="glegend" id="glegend"></div>
   </div>
+
+  <details class="box" id="boxDays">
+    <summary>Mehrere Tage <em id="daysSum"></em></summary>
+    <div>
+      <div class="lrow"><label for="nDays">Anzahl Tage</label><input type="number" id="nDays" min="2" max="30" step="1" value="3" inputmode="numeric"><span></span></div>
+      <button class="b p w" id="bDays">Tour aufteilen</button>
+      <small class="hint">Teilt die fertige Route in etwa gleich lange Tage. Jeder Tag endet in einem Dorf oder einer Stadt.</small>
+      <ol class="days" id="days"></ol>
+      <button class="b w" id="bDaysOff" hidden>Aufteilung entfernen</button>
+    </div>
+  </details>
 
   <details class="box" id="boxWind">
     <summary>Wind &amp; Wetter <em id="windSum"></em></summary>
@@ -490,7 +509,7 @@ function nogosFor(i,done){
 
 async function route(){
   const id=++reqId;
-  if(wps.length<2){legs=[]; draw(); return}
+  if(wps.length<2){legs=[]; draw(); daysRouteChanged(); return}
   status('Route wird berechnet …');
   const leg=(i,ng)=>fetchLeg(wps[i],wps[i+1],true,ng).then(v=>v,e=>({err:e,a:wps[i],b:wps[i+1]}));
   const idx=wps.slice(1).map((_,i)=>i);
@@ -758,14 +777,41 @@ $('bPrint').onclick=()=>{
 const POI={
   einkehr:{name:'Café, Eis, Gasthaus', col:'#d9480f', l:'C', f:['["amenity"~"^(cafe|ice_cream|biergarten|restaurant)$"]'],
            kind:t=>({cafe:'Café',ice_cream:'Eisdiele',biergarten:'Biergarten',restaurant:'Gasthaus'})[t.amenity]},
-  baecker:{name:'Bäckerei',            col:'#b08900', l:'B', f:['["shop"~"^(bakery|pastry)$"]'], kind:()=> 'Bäckerei'},
+  baecker:{name:'Bäckerei',            col:'#b08900', l:'B', f:['["shop"~"^(bakery|pastry)$"]'], kind:t=>/^(bakery|pastry)$/.test(t.shop||'')?'Bäckerei':''},
+  kiosk:  {name:'Trinkhalle, Kiosk',   col:'#9c36b5', l:'K', f:['["shop"="kiosk"]','["amenity"="kiosk"]'], kind:t=>t.shop==='kiosk'||t.amenity==='kiosk'?'Trinkhalle / Kiosk':''},
   rast:   {name:'Rast, Wasser, WC',    col:'#1c7ed6', l:'R', f:['["tourism"~"^(picnic_site|viewpoint)$"]','["amenity"~"^(shelter|drinking_water|toilets)$"]'],
            kind:t=>({picnic_site:'Rastplatz',viewpoint:'Aussichtspunkt'})[t.tourism]||({shelter:'Schutzhütte',drinking_water:'Trinkwasser',toilets:'Toilette'})[t.amenity]},
   rad:    {name:'Fahrradladen & Reparatur', col:'#2b8a3e', l:'F', f:['["shop"="bicycle"]','["amenity"="bicycle_repair_station"]'],
            kind:t=>t.shop==='bicycle'?'Fahrradladen':'Reparaturstation'}
 };
 const OVERPASS=['https://overpass-api.de/api/interpreter','https://overpass.private.coffee/api/interpreter','https://overpass.kumi.systems/api/interpreter','https://maps.mail.ru/osm/tools/overpass/api/interpreter'];
-let poiCats=store.get('rp_poiCats',{einkehr:true,baecker:true,rast:true,rad:true});
+let poiCats={einkehr:true,baecker:true,kiosk:true,rast:true,rad:true,...store.get('rp_poiCats',{})};
+// Bushäuschen, Privates und dauerhaft Geschlossenes gehört nicht in die Liste
+function poiOk(t){
+  if(t.amenity==='shelter' && /^(public_transport|field_shelter)$/.test(t.shelter_type||'')) return false;
+  if(t.amenity==='shelter' && (t.highway==='bus_stop' || t.public_transport)) return false;
+  if(/^(private|no)$/.test(t.access||'')) return false;
+  if(/^(closed|off)\b/i.test((t.opening_hours||'').trim())) return false;
+  if(t.disused==='yes' || t.abandoned==='yes' || t.vending==='yes') return false;
+  return true;
+}
+async function overpass(q,alive,label,max=7){
+  // Overpass ist oft ausgelastet: mit wachsenden Pausen erneut versuchen, dann Ausweich-Server
+  const tries=[[OVERPASS[0],0],[OVERPASS[1],0],[OVERPASS[0],3],[OVERPASS[2],0],[OVERPASS[0],6],[OVERPASS[3],0],[OVERPASS[0],12]];
+  status(label);
+  for(const [n,[u,wait]] of tries.slice(0,max).entries()){
+    if(!alive()) return null;
+    if(wait){status(`Ortssuche: Dienst ist voll, neuer Versuch in ${wait} s …`); await new Promise(r=>setTimeout(r,wait*1000)); status(`${label} (Versuch ${n+1})`)}
+    try{
+      const r=await fetch(u,{method:'POST',body:'data='+encodeURIComponent(q),headers:{'Content-Type':'application/x-www-form-urlencoded'},signal:AbortSignal.timeout(50000)});
+      if(!r.ok) continue;
+      const txt=await r.text(); if(txt[0]!=='{') continue;
+      const j=JSON.parse(txt); if(/error/i.test(j.remark||'')) continue;
+      return j;
+    }catch{}
+  }
+  return null;
+}
 let poiOn=false, poiSig='', poiList=[], poiT=null;
 $('poiCats').innerHTML=Object.entries(POI).map(([k,c])=>`<label class="chk"><input type="checkbox" data-c="${k}" ${poiCats[k]?'checked':''}><i style="background:${c.col}"></i>${c.name}</label>`).join('');
 $('poiCats').addEventListener('change',e=>{const k=e.target.dataset.c; if(!k) return; poiCats[k]=e.target.checked; store.set('rp_poiCats',poiCats); if(poiOn) findPois(true)});
@@ -786,20 +832,8 @@ async function findPois(force){
   if(!force && sig===poiSig) return;
   poiSig=sig; poiOn=true;
   const q=`[out:json][timeout:40];(${cats.flatMap(k=>POI[k].f).map(f=>`nwr${f}(around:300,${line});`).join('')});out center tags 500;`;
-  $('bPoi').disabled=true; status('Suche Einkehr entlang der Route …');
-  let data=null;
-  // Overpass ist oft ausgelastet: mit wachsenden Pausen erneut versuchen, dann Ausweich-Server
-  const tries=[[OVERPASS[0],0],[OVERPASS[1],0],[OVERPASS[0],3],[OVERPASS[2],0],[OVERPASS[0],6],[OVERPASS[3],0],[OVERPASS[0],12]];
-  for(const [n,[u,wait]] of tries.entries()){
-    if(sig!==poiSig) break;
-    if(wait){status(`Ortssuche: Dienst ist voll, neuer Versuch in ${wait} s …`); await new Promise(r=>setTimeout(r,wait*1000)); status(`Suche Einkehr entlang der Route … (Versuch ${n+1})`)}
-    try{
-      const r=await fetch(u,{method:'POST',body:'data='+encodeURIComponent(q),headers:{'Content-Type':'application/x-www-form-urlencoded'}});
-      if(!r.ok) continue;
-      const txt=await r.text(); if(txt[0]!=='{') continue;
-      data=JSON.parse(txt); break;
-    }catch{}
-  }
+  $('bPoi').disabled=true;
+  const data=await overpass(q,()=>sig===poiSig,'Suche Einkehr entlang der Route …');
   $('bPoi').disabled=false;
   if(sig!==poiSig) return;
   if(!data){status('Der Dienst für Orte (Overpass) ist gerade überlastet – später nochmal versuchen.',5000); return}
@@ -807,13 +841,15 @@ async function findPois(force){
   poiList=[];
   for(const el of data.elements||[]){
     const t=el.tags||{}, lat=el.lat??el.center?.lat, lng=el.lon??el.center?.lon;
-    if(lat==null) continue;
+    if(lat==null || !poiOk(t)) continue;
     const cat=cats.find(k=>POI[k].kind(t));
     if(!cat) continue;
     let best=samp[0], bd=Infinity;
     for(const s of samp){const d=hav([lat,lng],[s.lat,s.lng]); if(d<bd){bd=d; best=s}}
     poiList.push({lat,lng,cat,kind:POI[cat].kind(t),name:t.name||'',open:t.opening_hours||'',d:best.d,off:bd});
   }
+  // gleicher Ort als Punkt und als Gebäude eingetragen: nur einmal zeigen
+  poiList=poiList.filter((p,i)=>!poiList.slice(0,i).some(q=>q.kind===p.kind && q.name===p.name && hav([p.lat,p.lng],[q.lat,q.lng])<60));
   poiList.sort((a,b)=>a.d-b.d);
   poiLayer.clearLayers();
   for(const p of poiList){
@@ -821,13 +857,114 @@ async function findPois(force){
     L.marker([p.lat,p.lng],{icon:L.divIcon({className:'',html:`<div class="poi" style="background:${c.col}">${c.l}</div>`,iconSize:[22,22],iconAnchor:[11,11]})})
       .bindPopup(poiHtml(p)).addTo(poiLayer);
   }
-  $('poiList').innerHTML=poiList.slice(0,150).map((p,i)=>`<li data-i="${i}"><b>${km1(p.d)} km</b><span>${esc(p.name||p.kind)}<small>${esc(p.kind)}${p.off>60?` · ${Math.round(p.off/10)*10} m abseits`:''}</small></span></li>`).join('')
+  $('poiList').innerHTML=poiList.slice(0,150).map((p,i)=>`<li data-i="${i}"><b>${km1(p.d)} km</b><span>${esc(p.name||p.kind)}<small>${esc(p.kind)}${!p.name&&/^(einkehr|baecker|kiosk)$/.test(p.cat)?' (ohne Namen, evtl. veraltet)':''}${p.off>60?` · ${Math.round(p.off/10)*10} m abseits`:''}${p.open?` · ${esc(p.open)}`:''}</small></span></li>`).join('')
     || '<li><b></b><span>Nichts gefunden.</span></li>';
   $('poiSum').textContent=poiList.length?`${poiList.length} Orte`:'';
 }
 function poiHtml(p){return `<b>${esc(p.name||p.kind)}</b><br>${esc(p.kind)} · bei km ${km1(p.d)}${p.open?`<br><small>Geöffnet: ${esc(p.open)}</small>`:''}`}
 $('bPoi').onclick=()=>findPois(true);
 $('poiList').addEventListener('click',e=>{const li=e.target.closest('li[data-i]'); if(!li) return; const p=poiList[+li.dataset.i]; focusOn(p.lat,p.lng,poiHtml(p))});
+
+// ---------- Tagesetappen ----------
+const dayLayer=L.layerGroup().addTo(map);
+let days=null, dayRun=0;          // {n,sig,stops:[{i,d,name,cand:[…]}]}
+function flatRoute(){
+  const pts=[], cd=[], up=[], tm=[]; let d=0, u=0, t=0;
+  for(const l of okLegs()){
+    let raw=0; const ru=l.pts.map((p,k)=>{if(k&&p[2]!=null&&l.pts[k-1][2]!=null) raw+=Math.max(0,p[2]-l.pts[k-1][2]); return raw});
+    const len=l.cd[l.cd.length-1]||1;
+    l.pts.forEach((p,k)=>{pts.push(p); cd.push(d+l.cd[k]); up.push(u+(raw?ru[k]/raw*l.up:0)); tm.push(t+l.cd[k]/len*l.time)});
+    d+=l.cd[l.cd.length-1]; u+=l.up; t+=l.time;
+  }
+  return {pts,cd,up,tm,total:d};
+}
+const daySig=R=>R.pts.length<2?'':[Math.round(R.total/50),...R.pts[0].slice(0,2),...R.pts[R.pts.length-1].slice(0,2)].join();
+const idxAt=(R,d)=>{let lo=0, hi=R.cd.length-1; while(lo<hi){const m=(lo+hi)>>1; R.cd[m]<d?lo=m+1:hi=m} return lo};
+function nearestIn(R,p,from,to){
+  let b=from, bd=Infinity;
+  for(let k=from;k<=to;k++){const h=hav(p,R.pts[k]); if(h<bd){bd=h; b=k}}
+  return [b,bd];
+}
+async function splitDays(){
+  const R=flatRoute(), n=Math.round(+$('nDays').value);
+  if(R.pts.length<2){status('Erst eine Route planen.',2500); return}
+  if(!(n>=2&&n<=30)){status('Bitte 2 bis 30 Tage eingeben.',3000); return}
+  const run=++dayRun, day=R.total/n, win=Math.min(day*.3,20000);
+  const T=[...Array(n-1)].map((_,k)=>{const d=day*(k+1); return {d,a:idxAt(R,d-win),b:idxAt(R,d+win)}});
+  $('bDays').disabled=true;
+  const step=Math.max(500,win/12);
+  const q='[out:json][timeout:40];('+T.map(w=>{
+    const l=[]; for(let d=R.cd[w.a];d<=R.cd[w.b];d+=step){const p=R.pts[idxAt(R,d)]; l.push(`${p[0].toFixed(5)},${p[1].toFixed(5)}`)}
+    return `node["place"~"^(village|town)$"]["name"](around:2000,${l.join(',')});node["place"~"^(city|suburb)$"]["name"](around:3000,${l.join(',')});`;
+  }).join('')+');out;';
+  const data=await overpass(q,()=>run===dayRun,'Suche Orte für die Tagesziele …',4);
+  if(run!==dayRun) return;
+  const places=(data?.elements||[]).map(e=>({name:e.tags.name,kind:e.tags.place,lat:e.lat,lng:e.lon}));
+  const BONUS={city:2500,town:2500,village:500,suburb:0};
+  const stops=[];
+  for(const w of T){
+    let list=places;
+    if(!data){   // Ausweich: Ortsname direkt am Tagesziel erfragen
+      status('Suche Orte für die Tagesziele … (Ausweichdienst)');
+      await new Promise(r=>setTimeout(r,1100));
+      try{
+        const p=R.pts[idxAt(R,w.d)];
+        const j=await (await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&zoom=13&accept-language=de&lat=${p[0]}&lon=${p[1]}`)).json();
+        const ad=j.address||{}, name=ad.village||ad.town||ad.suburb||ad.city||ad.municipality;
+        list=name?[{name,kind:ad.town||ad.city?'town':'village',lat:+j.lat,lng:+j.lon}]:[];
+      }catch{list=[]}
+      if(run!==dayRun) return;
+    }
+    const cand=list.map(p=>{const [i,off]=nearestIn(R,[p.lat,p.lng],w.a,w.b); return {i,off,name:p.name,kind:p.kind,score:Math.abs(R.cd[i]-w.d)+1.5*off-(BONUS[p.kind]||0)}})
+      .filter(c=>c.off<(c.kind==='city'||c.kind==='suburb'?3000:2000)+(data?100:3000)).sort((x,y)=>x.score-y.score)
+      .filter((c,k,a)=>a.findIndex(z=>z.name===c.name)===k).slice(0,8);
+    const c=cand[0]||{i:idxAt(R,w.d),off:0,name:'',kind:''};
+    stops.push({...c,cand});
+  }
+  $('bDays').disabled=false; status('');
+  days={n,sig:daySig(R),stops}; store.set('rp_days',days);
+  showDays(true);
+  if(stops.some(x=>!x.name)) status('Für einen Tag wurde kein Ort in der Nähe gefunden. Dort ist nur nach Kilometern geteilt.',6000);
+}
+function dayParts(){
+  const R=flatRoute(), cut=[0,...days.stops.map(x=>x.i),R.pts.length-1], N=['Start',...days.stops.map(x=>x.name||'unterwegs'),isLoop()?'Start':'Ziel'];
+  return {R,parts:cut.slice(1).map((b,k)=>{const a=cut[k]; return {a,b,from:N[k],to:N[k+1],km:R.cd[b]-R.cd[a],up:R.up[b]-R.up[a],t:R.tm[b]-R.tm[a]}})};
+}
+function showDays(fit){
+  dayLayer.clearLayers();
+  $('bDaysOff').hidden=!days; $('daysSum').textContent=days?`${days.n} Tage`:'';
+  if(!days){$('days').innerHTML=''; return}
+  const {R,parts}=dayParts();
+  $('days').innerHTML=parts.map((p,k)=>{
+    const st=days.stops[k];
+    return `<li><div class="dh"><b>Tag ${k+1}</b><span>${km1(p.km)} km</span></div>
+      <small>${esc(p.from)} → ${esc(p.to)}</small><small>${fmtTime(p.t)} · ${Math.round(p.up)} m Anstieg</small>
+      ${st&&st.cand.length>1?`<label>Übernachten in<select data-k="${k}">${st.cand.map((c,x)=>`<option value="${x}" ${c.name===st.name?'selected':''}>${esc(c.name)} (bei km ${km1(R.cd[c.i])})</option>`).join('')}</select></label>`:''}
+      <div class="dr"><button class="b" data-z="${k}">Auf Karte zeigen</button><button class="b" data-g="${k}">Teilen / Garmin</button></div></li>`}).join('');
+  days.stops.forEach((x,k)=>{const p=R.pts[x.i];
+    L.marker([p[0],p[1]],{interactive:false,zIndexOffset:700,icon:L.divIcon({className:'',html:`<div class="nacht">Ende Tag ${k+1}${x.name?': '+esc(x.name):''}</div>`,iconSize:[0,0]})}).addTo(dayLayer)});
+  if(fit) map.fitBounds(R.pts.map(p=>[p[0],p[1]]),{padding:[50,50]});
+}
+function daysRouteChanged(){
+  if(!days||dragging||legs.some(l=>l.err)) return;
+  const R=flatRoute();
+  if(daySig(R)===days.sig){if(!dayLayer.getLayers().length) showDays(); return}
+  dayRun++; $('bDays').disabled=false; days=null; store.set('rp_days',null); showDays();
+  if(R.pts.length>1) status('Route geändert. Bitte die Tage neu aufteilen.',4000);
+}
+$('bDays').onclick=()=>splitDays();
+$('bDaysOff').onclick=()=>{dayRun++; days=null; store.set('rp_days',null); showDays()};
+$('days').addEventListener('change',e=>{
+  const k=e.target.dataset.k; if(k==null) return;
+  const st=days.stops[+k]; Object.assign(st,st.cand[+e.target.value]); store.set('rp_days',days); showDays();
+});
+$('days').addEventListener('click',e=>{
+  const b=e.target.closest('button'); if(!b) return;
+  const {R,parts}=dayParts(), k=+(b.dataset.z??b.dataset.g), p=parts[k], seg=R.pts.slice(p.a,p.b+1);
+  if(b.dataset.z!=null) map.fitBounds(seg.map(q=>[q[0],q[1]]),{padding:[40,40]});
+  else{const n=`${$('rName').value.trim()||'Radtour'} Tag ${k+1} ${p.from} - ${p.to}`.slice(0,100); shareGpx(n,gpxFrom(n,seg))}
+});
+{ const d=store.get('rp_days',null); if(d&&d.stops){days=d; $('nDays').value=d.n; $('bDaysOff').hidden=false; $('daysSum').textContent=`${d.n} Tage`} }
 
 // ---------- Wind & Wetter ----------
 let wx=null;            // Antwort von Open-Meteo
@@ -894,6 +1031,7 @@ $('wTime').addEventListener('change',()=>{ if(wx) showWind() });
 
 // nach jeder neuen Route: Wind neu bewerten, Orte ggf. nachladen
 function routeChanged(){
+  daysRouteChanged();
   if(wx) showWind();
   if(poiOn){clearTimeout(poiT); poiT=setTimeout(()=>findPois(false),2500)}
 }
@@ -952,33 +1090,36 @@ function routeName(){
   return ($('rName').value.trim() || `Radroute ${new Date().toLocaleDateString('de-DE')} ${km1(okLegs().reduce((s,l)=>s+l.dist,0))} km`).slice(0,100);
 }
 function gpxText(name){
-  const pts=okLegs().flatMap(l=>l.pts);
+  return gpxFrom(name,okLegs().flatMap(l=>l.pts));
+}
+function gpxFrom(name,pts){
   if(pts.length<2) return null;
   const x=s=>String(s).replace(/[<>&"]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;'}[c]));
   return `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Fahrrad-Routenplaner" xmlns="http://www.topografix.com/GPX/1/1">\n<metadata><name>${x(name)}</name></metadata>\n<trk><name>${x(name)}</name><type>cycling</type><trkseg>\n`+
     pts.map(p=>`<trkpt lat="${p[0].toFixed(6)}" lon="${p[1].toFixed(6)}">${p[2]!=null?`<ele>${p[2]}</ele>`:''}</trkpt>`).join('\n')+
     `\n</trkseg></trk>\n</gpx>\n`;
 }
-$('bGpx').onclick=()=>{
-  const name=routeName(), gpx=gpxText(name);
-  if(!gpx){status('Noch keine Route vorhanden.',2500); return}
+function downloadGpx(name,gpx){
   const a=document.createElement('a');
   a.href=URL.createObjectURL(new Blob([gpx],{type:'application/gpx+xml'}));
   a.download=name.replace(/[^\wäöüÄÖÜß .-]/g,'-')+'.gpx';
   document.body.appendChild(a); a.click(); a.remove();
-};
-$('bGarmin').onclick=async()=>{
-  const name=routeName(), gpx=gpxText(name), note=$('garminNote');
+}
+async function shareGpx(name,gpx){
+  const note=$('garminNote');
   if(!gpx){status('Noch keine Route vorhanden.',2500); return}
   const file=new File([gpx],name.replace(/[^\wäöüÄÖÜß .-]/g,'-')+'.gpx',{type:'application/gpx+xml'});
   if(navigator.canShare?.({files:[file]})){
     try{await navigator.share({files:[file],title:name}); return}
     catch(e){if(e.name==='AbortError') return}
   }
-  $('bGpx').click();
+  downloadGpx(name,gpx);
+  status('Als GPX gespeichert.',3000);
   note.innerHTML='<b>Route als GPX gespeichert</b>Die Datei kannst du in Garmin Connect unter „Strecken“ importieren.';
   note.classList.add('on');
-};
+}
+$('bGpx').onclick=()=>{const n=routeName(), g=gpxText(n); g?downloadGpx(n,g):status('Noch keine Route vorhanden.',2500)};
+$('bGarmin').onclick=()=>{const n=routeName(); shareGpx(n,gpxText(n))};
 
 // GPX öffnen
 $('bOpen').onclick=()=>$('fGpx').click();
