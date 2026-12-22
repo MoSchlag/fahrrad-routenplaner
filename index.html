@@ -409,10 +409,14 @@ async function fetchLeg(a,b,retry=true,nogos=''){
     const p=hav(A,v.pts[0])+hav(v.pts[n],B) <= hav(A,v.pts[n])+hav(v.pts[0],B) ? v.pts : [...v.pts].reverse();
     // kann nur lohnen, wenn schon die Luftlinie darüber kürzer ist als die bisherige Strecke
     if(hav(A,p[0])+hav(p[0],p[n])+hav(p[n],B)>=best.dist) continue;
-    try{
-      const x=await fetchLegBase(a,at(p[0])), y=await fetchLegBase(at(p[n]),b);
-      if(x.pts.length && y.pts.length){const l=joinLegs(x,p,y); if(l.cost<best.cost) best=l}
-    }catch{}
+    // der Dienst lehnt schnelle Folgeanfragen manchmal ab: bis zu dreimal versuchen
+    for(let t=0;t<3;t++){
+      try{
+        const x=await fetchLegBase(a,at(p[0])), y=await fetchLegBase(at(p[n]),b);
+        if(x.pts.length && y.pts.length){const l=joinLegs(x,p,y); if(l.cost<best.cost) best=l}
+        break;
+      }catch{await new Promise(r=>setTimeout(r,1000*(t+1)))}
+    }
   }
   return best;
 }
