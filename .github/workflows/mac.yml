@@ -1,5 +1,6 @@
 name: Mac-App
 on:
+  workflow_dispatch:
   push:
     branches: [main, claude/mac-app]
     paths: ['mac/**', '.github/workflows/mac.yml']
@@ -7,7 +8,12 @@ permissions:
   contents: write
 jobs:
   mac:
-    runs-on: macos-latest
+    # zwei Gruppen, weil GitHub-Macs manchmal ausgebucht sind; eine genügt
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, macos-15-intel]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
@@ -28,5 +34,5 @@ jobs:
         env: {GH_TOKEN: '${{ github.token }}'}
         run: |
           V=v$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' mac/Info.plist)
-          gh release view $V >/dev/null 2>&1 || gh release create $V --title "Radroute für Mac ${V#v}" --notes-file "mac/Zuerst lesen.txt"
+          gh release view $V >/dev/null 2>&1 || gh release create $V --title "Radroute für Mac ${V#v}" --notes-file "mac/Zuerst lesen.txt" || gh release view $V >/dev/null
           gh release upload $V mac/build/Radroute.dmg --clobber
