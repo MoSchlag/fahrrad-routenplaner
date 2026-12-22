@@ -34,6 +34,12 @@ input:focus,select:focus{outline:2px solid var(--acc);border-color:transparent;b
 .seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;background:#eef1ef;border-radius:10px;padding:3px;gap:3px}
 .seg button{border:0;background:none;font:inherit;font-size:13px;font-weight:600;padding:7px 4px;border-radius:8px;cursor:pointer;color:var(--mute);min-height:38px}
 .seg button.on{background:#fff;color:var(--acc);box-shadow:0 1px 3px #0002}
+.seg.bikes{grid-auto-flow:row;grid-template-columns:repeat(3,1fr)}
+.cmp{display:none;margin-top:8px;padding:10px 12px;border:1px solid var(--line);border-radius:9px;font-size:14px}
+.cmp.on{display:block}
+.cmp b{display:flex;align-items:center;gap:8px}
+.cmp b i{width:26px;height:8px;border-radius:4px;background:#d6336c;opacity:.5;flex:none}
+.cmp small{display:block;color:var(--mute);font-size:13px;margin:2px 0 8px}
 .chk{display:flex;align-items:center;gap:8px;font-size:14px;margin-top:8px;cursor:pointer}
 .chk input{width:18px;height:18px;accent-color:var(--acc);flex:none}
 .chk small{color:var(--mute)}
@@ -145,13 +151,13 @@ ol.turns small{display:block;color:var(--mute)}
   </div>
 
   <div>
-    <h2>Fahrweise</h2>
-    <div class="seg" id="prof">
-      <button data-p="radwege" title="Radwege bevorzugt, große Straßen meiden">Radwege</button>
-      <button data-p="touren" title="Ausgewogen, auch Feldwege">Touren</button>
-      <button data-p="zuegig" title="Schnell, auch Straßen">Zügig</button>
-    </div>
+    <h2>Fahrrad &amp; Fahrweise</h2>
+    <div class="seg bikes" id="prof"></div>
+    <small class="hint" id="profHint"></small>
     <label class="chk"><input type="checkbox" id="noGravel"> Schotter &amp; Feldwege meiden</label>
+    <label for="cmp" style="display:block;font-weight:600;font-size:14px;margin:12px 0 4px">Zum Vergleich einblenden</label>
+    <select id="cmp"></select>
+    <div class="cmp" id="cmpOut"></div>
   </div>
 
   <details class="box" id="boxLoop" open>
@@ -378,7 +384,14 @@ function classBoden(t){
 
 // ---------- Profile beim Routing-Dienst ----------
 // radwege.brf / touren.brf sind eigene Profile (mit Schalter „Schotter meiden“), Zügig nutzt das Server-Profil.
-const PROFILES={radwege:{file:'radwege.brf',fallback:'safety'}, touren:{file:'touren.brf',fallback:'trekking'}, zuegig:{server:'fastbike'}};
+const PROFILES={
+  radwege:{name:'Radwege',      file:'radwege.brf',fallback:'safety',  hint:'Möglichst auf Radwegen und ruhigen Wegen, große Straßen werden gemieden.'},
+  touren: {name:'Tourenrad',    file:'touren.brf', fallback:'trekking',hint:'Ausgewogen für Touren, auch über gute Feldwege.'},
+  gravel: {name:'Gravel',       server:'gravel',   hint:'Wenig Verkehr, gern auch Schotter und Feldwege.'},
+  mtb:    {name:'Mountainbike', server:'mtb',      hint:'Bevorzugt Waldwege, Pfade und unbefestigte Wege.'},
+  zuegig: {name:'Rennrad',      server:'fastbike', hint:'Schnell und auf Asphalt, dafür öfter auf der Straße.'}
+};
+if(!PROFILES[profile]) profile='radwege';
 const pid=store.get('rp_pid3',{});
 const pidP={};
 function uploadProfile(name){
@@ -395,6 +408,7 @@ function uploadProfile(name){
   return pidP[name];
 }
 async function serverProfile(name=profile){
+  if(name==='hilfe') return 'trekking';     // schnelles Profil, nur um Teilungspunkte zu finden
   const P=PROFILES[name];
   if(P.server) return P.server;
   if(!pidP[name]) pidP[name]=pid[name]?Promise.resolve(pid[name]):uploadProfile(name);
@@ -419,8 +433,8 @@ function joinLegs(x,e,y){
     hints:[...x.hints,...y.hints.map(h=>({...h,i:h.i+off}))],
     dist:x.dist+extra+y.dist, up:x.up+y.up, time:x.time+extra/4+y.time, cost:x.cost+extra*1.2+y.cost};
 }
-async function fetchLeg(a,b,retry=true,nogos=''){
-  let best=await fetchLegBase(a,b,retry,nogos);
+async function fetchLeg(a,b,retry=true,nogos='',pn=profile){
+  let best=await fetchLegBase(a,b,retry,nogos,pn);
   if(nogos) return best;
   const A=[a.lat,a.lng], B=[b.lat,b.lng], at=q=>({lat:q[0],lng:q[1]});
   for(const v of EIGENE){
@@ -431,7 +445,7 @@ async function fetchLeg(a,b,retry=true,nogos=''){
     // der Dienst lehnt schnelle Folgeanfragen manchmal ab: bis zu dreimal versuchen
     for(let t=0;t<3;t++){
       try{
-        const x=await fetchLegBase(a,at(p[0])), y=await fetchLegBase(at(p[n]),b);
+        const x=await fetchLegBase(a,at(p[0]),true,'',pn), y=await fetchLegBase(at(p[n]),b,true,'',pn);
         if(x.pts.length && y.pts.length){const l=joinLegs(x,p,y); if(l.cost<best.cost) best=l}
         break;
       }catch{await new Promise(r=>setTimeout(r,1000*(t+1)))}
@@ -440,16 +454,80 @@ async function fetchLeg(a,b,retry=true,nogos=''){
   return best;
 }
 
-async function fetchLegBase(a,b,retry=true,nogos=''){
-  const prof=await serverProfile();
+// Lange Strecken bricht der Routing-Dienst je nach Fahrrad ab („watchdog“).
+// Dann in der Mitte teilen, beide Hälften einzeln berechnen und zusammensetzen.
+const splits=new Map();
+async function fetchLegBase(a,b,retry=true,nogos='',pn=profile,depth=0){
+  const key=[pn,noGravel,a.lat,a.lng,b.lat,b.lng,nogos].join('|');
+  if(splits.has(key)) return splits.get(key);
+  const air=hav([a.lat,a.lng],[b.lat,b.lng]);
+  let n=pn==='mtb'?Math.ceil(air/22000):1;      // Mountainbike schafft der Dienst nur in kurzen Stücken
+  if(n<2){
+    try{return await fetchOnce(a,b,retry,nogos,pn)}
+    catch(e){
+      if(!/watchdog/i.test(e.message) || depth>=4) throw e;
+      if(air<4000){await new Promise(r=>setTimeout(r,2000)); return fetchOnce(a,b,retry,nogos,pn)}
+      n=2;
+    }
+  }
+  status('Lange Strecke, wird in Abschnitten berechnet …');
+  const p=(async()=>{
+    const P=[a,...await splitPoints(a,b,nogos,n),b];
+    let sum=null;
+    for(let k=1;k<P.length;k++){
+      if(n>2) status(`Lange Strecke: Abschnitt ${k} von ${n} …`);
+      const l=await fetchLegBase(P[k-1],P[k],retry,nogos,pn,depth+1);
+      sum=sum?joinHalves(sum,l):l;
+    }
+    return sum;
+  })();
+  splits.set(key,p); p.catch(()=>splits.delete(key));
+  return p;
+}
+// Teilungspunkte: asphaltierte Stellen auf einer schnell berechneten Tourenroute
+async function splitPoints(a,b,nogos,n){
+  const out=[];
+  let g=null; try{g=await fetchOnce(a,b,true,nogos,'hilfe')}catch{}
+  for(let q=1;q<n;q++){
+    let best=-1, bs=Infinity;
+    if(g){
+      const goal=g.cd[g.cd.length-1]*q/n;
+      for(let k=1;k<g.pts.length-1;k++){
+        const sc=Math.abs(g.cd[k]-goal)+(g.scls[k]==='asphalt'?0:3000)+(g.cls[k]==='mittel'||g.cls[k]==='ruhig'?0:1500);
+        if(sc<bs){bs=sc; best=k}
+      }
+    }
+    out.push(best>0?{lat:g.pts[best][0],lng:g.pts[best][1]}:{lat:a.lat+(b.lat-a.lat)*q/n,lng:a.lng+(b.lng-a.lng)*q/n});
+  }
+  return out;
+}
+function joinHalves(x,y){
+  // Stichweg am Teilungspunkt (hin und gleich wieder zurück) weglassen
+  let k=0; const X=x.pts.length, Y=y.pts.length;
+  while(k+1<X-1 && k+1<Y-1 && hav(x.pts[X-2-k],y.pts[k+1])<3) k++;
+  if(k){
+    const cx=x.cd[X-1]-x.cd[X-1-k], cy=y.cd[k], ex=X-1-k, fx=1-cx/(x.cd[X-1]||1), fy=1-cy/(y.cd[Y-1]||1), c0=y.cd[k];
+    x={...x,pts:x.pts.slice(0,ex+1),cd:x.cd.slice(0,ex+1),cls:x.cls.slice(0,ex),scls:x.scls.slice(0,ex),hints:x.hints.filter(h=>h.i<ex),dist:x.dist-cx,time:x.time*fx,cost:x.cost*fx};
+    y={...y,pts:y.pts.slice(k),cd:y.cd.slice(k).map(d=>d-c0),cls:y.cls.slice(k),scls:y.scls.slice(k),hints:y.hints.filter(h=>h.i>k).map(h=>({...h,i:h.i-k})),dist:y.dist-cy,time:y.time*fy,cost:y.cost*fy};
+  }
+  return joinLegs(x,[],y);
+}
+
+async function fetchOnce(a,b,retry=true,nogos='',pn=profile){
+  const prof=await serverProfile(pn);
   const gravel=noGravel && prof.startsWith('custom_');
   const key=`${prof}|${gravel}|${a.lat.toFixed(6)},${a.lng.toFixed(6)}|${b.lat.toFixed(6)},${b.lng.toFixed(6)}|${nogos}`;
   if(cache.has(key)) return cache.get(key);
   const url=`https://brouter.de/brouter?lonlats=${a.lng.toFixed(6)},${a.lat.toFixed(6)}|${b.lng.toFixed(6)},${b.lat.toFixed(6)}&profile=${prof}&alternativeidx=0&format=geojson&timode=2`
     +(gravel?'&profile:avoid_unpaved=1':'')+(nogos?`&nogos=${nogos}`:'');
   const p=(async()=>{
-    const r=await fetch(url);
-    const txt=await r.text();
+    let r, txt;
+    for(let t=0;;t++){    // zu schnelle Anfragen lehnt der Dienst ab: kurz warten, nochmal
+      try{r=await fetch(url); txt=await r.text(); if(r.status!==403&&r.status!==429) break}
+      catch(e){if(t>=2||!navigator.onLine) throw e}
+      if(t>=2) break;
+      await new Promise(z=>setTimeout(z,1000*(t+1)));
+    }
     if(!r.ok || txt[0]!=='{') throw new Error(txt.slice(0,160));
     const f=JSON.parse(txt).features[0];
     const g=f.geometry.coordinates;                 // [lon,lat,ele]
@@ -481,8 +559,8 @@ async function fetchLegBase(a,b,retry=true,nogos=''){
   return p.catch(e=>{
     cache.delete(key);
     // hinterlegtes Profil abgelaufen? neu hochladen und nochmal versuchen
-    if(retry && prof===pid[profile] && (!e.message.trim() || /profile|not found/i.test(e.message))){pid[profile]=null; uploadProfile(profile); return fetchLegBase(a,b,false,nogos)}
-    if(nogos && !/retry later|watchdog/i.test(e.message)) return fetchLegBase(a,b,retry,'');
+    if(retry && prof===pid[pn] && (!e.message.trim() || /profile|not found/i.test(e.message))){pid[pn]=null; uploadProfile(pn); return fetchOnce(a,b,false,nogos,pn)}
+    if(nogos && !/retry later|watchdog/i.test(e.message)) return fetchOnce(a,b,retry,'',pn);
     throw e;
   });
 }
@@ -507,17 +585,49 @@ function nogosFor(i,done){
   return out.join('|');
 }
 
-async function route(){
-  const id=++reqId;
-  if(wps.length<2){legs=[]; draw(); daysRouteChanged(); return}
-  status('Route wird berechnet …');
-  const leg=(i,ng)=>fetchLeg(wps[i],wps[i+1],true,ng).then(v=>v,e=>({err:e,a:wps[i],b:wps[i+1]}));
+async function computeLegs(pn,alive){
+  const leg=(i,ng)=>fetchLeg(wps[i],wps[i+1],true,ng,pn).then(v=>v,e=>({err:e,a:wps[i],b:wps[i+1]}));
   const idx=wps.slice(1).map((_,i)=>i);
   const res=new Array(idx.length);
   await Promise.all(idx.filter(i=>!isReturnLeg(i)).map(async i=>{res[i]=await leg(i,'')}));
-  if(id!==reqId) return;
+  if(!alive()) return null;
   await Promise.all(idx.filter(i=>isReturnLeg(i)).map(async i=>{res[i]=await leg(i,nogosFor(i,res))}));
-  if(id!==reqId) return;
+  return alive()?res:null;
+}
+
+// ---------- Vergleichsroute ----------
+const cmpLayer=L.layerGroup().addTo(map);
+let cmp=store.get('rp_cmp',''), cmpT=null;
+function cmpClear(){clearTimeout(cmpT); cmpLayer.clearLayers(); $('cmpOut').classList.remove('on')}
+function cmpSoon(){cmpClear(); if(cmp && cmp!==profile && wps.length>1) cmpT=setTimeout(showCompare,900)}
+async function showCompare(){
+  const id=reqId, pn=cmp, main=okLegs();
+  if(dragging||!main.length) return;
+  status(`Vergleich mit ${PROFILES[pn].name} wird berechnet …`);
+  const res=await computeLegs(pn,()=>id===reqId&&pn===cmp);
+  if(!res) return;
+  status('');
+  const box=$('cmpOut'); box.classList.add('on');
+  if(res.some(l=>l.err)){box.innerHTML='<small style="margin:0">Die Vergleichsroute ließ sich gerade nicht berechnen. Bitte gleich nochmal versuchen.</small>'; return}
+  cmpLayer.clearLayers();
+  for(const l of res) L.polyline(l.pts.map(p=>[p[0],p[1]]),{color:'#d6336c',weight:10,opacity:.45,interactive:false}).addTo(cmpLayer).bringToBack();
+  const sum=(a,k)=>a.reduce((x,l)=>x+l[k],0);
+  const rad=a=>{let t=0,q=0; for(const l of a) l.cls.forEach((c,k)=>{const d=l.cd[k+1]-l.cd[k]; t+=d; if(c==='rad') q+=d}); return t?Math.round(q/t*100):0};
+  const dk=sum(res,'dist')-sum(main,'dist');
+  box.innerHTML=`<b><i></i>${esc(PROFILES[pn].name)}: ${km1(sum(res,'dist'))} km</b>
+    <small>${Math.abs(dk)<50?'gleich lang':`${km1(Math.abs(dk))} km ${dk>0?'länger':'kürzer'}`} als ${esc(PROFILES[profile].name)}<br>${fmtTime(sum(res,'time'))} · ${Math.round(sum(res,'up'))} m Anstieg · ${rad(res)} % Radwege</small>
+    <button class="b w" id="cmpTake">Diese Route nehmen</button>`;
+  $('cmpTake').onclick=()=>{const old=profile; profile=pn; cmp=old; store.set('rp_cmp',cmp); showProfile(); save(); route()};
+}
+$('cmp').addEventListener('change',()=>{cmp=$('cmp').value; store.set('rp_cmp',cmp); cmpClear(); if(cmp && okLegs().length) showCompare()});
+
+async function route(){
+  cmpClear();
+  const id=++reqId;
+  if(wps.length<2){legs=[]; draw(); daysRouteChanged(); return}
+  status('Route wird berechnet …');
+  const res=await computeLegs(profile,()=>id===reqId);
+  if(!res) return;
   legs=res; draw();
   const bad=res.filter(r=>r.err).length;
   const busy=res.some(r=>r.err && /retry later|watchdog/i.test(r.err.message));
@@ -1031,6 +1141,7 @@ $('wTime').addEventListener('change',()=>{ if(wx) showWind() });
 
 // nach jeder neuen Route: Wind neu bewerten, Orte ggf. nachladen
 function routeChanged(){
+  cmpSoon();
   daysRouteChanged();
   if(wx) showWind();
   if(poiOn){clearTimeout(poiT); poiT=setTimeout(()=>findPois(false),2500)}
@@ -1076,11 +1187,15 @@ setupSearch($('qStart'),$('sStart'),'start');
 setupSearch($('qZiel'),$('sZiel'),'ziel');
 
 // ---------- Fahrweise ----------
+$('prof').innerHTML=Object.entries(PROFILES).map(([k,p])=>`<button data-p="${k}">${p.name}</button>`).join('');
 function showProfile(){
   for(const b of $('prof').children) b.classList.toggle('on',b.dataset.p===profile);
+  $('profHint').textContent=PROFILES[profile].hint;
   $('noGravel').checked=noGravel;
-  $('noGravel').disabled=profile==='zuegig';
-  $('noGravel').parentElement.title=profile==='zuegig'?'„Zügig“ meidet Schotter ohnehin':'';
+  $('noGravel').disabled=!PROFILES[profile].file;
+  $('noGravel').parentElement.style.display=PROFILES[profile].file?'':'none';
+  if(cmp===profile || !PROFILES[cmp]) cmp='';
+  $('cmp').innerHTML='<option value="">nichts</option>'+Object.entries(PROFILES).filter(([k])=>k!==profile).map(([k,p])=>`<option value="${k}" ${k===cmp?'selected':''}>${p.name}</option>`).join('');
 }
 $('prof').addEventListener('click',e=>{const p=e.target.dataset.p; if(!p) return; profile=p; showProfile(); save(); route()});
 $('noGravel').addEventListener('change',()=>{noGravel=$('noGravel').checked; store.set('rp_noGravel',noGravel); route()});
