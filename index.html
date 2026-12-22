@@ -1110,8 +1110,13 @@ async function shareGpx(name,gpx){
   if(!gpx){status('Noch keine Route vorhanden.',2500); return}
   const file=new File([gpx],name.replace(/[^\wäöüÄÖÜß .-]/g,'-')+'.gpx',{type:'application/gpx+xml'});
   if(navigator.canShare?.({files:[file]})){
-    try{await navigator.share({files:[file],title:name}); return}
-    catch(e){if(e.name==='AbortError') return}
+    // iPad/iPhone bieten Garmin Connect erst an, wenn die Datei aus „Dateien“ geteilt wird
+    if(TOUCH){
+      note.innerHTML='<b>So kommt die Route zu Garmin</b>1. „In Dateien sichern“ wählen.<br>2. App „Dateien“ öffnen und lange auf die Route drücken.<br>3. „Teilen“, dann „Connect“ und „Speichern“.<br>4. In Garmin Connect die Strecke an dein Gerät senden.';
+      note.classList.add('on');
+    }
+    try{await navigator.share({files:[file],title:name}); if(TOUCH) note.scrollIntoView({block:'center'}); return}
+    catch(e){if(e.name==='AbortError'){if(TOUCH) note.scrollIntoView({block:'center'}); return}}
   }
   downloadGpx(name,gpx);
   status('Als GPX gespeichert.',3000);
