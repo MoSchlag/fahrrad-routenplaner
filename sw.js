@@ -1,6 +1,6 @@
 // App-Dateien: zuerst Netz, sonst Zwischenspeicher. Angesehene Karten bleiben begrenzt gespeichert.
-const APP='radroute-app-1', TILES='radroute-karten-1', MAX=800;
-const SHELL=['./','index.html','radwege.brf','touren.brf','manifest.webmanifest','vendor/leaflet.js','vendor/leaflet.css','icons/icon-180.png','icons/icon-192.png'];
+const APP='radroute-app-2', TILES='radroute-karten-1', MAX=800;
+const SHELL=['./','index.html','radwege.brf','touren.brf','gravel.brf','mtb.brf','rennrad.brf','manifest.webmanifest','vendor/leaflet.js','vendor/leaflet.css','icons/icon-180.png','icons/icon-192.png'];
 const TILE=/tile\.openstreetmap\.de|arcgisonline\.com|geodatenzentrum\.de|opentopomap\.org|openstreetmap\.fr|waymarkedtrails\.org/;
 self.addEventListener('install',e=>{e.waitUntil(caches.open(APP).then(c=>c.addAll(SHELL)));self.skipWaiting()});
 self.addEventListener('activate',e=>e.waitUntil((async()=>{
