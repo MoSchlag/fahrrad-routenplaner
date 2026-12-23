@@ -13,7 +13,7 @@ function Huelle(S){
   let rolle='',R=null,V=null,link='',code='',uhr=null,wach=null,ort='';
   const name=()=>Merk.get('spiele-name','');
   const zeig=(o,...k)=>{ort=o;app.replaceChildren(h('main',{class:'page'},...k));scrollTo(0,0)};
-  const meld=(t,p='',ja='In Ordnung',f)=>{const d=h('dialog',{},h('h2',{},t),p&&h('p',{},p),knopf(ja,()=>{d.close();f&&f()},'go'),f&&knopf('Zurück zum Spiel',()=>d.close()));d.addEventListener('close',()=>d.remove());document.body.append(d);d.showModal()};
+  const meld=(t,p='',ja='In Ordnung',f,nein='Zurück zum Spiel')=>{const d=h('dialog',{},h('h2',{},t),p&&h('p',{},p),knopf(ja,()=>{d.close();f&&f()},'go'),f&&knopf(nein,()=>d.close()));d.addEventListener('close',()=>d.remove());document.body.append(d);d.showModal()};
   const regeln=()=>{const d=h('dialog',{},...S.regeln.flatMap(([a,b])=>[h('h2',{},a),h('p',{},b)]),knopf('Schließen',()=>d.close()));d.addEventListener('close',()=>d.remove());document.body.append(d);d.showModal()};
   async function wachbleiben(){try{if(rolle&&!document.hidden&&navigator.wakeLock&&!wach){wach=await navigator.wakeLock.request('screen');wach.addEventListener('release',()=>wach=null)}}catch{}}
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)wachbleiben()});

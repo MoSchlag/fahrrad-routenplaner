@@ -95,8 +95,9 @@ function bild(V,ui){
   if(g.stufe==='pruefen'&&g.mit&&!E.r){E.r=KAT.map(([kat],i)=>Pruef.pruefe(kat,g.b,E.t[i]));eigenSichern()}
   zielzeit=g.rest==null?null:Date.now()+g.rest;
   const frage=E.r?E.r.findIndex(r=>r.st==='meinst'||r.st==='fremd'):-1;
-  if(g.stufe==='pruefen'&&g.mit&&frage<0&&!g.abgegeben) ui.zug({a:'antwort',nr:g.nr,w:E.r.map(r=>r.st==='ok'?Pruef.wert(r.key):0)});
-  if(g.stufe==='schreiben'&&g.mit&&!!E.f!==g.fertig) ui.zug({a:'fertig',nr:g.nr,ja:!!E.f}); // auch nach einem Verbindungsabbruch
+  // Beim Gastgeber und allein zeichnet ui.zug sofort den neuen Stand, dann hier nicht mit dem alten weitermachen
+  if(g.stufe==='pruefen'&&g.mit&&frage<0&&!g.abgegeben){ui.zug({a:'antwort',nr:g.nr,w:E.r.map(r=>r.st==='ok'?Pruef.wert(r.key):0)});if(ui.rolle!=='gast')return}
+  if(g.stufe==='schreiben'&&g.mit&&!!E.f!==g.fertig) {ui.zug({a:'fertig',nr:g.nr,ja:!!E.f});if(ui.rolle!=='gast')return} // auch nach einem Verbindungsabbruch
   const weg=ui.rolle==='gast'&&ui.link!=='da';
   const art=[k,g.stufe,g.mit,g.stufe==='pruefen'?frage+(E.r&&E.r[frage]?E.r[frage].st:''):'',g.stufe==='schreiben'?'':JSON.stringify([V.leute,g.ges])].join();
   if(art!==gemalt||!document.querySelector('.spiel')){gemalt=art;malen(V,ui,frage)}
@@ -117,7 +118,9 @@ function malen(V,ui,frage){
     const felder=KAT.map(([k,t],i)=>h('div',{class:'feld'},h('label',{for:'f'+i},t),h('input',{id:'f'+i,maxlength:40,autocomplete:'off',autocorrect:'off',autocapitalize:'words',spellcheck:'false',enterkeyhint:i<5?'next':'done',value:E.t[i],
       on:{input(e){E.t[i]=e.target.value;eigenSichern()},keydown(e){if(e.key==='Enter'){e.preventDefault();const n=document.getElementById('f'+(i+1));n?n.focus():e.target.blur()}}}})));
     seite(kopf(),h('section',{},felder),h('p',{class:'mute',id:'offen',role:'status'}),
-      knopf('Fertig',()=>{E.f=!E.f;eigenSichern();document.activeElement&&document.activeElement.blur();ui.neu()},'go',{id:'fertig'}),h('p',{class:'mute'},'Nur du siehst, was du schreibst. Kleine Schreibfehler machen nichts.'),unten);
+      knopf('Fertig',()=>{
+        const los=()=>{E.f=!E.f;eigenSichern();document.activeElement&&document.activeElement.blur();ui.neu()}, leer=E.t.filter(t=>!t.trim()).length;
+        if(V.leute.length<2&&leer) ui.meld('Jetzt auswerten?',leer===1?'Ein Feld ist noch leer.':leer+' Felder sind noch leer.','Ja, auswerten',los,'Noch etwas verbessern'); else los()},'go',{id:'fertig'}),h('p',{class:'mute'},'Nur du siehst, was du schreibst. Kleine Schreibfehler machen nichts.'),unten);
     return;
   }
   if(g.stufe==='pruefen'){
