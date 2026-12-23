@@ -61,6 +61,10 @@ input::placeholder{color:#5d7a85}
 .st.last .ring{stroke:#c9721a80}
 .st.sel .ring{stroke:#1f6f8b;stroke-width:.12}
 .st.hitme .ring{stroke:#c22f1c;stroke-width:.12}
+.st.mill .ring{stroke:#2f8f4e;stroke-width:.12}
+.st.hitme .ring{animation:puls 1s ease-in-out infinite alternate}
+@keyframes puls{from{stroke-width:.08}to{stroke-width:.2}}
+.weg{fill:none;stroke:#c22f1c;stroke-width:.07;stroke-linecap:round;pointer-events:none}
 .bar{display:flex;align-items:center;gap:10px;min-height:44px;padding:6px 14px;border-radius:14px;border:2px solid transparent}
 .bar.on{background:var(--deep);border-color:var(--go)}
 .bar b{white-space:nowrap}
@@ -70,6 +74,7 @@ input::placeholder{color:#5d7a85}
 .res i{width:11px;height:11px;border-radius:50%}
 #top{grid-area:top}#me{grid-area:me}
 #msg{grid-area:msg;min-height:52px;display:grid;align-content:center;text-align:center;font-weight:650}
+#msg.mill{background:var(--go);color:var(--goink);border-radius:14px;padding:8px 12px}#msg.mill small{color:inherit}
 #msg small{font-weight:450;color:var(--mute);font-size:15px}
 #act{grid-area:act;display:flex;gap:8px;justify-content:center}
 #act button{flex:1 1 0;padding:10px 6px}
@@ -88,7 +93,7 @@ dialog h2{margin:16px 0 4px}dialog h2:first-child{margin-top:0}
 dialog button{color:var(--ink);width:100%;margin-top:18px}
 dialog button.go{color:var(--goink)}
 dialog button+button{margin-top:8px}
-@media (prefers-reduced-motion:reduce){.st{transition:none}}
+@media (prefers-reduced-motion:reduce){.st{transition:none}.st.hitme .ring{animation:none}}
 </style>
 </head>
 <body>
@@ -160,7 +165,7 @@ dialog button+button{margin-top:8px}
 const M=Muehle, $=id=>document.getElementById(id), NS='http://www.w3.org/2000/svg', KEY='muehle-spiel';
 const FARBE=['','Weiß','Schwarz'], LEVEL=['','leicht','mittel','schwer'];
 // G: laufendes Spiel. mode: solo | both | netz
-let G=null, sel=-1, pend=null, link='', wait=0, worker=null;
+let G=null, hint='', sel=-1, pend=null, link='', wait=0, worker=null;
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(G))}catch{}};
 const forget=()=>{try{localStorage.removeItem(KEY)}catch{}};
 function load(){
@@ -183,7 +188,7 @@ const el=(n,a,p)=>{const e=document.createElementNS(NS,n);for(const k in a)e.set
 const B=$('board'), pts=[], stones=new Map();
 for(let r=0;r<3;r++) el('rect',{x:r,y:r,width:6-2*r,height:6-2*r,class:'ln'},B);
 for(const d of ['M3 0V2','M3 4V6','M0 3H2','M4 3H6']) el('path',{d,class:'ln'},B);
-const layer=el('g',{},B);
+const layer=el('g',{},B), weg=el('path',{class:'weg'},B);
 M.XY.forEach(([x,y],i)=>{
   const g=el('g',{class:'pt',role:'button',tabindex:-1},B);
   layer.before(el('circle',{cx:x,cy:y,r:.11,fill:'#6b4a26'}));
@@ -227,7 +232,13 @@ function draw(){
     e.classList.toggle('sel',i===sel); e.classList.toggle('hitme',hit.includes(i));
     e.classList.toggle('last',!!l&&l[1]===i&&i!==sel);
   }
-  bars(); message(); actions();
+  // eigene neue Mühle grün, zuletzt genommener Stein als rotes Kreuz
+  const L=pend||(s.last&&s.last[2]>=0?s.last:null);
+  const mill=new Set(L?M.LINES.filter(x=>x.includes(L[1])&&x.every(i=>b[i]&&b[i]===b[L[1]])).flat():[]);
+  for(const [i,e] of stones) e.classList.toggle('mill',mill.has(i)&&i!==sel);
+  const x=!pend&&s.last&&s.last[2]>=0?M.XY[s.last[2]]:null;
+  weg.setAttribute('d',x?`M${x[0]-.22} ${x[1]-.22}l.44 .44m0 -.44l-.44 .44`:'');
+  bars(); message(); actions(); hint='';
 }
 function bars(){
   const s=G.s, m=G.mode==='both'?1:mine();
@@ -248,11 +259,14 @@ function message(){
   else if(!myTurn()) a=G.mode==='solo'?'Der Computer überlegt …':'Dein Mitspieler ist dran';
   else{
     const w=G.mode==='both'?FARBE[s.turn]+': ':'', n=s.hand[s.turn];
-    if(pend){a=w+'Mühle!';b='Tippe auf den Stein, den du nehmen willst.'}
+    if(pend){a=w+'Mühle! Nimm einen Stein weg';b=hint||'Tippe auf einen rot umrandeten Stein.'}
     else if(n) {a=w+'Setze einen Stein';}
     else if(sel>=0) a=w+'Wohin damit?';
     else{a=w+'Ziehe einen Stein'; if(M.count(s.b,s.turn)<=3) b='Mit drei Steinen darfst du überallhin springen.'}
   }
+  if(!s.over&&!pend&&s.last&&s.last[2]>=0&&(G.mode!=='netz'||link==='da'))
+    b=(G.mode==='both'?FARBE[3-s.turn]+' hatte eine Mühle und hat einen Stein genommen.':s.turn===mine()?(G.mode==='solo'?'Der Computer':'Dein Mitspieler')+' hatte eine Mühle und hat dir einen Stein genommen.':'Du hast einen Stein genommen.');
+  $('msg').className=pend?'mill':'';
   $('msg').innerHTML=`<span>${a}</span>${b?`<small>${b}</small>`:''}`;
 }
 function actions(){
@@ -271,7 +285,8 @@ function ask(t,p,y,f){$('askt').textContent=t;$('askp').textContent=p;$('asky').
 function tap(i){
   if(!G||!myTurn()) return;
   const s=G.s,t=s.turn;
-  if(pend){if(M.removable(view(),3-t).includes(i)) commit([...pend,i]); return}
+  if(pend){if(M.removable(view(),3-t).includes(i)) return commit([...pend,i]);
+    hint=s.b[i]===3-t?'Dieser Stein steht in einer Mühle und ist geschützt. Nimm einen rot umrandeten.':'Nimm zuerst einen rot umrandeten Stein.'; return draw()}
   if(!s.hand[t]&&s.b[i]===t){sel=sel===i?-1:M.steps(s.b,s.hand,t).some(m=>m[0]===i)?i:-1; return draw()}
   const f=s.hand[t]?-1:sel;
   if(!M.steps(s.b,s.hand,t).some(m=>m[0]===f&&m[1]===i)) return;
