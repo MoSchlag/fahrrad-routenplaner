@@ -12,4 +12,4 @@ Es gibt keinen eigenen Server: Routen von BRouter, Suche über Nominatim, Orte �
 
 ## Spiele
 
-Im Ordner `muehle/` liegt eine eigenständige Spielesammlung: Mühle, Dame und Stadt, Land, Fluss, allein oder zusammen an mehreren Geräten. Mehrere Geräte verbindet der öffentliche Vermittler von [PeerJS](https://peerjs.com) (MIT) über einen fünfstelligen Code, danach laufen die Züge direkt über WebRTC. Der QR-Code entsteht mit [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) (MIT).
+Im Ordner `muehle/` liegt eine eigenständige Spielesammlung: Mühle, Dame, Stadt, Land, Fluss und Rauswerfen, allein oder zusammen an mehreren Geräten. Mehrere Geräte verbindet der öffentliche Vermittler von [PeerJS](https://peerjs.com) (MIT) über einen fünfstelligen Code, danach laufen die Züge direkt über WebRTC. Der QR-Code entsteht mit [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) (MIT).

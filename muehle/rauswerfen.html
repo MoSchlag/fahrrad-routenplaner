@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1d3a47">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<title>Rauswerfen</title>
+<link rel="stylesheet" href="spiele.css">
+<style>
+#sp{--v:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom));--h:calc(100vw - env(safe-area-inset-left) - env(safe-area-inset-right));--s:min(calc(var(--h) - 16px),calc(var(--v) - 270px),800px);
+  min-height:var(--v);display:grid;justify-content:center;align-content:center;gap:10px;padding:8px;grid-template-columns:var(--s);grid-template-areas:"brett" "wurf" "leute" "akt"}
+#brett{grid-area:brett;width:var(--s);height:var(--s);display:block;border-radius:18px;background:#f1e2bd}
+#wurf{grid-area:wurf;display:grid;grid-template-columns:auto 1fr;gap:14px;align-items:center;min-height:84px}
+#w{width:80px;height:80px;padding:0;background:none;border-radius:18px}
+#w svg{display:block;width:100%;height:100%}
+#w:disabled{opacity:1}
+#w.dran{animation:lock 1s ease-in-out infinite alternate}
+@keyframes lock{from{box-shadow:0 0 0 3px var(--go)}to{box-shadow:0 0 0 8px #f0a63a88}}
+#w.roll svg{animation:roll .5s ease-out}
+@keyframes roll{from{transform:rotate(-300deg) scale(.6)}to{transform:none}}
+#txt{font-weight:700;font-size:20px;line-height:1.25}#txt small{display:block;font-weight:450;font-size:16px;color:var(--mute)}
+#leute{grid-area:leute;display:grid;grid-template-columns:repeat(2,1fr);gap:6px}
+#leute div{display:flex;align-items:center;gap:8px;background:var(--deep);border:2px solid transparent;border-radius:12px;padding:5px 10px;font-size:16px;white-space:nowrap;overflow:hidden}
+#leute div.on{border-color:var(--go)}#leute b{overflow:hidden;text-overflow:ellipsis}#leute span{margin-left:auto;color:var(--mute)}
+#leute i{width:16px;height:16px;border-radius:50%;flex:none;border:2px solid #fff8}
+#akt{grid-area:akt;display:flex;gap:8px;flex-wrap:wrap}#akt button{flex:1 1 40%;padding:8px 6px}#akt .go{flex-basis:100%}
+.fig{transition:transform .15s linear;pointer-events:none}
+.fig .r{fill:none;stroke:none}
+.fig.kann .r{stroke:#17333f;stroke-width:.12;animation:puls .7s ease-in-out infinite alternate}
+@keyframes puls{from{stroke-width:.07}to{stroke-width:.2}}
+.tipp{fill:transparent}.tipp.kann{cursor:pointer}.tipp:focus-visible{stroke:#17333f;stroke-width:.1}
+@media (orientation:landscape){#sp{--s:min(calc(var(--v) - 20px),calc(var(--h) - 330px),860px);grid-template-columns:var(--s) 290px;column-gap:20px;grid-template-rows:auto 1fr auto;grid-template-areas:"brett leute" "brett wurf" "brett akt"}#leute{grid-template-columns:1fr}}
+@media (orientation:landscape) and (max-height:480px){#sp{gap:6px 16px}#leute{grid-template-columns:1fr 1fr}#leute div{font-size:13px;padding:2px 6px}#leute span{display:none}#wurf{min-height:0}#w{width:64px;height:64px}#txt{font-size:16px}#akt button{min-height:40px;font-size:15px}}
+@media (prefers-reduced-motion:reduce){#w.dran,#w.roll svg,.fig.kann .r{animation:none}}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script src="rauswurf.js"></script>
+<script src="vendor/peerjs.min.js"></script>
+<script src="vendor/qrcode.js"></script>
+<script src="raum.js"></script>
+<script src="huelle.js"></script>
+<script>
+const FARBEN=[['Gelb','#eab21c','#7d5a00'],['Rot','#d23c2a','#6f150b'],['Blau','#2f78c4','#113c69'],['Grün','#3b9650','#154a22']];
+const LAGE={1:[0],2:[0,2],3:[0,1,2],4:[0,1,2,3]};
+function besetzen(R){
+  const o=R.o,s=o.lokal?Array.from({length:o.lokal},()=>({id:R.leute[0].id,name:''})):R.leute.map(p=>({id:p.id,name:p.name}));
+  const ziel=Math.min(4,o.gegner?s.length+o.gegner:o.auf||0); let n=1; while(s.length<ziel) s.push({id:null,name:'Computer '+(n++),pc:true});
+  LAGE[s.length].forEach((f,i)=>{s[i].farbe=f;if(!s[i].name)s[i].name=FARBEN[f][0]}); return s;
+}
+const S={id:'raus',titel:'Rauswerfen',max:4,
+  regeln:[['Ziel','Bringe als Erster alle vier Figuren einmal um das Brett in dein Ziel in der Mitte.'],
+    ['Anfangen','Mit einer 6 kommt eine Figur aus dem Haus auf dein Startfeld, und das ist Pflicht. Solange keine Figur unterwegs ist, darfst du bis zu dreimal würfeln.'],
+    ['Startfeld räumen','Steht deine Figur auf dem Startfeld und warten noch andere im Haus, musst du sie zuerst weiterziehen.'],
+    ['Rauswerfen','Landest du genau auf einer fremden Figur, muss sie zurück ins Haus. Eigene Figuren kannst du nicht werfen. Überspringen ist erlaubt, nur im Ziel nicht.'],
+    ['Eine 6','Nach jeder 6 darfst du noch einmal würfeln.'],
+    ['Ins Ziel','Du musst genau die passende Zahl würfeln. Danach ist die Figur sicher.']],
+  start:ui=>[h('section',{},h('h2',{},'Allein gegen den Computer'),h('div',{class:'row'},[1,2,3].map(n=>knopf(n===1?'1 Gegner':n+' Gegner',()=>ui.allein({gegner:n}))))),
+    h('section',{},h('h2',{},'Zusammen an einem Gerät'),h('div',{class:'row'},[2,3,4].map(n=>knopf(n+' Spieler',()=>ui.allein({lokal:n})))))],
+  optionen:(R,ui)=>[h('section',{},h('h2',{},'Computer spielt mit'),h('div',{class:'row'},[[0,'Nein'],[3,'Bis 3 Spieler'],[4,'Bis 4 Spieler']].map(([n,t])=>knopf(t,()=>{R.o.auf=n;ui.sync()},'',{'aria-pressed':String((R.o.auf||0)===n)}))))],
+  reicht:R=>!!R.o.auf,
+  neu(R){R.g=RW.neu(besetzen(R))},
+  geht(R,id){const s=R.g.sitze.find(s=>s.id===id);if(s){s.id=null;s.pc=true;s.name+=' (Computer)'}R.leute=R.leute.filter(p=>p.id!==id)},
+  sicht(R,id){const g=R.g,s=g.sitze[g.dran];return {g:{...g,ab:0,ich:id,darf:s.id===id&&!s.ersatz&&g.stufe!=='ende',kann:g.stufe==='zug'?RW.zuege(s,g.wurf):[],lokal:!!R.o.lokal}}},
+  zug(R,id,m){const g=R.g,s=g.sitze[g.dran],t=Date.now();
+    if(m.a==='neu'&&g.stufe==='ende'&&id===R.leute[0].id) return S.neu(R);
+    if(m.a==='ersatz'&&id===R.leute[0].id){s.ersatz=true;g.ab=t;return}
+    if(s.id!==id||m.nr!==g.nr+g.wnr) return;
+    if(m.a==='wurf') RW.wuerfeln(g,t); if(m.a==='zieh') RW.ziehen(g,m.i,t)},
+  takt(R,da){const g=R.g,t=Date.now(); let neu=false;
+    for(const s of g.sitze) if(s.ersatz&&s.id&&da(s.id)){s.ersatz=false;neu=true}
+    if(g.stufe==='ende'||t<g.ab) return neu;
+    if(g.stufe==='pause'){RW.pause(g);g.ab=t+400;return true}
+    const s=g.sitze[g.dran]; if(!s.pc&&!s.ersatz) return neu;
+    if(g.stufe==='wurf') RW.wuerfeln(g,t); else RW.ziehen(g,RW.waehle(g),t); return true},
+  bild};
+// ---------- Brett ----------
+const NS='http://www.w3.org/2000/svg', el=(n,a,p)=>{const e=document.createElementNS(NS,n);for(const k in a)e.setAttribute(k,a[k]);if(p)p.append(e);return e};
+const BAHN=[]; for(const [x,y,dx,dy,n] of [[0,4,1,0,4],[4,4,0,-1,4],[4,0,1,0,2],[6,0,0,1,4],[6,4,1,0,4],[10,4,0,1,2],[10,6,-1,0,4],[6,6,0,1,4],[6,10,-1,0,2],[4,10,0,-1,4],[4,6,-1,0,4],[0,6,0,-1,2]]) for(let i=0;i<n;i++) BAHN.push([x+dx*i,y+dy*i]);
+const ZIEL=[i=>[1+i,5],i=>[5,1+i],i=>[9-i,5],i=>[5,9-i]], ECKE=[[0,0],[9,0],[9,9],[0,9]];
+const ort=(f,p,i)=>p<0?[ECKE[f][0]+i%2,ECKE[f][1]+(i>>1)]:p<40?BAHN[RW.feld(f,p)]:ZIEL[f](p-40);
+const PUNKTE={1:[[0,0]],2:[[-1,-1],[1,1]],3:[[-1,-1],[0,0],[1,1]],4:[[-1,-1],[1,-1],[-1,1],[1,1]],5:[[-1,-1],[1,-1],[0,0],[-1,1],[1,1]],6:[[-1,-1],[1,-1],[-1,0],[1,0],[-1,1],[1,1]]};
+const wuerfel=w=>{const s=el('svg',{viewBox:'0 0 80 80','aria-hidden':'true'});el('rect',{x:4,y:4,width:72,height:72,rx:15,fill:'#fbf8ef'},s);
+  if(w)for(const [x,y] of PUNKTE[w])el('circle',{cx:40+x*20,cy:40+y*20,r:7.5,fill:'#2a2522'},s);else{const t=el('text',{x:40,y:53,'text-anchor':'middle','font-size':38,'font-weight':800,fill:'#2a2522'},s);t.textContent='?'}return s};
+let sch='',figs=[],tipps=[],alt=null,uhren=[];
+function aufbau(ui,g){
+  const b=el('svg',{id:'brett',viewBox:'-.7 -.7 11.4 11.4','aria-label':'Spielbrett'});
+  el('path',{d:'M'+BAHN.map(p=>p.join(' ')).join('L')+'Z',fill:'none',stroke:'#c7ab74','stroke-width':.14},b);
+  BAHN.forEach(([x,y],i)=>{const f=i%10===0?FARBEN[i/10]:null;el('circle',{cx:x,cy:y,r:.4,fill:f?f[1]:'#fffaf0',stroke:f?f[2]:'#8d7a57','stroke-width':.06},b)});
+  for(let f=0;f<4;f++){const s=g.sitze.some(s=>s.farbe===f);for(let i=0;i<4;i++){for(const [x,y] of [ort(f,-1,i),ort(f,40+i,i)])el('circle',{cx:x,cy:y,r:.4,fill:FARBEN[f][1]+(s?'55':'22'),stroke:FARBEN[f][s?2:1]+(s?'':'66'),'stroke-width':.06},b)}}
+  const e=el('g',{},b), t=el('g',{},b); tipps=[];
+  figs=g.sitze.map(s=>s.fig.map(()=>{const k=el('g',{class:'fig'},e);el('circle',{r:.47,class:'r'},k);el('path',{d:'M-.27 .28Q-.27 .02 -.09 -.06A.2 .2 0 1 1 .09 -.06Q.27 .02 .27 .28Z',fill:FARBEN[s.farbe][1],stroke:FARBEN[s.farbe][2],'stroke-width':.06,'stroke-linejoin':'round'},k);return k}));
+  tipps=[0,1,2,3].map(i=>{const r=el('rect',{x:-.5,y:-.5,width:1,height:1,class:'tipp',role:'button','aria-label':'Figur '+(i+1)+' ziehen'},t);const f=()=>r.f&&r.f();r.addEventListener('click',f);r.addEventListener('keydown',ev=>{if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();f()}});return r});
+  ui.app.replaceChildren(h('main',{id:'sp'},b,h('div',{id:'leute'}),h('div',{id:'wurf'},h('button',{id:'w',type:'button'}),h('div',{id:'txt',role:'status'})),h('div',{id:'akt'})));
+  alt=null;
+}
+const setz=(s,i,g,p)=>{const [x,y]=ort(g.sitze[s].farbe,p,i);figs[s][i].style.transform=`translate(${x}px,${y}px)`};
+function bild(V,ui){
+  const g=V.g,k=g.sitze.map(s=>s.farbe).join()+V.leute[0].id;
+  if(k!==sch||!document.getElementById('brett')){sch=k;aufbau(ui,g)}
+  const neu=!alt||g.nr!==alt.nr;
+  if(neu){
+    uhren.forEach(clearTimeout);uhren=[];
+    const z=alt&&g.nr===alt.nr+1&&g.zug;
+    g.sitze.forEach((s,si)=>s.fig.forEach((p,i)=>{if(!z||!(z.s===si&&z.i===i)&&!(z.raus&&z.raus[0]===si&&z.raus[1]===i))setz(si,i,g,p)}));
+    if(z){const n=z.von<0?[0]:Array.from({length:z.nach-z.von},(_,j)=>z.von+1+j);
+      n.forEach((p,j)=>uhren.push(setTimeout(()=>setz(z.s,z.i,g,p),j*150)));
+      if(z.raus)uhren.push(setTimeout(()=>setz(...z.raus,g,-1),n.length*150))}
+  }
+  const weg=ui.rolle==='gast'&&ui.link!=='da', darf=g.darf&&!weg, s=g.sitze[g.dran], id=g.nr+g.wnr;
+  const kann=darf&&g.stufe==='zug'?g.kann:[];
+  figs.forEach((f,si)=>f.forEach((e,i)=>e.classList.toggle('kann',si===g.dran&&kann.includes(i))));
+  const zieh=i=>ui.zug({a:'zieh',i,nr:id});
+  tipps.forEach((r,i)=>{const an=kann.includes(i);r.f=an?()=>zieh(i):null;r.setAttribute('class','tipp'+(an?' kann':''));r.setAttribute('tabindex',an?0:-1);r.style.display=an?'':'none';if(an){const [x,y]=ort(s.farbe,s.fig[i],i);r.setAttribute('transform',`translate(${x} ${y})`)}});
+  const w=document.getElementById('w'),zahl=g.stufe==='wurf'?0:g.wurf, wirf=darf&&g.stufe==='wurf';
+  const zeigt=zahl||(g.log&&!wirf?g.log.w:0);
+  if(w.dataset.z!==String(zeigt)||(alt&&g.wnr!==alt.wnr)){w.dataset.z=zeigt;w.replaceChildren(wuerfel(zeigt));if(alt&&g.wnr!==alt.wnr){w.classList.remove('roll');void w.offsetWidth;w.classList.add('roll')}}
+  w.disabled=!wirf;w.classList.toggle('dran',wirf);w.setAttribute('aria-label',wirf?'Würfeln':'Würfel zeigt '+(zeigt||'nichts'));w.onclick=()=>ui.zug({a:'wurf',nr:id});
+  text(V,ui,g,weg,darf);
+  document.getElementById('leute').replaceChildren(...g.sitze.map((x,i)=>{const p=g.plaetze.indexOf(i),da=!x.id||(V.leute.find(l=>l.id===x.id)||{}).da;
+    return h('div',{class:i===g.dran&&g.stufe!=='ende'?'on':''},h('i',{style:'background:'+FARBEN[x.farbe][1]}),h('b',{},x.id===g.ich&&!g.lokal?'Du':x.name),h('span',{},p>=0?(p+1)+'. Platz':!da?'weg':x.fig.filter(f=>f>=40).length+'/4'))}));
+  const host=V.host===ui.ich, akt=[];
+  if(g.stufe==='ende') host?akt.push(knopf('Noch einmal spielen',()=>ui.zug({a:'neu'}),'go')):0;
+  else if(kann.length===1) akt.push(knopf('Ziehen',()=>zieh(kann[0]),'go',{id:'zieh'}));
+  else if(host&&ui.rolle==='host'&&s.id&&!s.ersatz&&!(V.leute.find(l=>l.id===s.id)||{}).da) akt.push(knopf('Computer spielt für '+s.name,()=>ui.zug({a:'ersatz'}),'go'));
+  akt.push(knopf('Regeln',ui.regeln),g.stufe==='ende'?knopf('Verlassen',ui.ende):knopf(ui.rolle==='lokal'?'Menü':'Verlassen',ui.raus));
+  document.getElementById('akt').replaceChildren(...akt);
+  alt={nr:g.nr,wnr:g.wnr};
+}
+function text(V,ui,g,weg,darf){
+  const ich=i=>g.sitze[i].id===g.ich&&!g.lokal, n=i=>ich(i)?'Du':g.sitze[i].name, d=g.dran, l=g.log; let a,b='';
+  if(l){const u=l.s!=null&&ich(l.s);
+    b={wurf:'',nichts:`${n(l.s)} ${u?'kannst':'kann'} mit der ${l.w} nicht ziehen.`,raus:l.o!=null?`${n(l.s)} ${u?'hast':'hat'} ${ich(l.o)?'dich':g.sitze[l.o].name} rausgeworfen!`:'',fertig:`${n(l.s)} ${u?'bist':'ist'} im Ziel!`,ziel:`${n(l.s)} ${u?'hast':'hat'} eine Figur ins Ziel gebracht.`,start:`${n(l.s)} ${u?'bist':'ist'} mit einer Figur gestartet.`,zug:''}[l.a]||''}
+  if(g.stufe==='ende'){const s=g.plaetze[0];a=ich(s)?'Du hast gewonnen!':g.sitze[s].name+' gewinnt!';b=''}
+  else if(weg){a='Verbindung wird gesucht …';b='Beide Geräte müssen das Spiel geöffnet haben.'}
+  else if(g.stufe==='pause'){a=n(d)+(ich(d)?' hast':' hat')+' eine '+g.wurf+' gewürfelt';b='Damit geht kein Zug.'+(g.log.rest>0?' Noch einmal!':'')}
+  else if(darf&&g.stufe==='wurf'){a=(g.lokal?g.sitze[d].name+': ':'')+'Tippe auf den Würfel';if(g.rest>1)b=(b?b+' ':'')+`Du hast ${g.rest} Versuche.`}
+  else if(darf) {a=(g.lokal?g.sitze[d].name+': ':'')+`Eine ${g.wurf}! `+(g.kann.length>1?'Wähle eine Figur':'Zieh deine Figur')}
+  else a=g.sitze[d].name+(g.stufe==='wurf'?' ist dran':' hat eine '+g.wurf);
+  document.getElementById('txt').replaceChildren(a,b?h('small',{},b):'');
+}
+Huelle(S);
+</script>
+</body>
+</html>

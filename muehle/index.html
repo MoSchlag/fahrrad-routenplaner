@@ -83,7 +83,7 @@ input{font:inherit;font-size:30px;font-weight:750;letter-spacing:.18em;text-alig
 .res{align-items:center}.res small{color:var(--mute);font-size:.85em;white-space:nowrap}
 #wahl{grid-auto-flow:row;grid-template-columns:repeat(auto-fit,minmax(96px,1fr))}
 .kachel{text-decoration:none;font-weight:650;border-radius:14px;background:var(--deep);text-align:center;line-height:1.15;align-content:start}
-#wahl button,.kachel{display:grid;align-content:start;justify-items:center;gap:8px;padding:14px 6px 10px;font-size:18px;border:3px solid transparent;color:var(--mute)}
+#wahl button,.kachel{display:grid;align-content:start;justify-items:center;gap:8px;padding:14px 4px 10px;font-size:16px;border:3px solid transparent;color:var(--mute)}
 #wahl button[aria-pressed=true]{border-color:var(--go);color:var(--ink)}
 #wahl svg{width:84px;height:84px;border-radius:10px;display:block}
 .res i{width:11px;height:11px;border-radius:50%}
@@ -118,6 +118,7 @@ dialog button+button{margin-top:8px}
     <button data-spiel="muehle"><svg viewBox="-.8 -.8 7.6 7.6" aria-hidden="true"><path fill="#e6cf9f" d="M-1-1h9v9h-9z"/><path fill="none" stroke="#6b4a26" stroke-width=".22" d="M0 0h6v6h-6zM1.5 1.5h3v3h-3zM3 0v1.5M3 4.5v1.5M0 3h1.5M4.5 3h1.5"/><g fill="#fbf8ef" stroke="#8d7a57" stroke-width=".12"><circle r=".62"/><circle cx="3" r=".62"/><circle cx="6" r=".62"/></g><g fill="#2a2522"><circle cy="3" r=".65"/><circle cx="6" cy="6" r=".65"/></g></svg>Mühle</button>
     <button data-spiel="dame"><svg viewBox="0 0 4 4" aria-hidden="true"><path fill="#efdcb2" d="M0 0h4v4h-4z"/><path fill="#9a6a3f" d="M1 0h1v1h-1zM3 0h1v1h-1zM0 1h1v1h-1zM2 1h1v1h-1zM1 2h1v1h-1zM3 2h1v1h-1zM0 3h1v1h-1zM2 3h1v1h-1z"/><g fill="#2a2522"><circle cx="1.5" cy=".5" r=".37"/><circle cx="3.5" cy=".5" r=".37"/></g><g fill="#fbf8ef"><circle cx=".5" cy="3.5" r=".37"/><circle cx="2.5" cy="3.5" r=".37"/><circle cx="1.5" cy="2.5" r=".37"/></g></svg>Dame</button>
     <a class="kachel" href="slf.html"><svg viewBox="0 0 84 84" aria-hidden="true"><rect width="84" height="84" fill="#f7f2e4"/><path stroke="#a9c0c8" stroke-width="2" d="M8 26h68M8 44h68M8 62h68"/><text x="42" y="62" text-anchor="middle" font-size="58" font-weight="800" font-family="ui-rounded,system-ui,sans-serif" fill="#c9721a">A</text></svg>Stadt, Land, Fluss</a>
+    <a class="kachel" href="rauswerfen.html"><svg viewBox="0 0 84 84" aria-hidden="true"><rect width="84" height="84" fill="#f1e2bd"/><g stroke-width="3"><circle cx="22" cy="22" r="13" fill="#eab21c" stroke="#7d5a00"/><circle cx="62" cy="22" r="13" fill="#d23c2a" stroke="#6f150b"/><circle cx="62" cy="62" r="13" fill="#2f78c4" stroke="#113c69"/><circle cx="22" cy="62" r="13" fill="#3b9650" stroke="#154a22"/></g><rect x="31" y="31" width="22" height="22" rx="5" fill="#fbf8ef" stroke="#8d7a57" stroke-width="2"/><circle cx="37" cy="37" r="2.4"/><circle cx="42" cy="42" r="2.4"/><circle cx="47" cy="47" r="2.4"/></svg>Rauswerfen</a>
   </div>
   <button class="go" id="resume" hidden>Angefangenes Spiel fortsetzen</button>
   <section>
