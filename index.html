@@ -43,6 +43,8 @@ input:focus,select:focus{outline:2px solid var(--acc);border-color:transparent;b
 .chk{display:flex;align-items:center;gap:8px;font-size:14px;margin-top:8px;cursor:pointer}
 .chk input{width:18px;height:18px;accent-color:var(--acc);flex:none}
 .chk small{color:var(--mute)}
+.chk[hidden],.btns .b[hidden]{display:none}
+.chk .weg{width:18px;height:5px;border-radius:3px;flex:none}
 details.box{background:var(--soft);border-radius:11px;padding:0 12px}
 details.box>summary{cursor:pointer;font-weight:700;font-size:15px;padding:11px 0;list-style:none;display:flex;align-items:center;gap:8px}
 details.box>summary::-webkit-details-marker{display:none}
@@ -252,6 +254,18 @@ ol.turns small{display:block;color:var(--mute)}
     <div>
       <div class="maps" id="maps"></div>
       <label class="chk"><input type="checkbox" id="ovRad"> Ausgeschilderte Radrouten einblenden</label>
+      <label class="chk"><input type="checkbox" id="ovFahrt"><i class="weg" style="background:#c2189b"></i> Meine Radfahrten</label>
+      <label class="chk"><input type="checkbox" id="ovGang"><i class="weg" style="background:#5c6b00"></i> Meine Spaziergänge</label>
+      <label class="chk" id="wegeJahrZeile" hidden>Zeitraum <select id="wegeJahr"></select></label>
+      <div class="sich" style="margin-top:10px">
+        <div class="btns">
+          <button class="b" id="bWege">Meine Wege laden</button>
+          <button class="b" id="bWegeSich" hidden>Meine Wege sichern</button>
+          <button class="b" id="bWegeWeg" hidden>Meine Wege löschen</button>
+        </div>
+        <p id="wegeInfo"></p>
+        <input type="file" id="fWege" multiple hidden>
+      </div>
     </div>
   </details>
 
@@ -357,6 +371,10 @@ function setBase(k){
   for(const el of document.querySelectorAll('#maps button')) el.classList.toggle('on',el.dataset.k===k);
 }
 const radrouten=L.tileLayer('https://tile.waymarkedtrails.org/cycling/{z}/{x}/{y}.png',{...tileOpts, maxNativeZoom:18, opacity:.75, attribution:'Radrouten © waymarkedtrails.org'});
+// Eigene Ebene zwischen Kartenbild und Route, die keine Klicks annimmt
+map.createPane('wege').style.zIndex=350;
+map.getPane('wege').style.pointerEvents='none';
+map.getPane('wege').style.opacity=.6;      // auch täglich benutzte Wege lassen die Karte durchscheinen
 const routeLayer = L.layerGroup().addTo(map);
 const markerLayer = L.layerGroup().addTo(map);
 const poiLayer = L.layerGroup().addTo(map);
@@ -1535,6 +1553,227 @@ $('fBackup').addEventListener('change',async()=>{
   $('sichInfo').textContent=text;     // bleibt stehen, auch wenn oben schon die nächste Meldung kommt
   status(text,7000);
 });
+
+// ---------- Meine Wege (aus Garmin) ----------
+// Ein Weg: {id, art:'rad'|'fuss', t:Startzeit in ms (0 = unbekannt), s:[[lat,lng,lat,lng,…],…]} in Hunderttausendstel Grad.
+// Alles bleibt in der Datenbank dieses Browsers.
+const WEGART={rad:{feld:'ovFahrt',col:'#c2189b'},fuss:{feld:'ovGang',col:'#5c6b00'}};
+let wege=new Map(), wegeDb=null, wegeLayer={}, wegeRenderer=null, wegeBusy=false;
+const nWege=n=>n===1?'1 Weg':`${n.toLocaleString('de-DE')} Wege`;
+const idb=q=>new Promise((ok,no)=>{q.onsuccess=()=>ok(q.result); q.onerror=()=>no(q.error)});
+const wegeBereit=(async()=>{
+  try{
+    const q=indexedDB.open('radroute-wege',1);
+    q.onupgradeneeded=()=>q.result.createObjectStore('wege',{keyPath:'id'});
+    wegeDb=await idb(q);
+    for(const w of await idb(wegeDb.transaction('wege').objectStore('wege').getAll())) wege.set(w.id,w);
+  }catch{}
+  wegeZeigen();
+})();
+async function wegeSpeichern(neu){
+  if(!wegeDb) return false;
+  try{
+    navigator.storage?.persist?.();
+    const tx=wegeDb.transaction('wege','readwrite');
+    for(const w of neu) tx.objectStore('wege').put(w);
+    await new Promise((ok,no)=>{tx.oncomplete=ok; tx.onerror=tx.onabort=()=>no(tx.error)});
+    return true;
+  }catch{return false}
+}
+const wegJahr=w=>w.t?String(new Date(w.t).getFullYear()):'';
+function wegeZeigen(){
+  const da=wege.size>0, jahre=[...new Set([...wege.values()].map(wegJahr))].filter(Boolean).sort().reverse();
+  let j=store.get('rp_wegeJahr',''); if(j!=='alle' && !jahre.includes(j)) j=jahre[0]||'alle';
+  $('wegeJahr').innerHTML=jahre.map(x=>`<option>${x}</option>`).join('')+'<option value="alle">Alle Jahre</option>';
+  $('wegeJahr').value=j;
+  $('wegeJahrZeile').hidden=$('bWegeSich').hidden=$('bWegeWeg').hidden=!da;
+  wegeRenderer??=L.canvas({pane:'wege',padding:.3});
+  const n={rad:0,fuss:0};
+  for(const [art,a] of Object.entries(WEGART)){
+    wegeLayer[art]?.remove(); wegeLayer[art]=null;
+    const liste=[...wege.values()].filter(w=>w.art===art && (j==='alle'||wegJahr(w)===j));
+    n[art]=liste.length;
+    if(!$(a.feld).checked) continue;
+    // halb durchsichtig: oft benutzte Wege werden von selbst kräftiger
+    wegeLayer[art]=L.layerGroup(liste.map(w=>L.polyline(w.s.map(z=>{const o=[]; for(let i=0;i<z.length;i+=2) o.push([z[i]/1e5,z[i+1]/1e5]); return o}),
+      {renderer:wegeRenderer,pane:'wege',color:a.col,weight:3,opacity:.4,interactive:false}))).addTo(map);
+  }
+  $('wegeInfo').textContent=da
+    ?`${j==='alle'?'Alle Jahre':j}: ${n.rad.toLocaleString('de-DE')} Radfahrten, ${n.fuss.toLocaleString('de-DE')} Spaziergänge. Nur auf diesem Gerät gespeichert.`
+    :'Lädt den Garmin-Export (ZIP), einzelne FIT- oder GPX-Dateien oder deine gesicherten Wege. Alles bleibt auf diesem Gerät.';
+}
+for(const a of Object.values(WEGART)){
+  $(a.feld).checked=store.get('rp_'+a.feld,false);
+  $(a.feld).addEventListener('change',()=>{
+    store.set('rp_'+a.feld,$(a.feld).checked); wegeZeigen();
+    if($(a.feld).checked && !wege.size) status('Zuerst mit „Meine Wege laden“ deine Strecken einlesen.',4000);
+  });
+}
+$('wegeJahr').addEventListener('change',()=>{store.set('rp_wegeJahr',$('wegeJahr').value); wegeZeigen()});
+
+// Punkte [lat,lng] vereinfachen (etwa 4 m genau) und an großen Lücken trennen
+function wegBauen(art,t,pts){
+  const teile=[]; let z=[];
+  for(const p of pts){
+    if(z.length && hav(z[z.length-1],p)>500){teile.push(z); z=[]}
+    z.push(p);
+  }
+  teile.push(z);
+  const s=teile.filter(x=>x.length>1).map(x=>{
+    const k=Math.cos(x[0][0]*Math.PI/180)*111320;
+    return L.LineUtil.simplify(x.map(p=>({x:p[1]*k,y:p[0]*110540,p})),4).flatMap(q=>[Math.round(q.p[0]*1e5),Math.round(q.p[1]*1e5)]);
+  });
+  if(!s.length) return null;
+  return {id:`${art}-${t||'x'+s[0].slice(0,4).join('_')+'_'+s.flat().length}`,art,t,s};
+}
+// FIT: liefert einen Weg oder null (kein GPS, andere Sportart, keine Aktivität)
+function fitLesen(buf){
+  const v=new DataView(buf), start=v.getUint8(0);
+  if(buf.byteLength<14 || v.getUint32(8,false)!==0x2E464954) throw new Error('kein FIT');
+  const ende=Math.min(buf.byteLength,start+v.getUint32(4,true)), defs={}, pts=[];
+  let o=start, sport=null, sub=null, t=0;
+  while(o<ende){
+    const h=v.getUint8(o++);
+    if(!(h&0x80) && (h&0x40)){
+      const le=v.getUint8(o+1)===0, d={le,num:v.getUint16(o+2,le),f:{},len:0}, n=v.getUint8(o+4); o+=5;
+      for(let i=0;i<n;i++,o+=3){d.f[v.getUint8(o)]={o:d.len,n:v.getUint8(o+1)}; d.len+=v.getUint8(o+1)}
+      if(h&0x20){const m=v.getUint8(o++); for(let i=0;i<m;i++,o+=3) d.len+=v.getUint8(o+1)}
+      defs[h&15]=d; continue;
+    }
+    const d=defs[h&0x80?(h>>5)&3:h&15];
+    if(!d) throw new Error('FIT beschädigt');
+    if(o+d.len>ende) break;          // abgebrochene Aufzeichnung: bis hierher verwenden
+    const f=d.f;
+    if(d.num===0 && f[0] && v.getUint8(o+f[0].o)!==4) return null;
+    if(d.num===20 && f[0]?.n===4 && f[1]?.n===4){
+      const a=v.getInt32(o+f[0].o,d.le), b=v.getInt32(o+f[1].o,d.le);
+      if(a!==0x7fffffff && b!==0x7fffffff && (a||b)) pts.push([a*180/2**31,b*180/2**31]);
+    }
+    if(d.num===18 && sport===null){
+      if(f[5]) sport=v.getUint8(o+f[5].o);
+      if(f[6]) sub=v.getUint8(o+f[6].o);
+      if(f[2]?.n===4) t=(v.getUint32(o+f[2].o,d.le)+631065600)*1000;
+    }
+    o+=d.len;
+  }
+  const art=sport===2||sport===21?'rad':sport===11||sport===17?'fuss':null;
+  if(!art || sub===58 || pts.length<2) return null;      // 58 = virtuelle Fahrt
+  return wegBauen(art,t,pts);
+}
+function gpxWeg(text){
+  const doc=new DOMParser().parseFromString(text,'application/xml'), n=[...doc.getElementsByTagName('trkpt')];
+  if(!n.length) throw new Error('kein Track');
+  const pts=n.map(x=>[+x.getAttribute('lat'),+x.getAttribute('lon')]).filter(p=>isFinite(p[0])&&isFinite(p[1]));
+  const zeit=x=>Date.parse(x.getElementsByTagName('time')[0]?.textContent||'')||0;
+  const t=zeit(n[0]), dauer=(zeit(n[n.length-1])-t)/1000, typ=(doc.querySelector('trk>type')?.textContent||'').toLowerCase();
+  let art=/cycl|bik|rad/.test(typ)?'rad':/walk|hik|gehen|wander/.test(typ)?'fuss':null;
+  if(!art && typ && !/^\d+$/.test(typ) || /virtual|indoor/.test(typ)) return null;
+  if(!art){let m=0; for(let i=1;i<pts.length;i++) m+=hav(pts[i-1],pts[i]); art=t && dauer>0 && m/dauer<2.2?'fuss':'rad'}
+  return pts.length<2?null:wegBauen(art,t,pts);
+}
+// ZIP lesen, ohne die ganze Datei in den Speicher zu holen
+async function* zipEintraege(blob){
+  const n0=Math.max(0,blob.size-65557), e=new DataView(await blob.slice(n0).arrayBuffer());
+  let i=e.byteLength-22; while(i>=0 && e.getUint32(i,true)!==0x06054b50) i--;
+  if(i<0) throw new Error('kein ZIP');
+  let len=e.getUint32(i+12,true), pos=e.getUint32(i+16,true);
+  const gross=(d,o)=>Number(d.getBigUint64(o,true));
+  if((pos===0xffffffff || len===0xffffffff || e.getUint16(i+10,true)===0xffff) && i>=20 && e.getUint32(i-20,true)===0x07064b50){
+    const q=gross(e,i-12), z=new DataView(await blob.slice(q,q+56).arrayBuffer());
+    len=gross(z,40); pos=gross(z,48);
+  }
+  const c=new DataView(await blob.slice(pos,pos+len).arrayBuffer());
+  for(let o=0;o+46<=c.byteLength && c.getUint32(o,true)===0x02014b50;){
+    const art=c.getUint16(o+10,true), nl=c.getUint16(o+28,true), xl=c.getUint16(o+30,true), kl=c.getUint16(o+32,true);
+    let cs=c.getUint32(o+20,true), us=c.getUint32(o+24,true), lo=c.getUint32(o+42,true);
+    const name=new TextDecoder().decode(new Uint8Array(c.buffer,o+46,nl));
+    for(let x=o+46+nl,xe=x+xl;x+4<=xe;x+=4+c.getUint16(x+2,true)) if(c.getUint16(x,true)===1){
+      let y=x+4;
+      if(us===0xffffffff){us=gross(c,y); y+=8}
+      if(cs===0xffffffff){cs=gross(c,y); y+=8}
+      if(lo===0xffffffff) lo=gross(c,y);
+      break;
+    }
+    yield {name,blob:async()=>{
+      const k=new DataView(await blob.slice(lo,lo+30).arrayBuffer()), a=lo+30+k.getUint16(26,true)+k.getUint16(28,true), roh=blob.slice(a,a+cs);
+      if(art===0) return roh;
+      if(art!==8) throw new Error('ZIP-Verfahren');
+      return new Response(roh.stream().pipeThrough(new DecompressionStream('deflate-raw'))).blob();
+    }};
+    o+=46+nl+xl+kl;
+  }
+}
+// Gesicherte Wege prüfen, bevor sie übernommen werden
+function cleanWeg(w){
+  if(!Object.hasOwn(WEGART,w?.art) || !Array.isArray(w.s) || typeof w.id!=='string' || !/^[\w-]{1,120}$/.test(w.id)) return null;
+  for(const z of w.s) if(!Array.isArray(z) || z.length<4 || z.length%2 || !z.every((x,i)=>Number.isInteger(x) && Math.abs(x)<=(i%2?18e6:9e6))) return null;
+  return w.s.length?{id:w.id,art:w.art,t:Number.isFinite(w.t)&&w.t>0&&w.t<8e15?w.t:0,s:w.s}:null;
+}
+$('bWege').onclick=()=>$('fWege').click();
+$('fWege').addEventListener('change',async()=>{
+  const dateien=[...$('fWege').files]; $('fWege').value='';
+  if(!dateien.length || wegeBusy) return;
+  wegeBusy=true; $('bWege').disabled=true;
+  const neu=new Map(); let kaputt=0, ohne=0, da=0, gelesen=0, zipFehlt=false, letzte=0;
+  const dazu=w=>{if(!w) ohne++; else if(wege.has(w.id)||neu.has(w.id)) da++; else neu.set(w.id,w)};
+  const lesen=async(name,hole,tiefe)=>{
+    const typ=(name.match(/\.(zip|fit|gpx|json)$/i)?.[1]||'').toLowerCase();
+    if(!typ || (tiefe && typ==='json') || /(^|\/)(__MACOSX|\._)/.test(name)) {if(!tiefe) kaputt++; return}
+    try{
+      const b=await hole();
+      if(typ==='zip'){
+        if(!window.DecompressionStream){zipFehlt=true; return}
+        if(tiefe<3) for await(const e of zipEintraege(b)) await lesen(e.name,e.blob,tiefe+1);
+        return;
+      }
+      if(typ==='fit') dazu(fitLesen(await b.arrayBuffer()));
+      else if(typ==='gpx') dazu(gpxWeg(await b.text()));
+      else{
+        const d=JSON.parse(await b.text());
+        if(d?.app!=='fahrrad-routenplaner' || d.art!=='meine-wege' || d.version!==1 || !Array.isArray(d.wege)) throw new Error('fremd');
+        for(const w of d.wege){const c=cleanWeg(w); if(c) dazu(c); else kaputt++}
+      }
+      gelesen++;
+    }catch{kaputt++}
+    if(performance.now()-letzte>250){status(`Wege werden gelesen … ${gelesen.toLocaleString('de-DE')} Dateien, ${nWege(neu.size)}`); await new Promise(r=>setTimeout(r)); letzte=performance.now()}
+  };
+  try{
+    await wegeBereit;
+    status('Wege werden gelesen …');
+    for(const f of dateien) await lesen(f.name,async()=>f,0);
+    let fest=true;
+    if(neu.size){
+      fest=await wegeSpeichern(neu.values());
+      for(const w of neu.values()) wege.set(w.id,w);
+      // nach dem ersten Laden gleich zeigen, was da ist
+      if(!$('ovFahrt').checked && !$('ovGang').checked) for(const w of neu.values()){const k=WEGART[w.art].feld; if(!$(k).checked){$(k).checked=true; store.set('rp_'+k,true)}}
+    }
+    wegeZeigen();
+    status(zipFehlt?'Dieser Browser kann keine ZIP-Dateien öffnen. Bitte das Gerät aktualisieren oder die ZIP vorher entpacken.'
+      :[neu.size?`${nWege(neu.size)} neu geladen`:'Keine neuen Wege',da?`${da.toLocaleString('de-DE')} schon vorhanden`:'',ohne?`${ohne.toLocaleString('de-DE')} andere Dateien übersprungen`:'',kaputt?`${kaputt.toLocaleString('de-DE')} nicht lesbar`:''].filter(Boolean).join(', ')+'.'
+      +(fest?'':' Sie konnten nicht dauerhaft gespeichert werden und sind nach dem Schließen weg.'),fest?8000:12000);
+  }finally{wegeBusy=false; $('bWege').disabled=false}
+});
+$('bWegeSich').onclick=async()=>{
+  const name='Meine-Wege.json', type='application/json', text=JSON.stringify({app:'fahrrad-routenplaner',art:'meine-wege',version:1,wege:[...wege.values()]});
+  const file=new File([text],name,{type});
+  if(!MAC && TOUCH && navigator.canShare?.({files:[file]})){
+    try{await navigator.share({files:[file]}); return}catch(e){if(e.name==='AbortError') return}
+  }
+  downloadFile(name,text,type);
+  if(!MAC) status(`${nWege(wege.size)} in „${name}“ gesichert. Die Datei zeigt, wo du wohnst, also nicht öffentlich teilen.`,7000);
+};
+$('bWegeWeg').onclick=async()=>{
+  if(wegeBusy) return;
+  const k=$('bWegeWeg');      // zweimal drücken, weil die Mac-App kein Rückfrage-Fenster kennt
+  if(!k.dataset.sicher){
+    k.dataset.sicher=1; k.textContent='Wirklich löschen?'; status('Zum Löschen noch einmal drücken. Bei Garmin bleibt alles erhalten.',4000);
+    setTimeout(()=>{delete k.dataset.sicher; k.textContent='Meine Wege löschen'},4000); return;
+  }
+  try{if(wegeDb){const tx=wegeDb.transaction('wege','readwrite'); tx.objectStore('wege').clear(); await new Promise((ok,no)=>{tx.oncomplete=ok; tx.onerror=tx.onabort=()=>no(tx.error)})}}
+  catch{status('Die Wege konnten nicht gelöscht werden.',4000); return}
+  wege.clear(); wegeZeigen(); status('Meine Wege gelöscht.',3000);
+};
 
 document.addEventListener('keydown',e=>{if((e.metaKey||e.ctrlKey)&&e.key==='z'&&!/INPUT|SELECT/.test(document.activeElement.tagName)){e.preventDefault(); $('bUndo').click()}});
 
