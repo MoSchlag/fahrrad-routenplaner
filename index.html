@@ -72,6 +72,7 @@ canvas{width:100%;height:120px;display:block;background:#f7f9f8;border-radius:9p
 .btns{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 button.b{font:inherit;font-size:14px;font-weight:600;border:1px solid var(--line);background:#fff;border-radius:9px;padding:9px;cursor:pointer;min-height:42px;color:var(--ink)}
 button.b:hover{border-color:var(--acc);color:var(--acc)}
+button.b:disabled{opacity:.5;cursor:default;border-color:var(--line);color:var(--ink)}
 button.p{background:var(--acc);color:#fff;border-color:var(--acc)}
 button.p:hover{color:#fff;filter:brightness(1.08)}
 button.w{width:100%}
@@ -84,6 +85,7 @@ button:focus-visible,summary:focus-visible{outline:2px solid var(--acc);outline-
 .help{font-size:13px;color:var(--mute);background:var(--soft);border-radius:9px;padding:10px 12px}
 .help p{margin:0 0 4px}
 .saved div{display:flex;gap:6px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line);font-size:14px}
+.sich p{margin:6px 0 0;font-size:13px;color:var(--mute)}
 .saved a{flex:1;cursor:pointer;color:var(--ink);text-decoration:none}
 .saved a:hover{color:var(--acc)}
 .saved button{border:0;background:none;color:var(--mute);cursor:pointer;font-size:16px;padding:4px 8px}
@@ -266,6 +268,14 @@ ol.turns small{display:block;color:var(--mute)}
   <div class="note" id="garminNote"></div>
 
   <div class="saved" id="saved"></div>
+  <div class="sich">
+    <div class="btns">
+      <button class="b" id="bBackup">Alle Routen sichern</button>
+      <button class="b" id="bRestore">Sicherung laden</button>
+    </div>
+    <p id="sichInfo"></p>
+    <input type="file" id="fBackup" hidden>
+  </div>
 
   <div class="help">
     <p><b>Tippen oder Klicken in die Karte:</b> zuerst Start, dann Ziel. Jeder weitere Klick hängt ein neues Ziel an.</p>
@@ -1217,13 +1227,14 @@ function gpxFrom(name,pts){
 }
 // In der Mac-App übernimmt das Programm Speichern und Drucken
 const MAC=window.webkit?.messageHandlers?.radroute;
-function downloadGpx(name,gpx){
-  if(MAC){MAC.postMessage({art:'speichern',name:name.replace(/[^\wäöüÄÖÜß .-]/g,'-')+'.gpx',text:gpx}); return}
+function downloadFile(name,text,type){
+  if(MAC){MAC.postMessage({art:'speichern',name,text}); return}
   const a=document.createElement('a');
-  a.href=URL.createObjectURL(new Blob([gpx],{type:'application/gpx+xml'}));
-  a.download=name.replace(/[^\wäöüÄÖÜß .-]/g,'-')+'.gpx';
+  a.href=URL.createObjectURL(new Blob([text],{type}));
+  a.download=name;
   document.body.appendChild(a); a.click(); a.remove();
 }
+function downloadGpx(name,gpx){downloadFile(name.replace(/[^\wäöüÄÖÜß .-]/g,'-')+'.gpx',gpx,'application/gpx+xml')}
 async function shareGpx(name,gpx){
   const note=$('garminNote');
   if(!gpx){status('Noch keine Route vorhanden.',2500); return}
@@ -1362,6 +1373,10 @@ $('bGen').onclick=makeLoop;
 function renderSaved(){
   const list=store.get('rp_saved',[]);
   $('saved').innerHTML=list.length?'<h2>Gemerkte Routen</h2>':'';
+  $('bBackup').disabled=!list.length;
+  $('sichInfo').textContent=list.length
+    ?'Speichert alle gemerkten Routen in einer Datei, auch zum Übertragen auf ein anderes Gerät. Beim Laden bleiben vorhandene Routen erhalten.'
+    :'Noch keine Route gemerkt. Eine Sicherung von einem anderen Gerät kannst du hier laden.';
   list.forEach((r,i)=>{
     const d=document.createElement('div');
     const a=document.createElement('a'); a.textContent=r.name;
@@ -1374,8 +1389,73 @@ $('bSave').onclick=()=>{
   if(wps.length<2) return;
   const title=$('rName').value.trim();
   const name=`${title||'Route '+new Date().toLocaleDateString('de-DE')} · ${$('vDist').textContent}`;
-  const l=store.get('rp_saved',[]); l.unshift({name,title,wps,profile}); store.set('rp_saved',l.slice(0,30)); renderSaved();
+  const l=store.get('rp_saved',[]); l.unshift({name,title,wps,profile});
+  if(!storeSaved(l)) status('Der Speicher ist voll, die Route wurde nicht gemerkt. Bitte zuerst alte Routen löschen.',6000);
+  renderSaved();
 };
+// true nur, wenn die Liste wirklich gespeichert wurde
+function storeSaved(l){
+  const t=JSON.stringify(l);
+  try{localStorage.setItem('rp_saved',t); return localStorage.getItem('rp_saved')===t}catch{return false}
+}
+
+// ---------- Sicherung ----------
+const nRouten=n=>n===1?'1 Route':`${n} Routen`;
+$('bBackup').onclick=async()=>{
+  const routen=store.get('rp_saved',[]);
+  if(!routen.length) return;
+  const d=new Date(), tag=[d.getFullYear(),d.getMonth()+1,d.getDate()].map(x=>String(x).padStart(2,'0')).join('-');
+  const name=`Radroute-Sicherung-${tag}.json`, type='application/json';
+  const text=JSON.stringify({app:'fahrrad-routenplaner',art:'routen-sicherung',version:1,datum:d.toISOString(),routen},null,1);
+  const file=new File([text],name,{type});
+  if(!MAC && TOUCH && navigator.canShare?.({files:[file]})){
+    status('Zum Aufbewahren „In Dateien sichern“ wählen.',8000);
+    try{await navigator.share({files:[file]}); status(`${nRouten(routen.length)} weitergegeben.`,4000); return}
+    catch(e){if(e.name==='AbortError'){status(''); return}}
+  }
+  downloadFile(name,text,type);
+  if(!MAC) status(`${nRouten(routen.length)} in „${name}“ gesichert.`,5000);
+};
+// Fremde Dateien nie ungeprüft übernehmen: nur bekannte Felder mit gültigen Werten
+function cleanRoute(r){
+  if(!Array.isArray(r?.wps) || r.wps.length<2 || r.wps.length>2000) return null;
+  const pts=[];
+  for(const w of r.wps){
+    const lat=w?.lat, lng=w?.lng;
+    if(!Number.isFinite(lat)||!Number.isFinite(lng)||Math.abs(lat)>90||Math.abs(lng)>180) return null;
+    const p={lat,lng,via:!!w.via};
+    if(w.rueck) p.rueck=true;
+    if(w.loop) p.loop=true;
+    pts.push(p);
+  }
+  const alt={safety:'radwege',trekking:'touren',fastbike:'zuegig'}[r.profile]||r.profile;
+  const str=x=>typeof x==='string'?x.slice(0,200):'';
+  return {name:str(r.name)||str(r.title)||'Route',title:str(r.title),wps:pts,profile:Object.hasOwn(PROFILES,alt)?alt:'radwege'};
+}
+const routeKey=r=>JSON.stringify(cleanRoute(r));
+$('bRestore').onclick=()=>$('fBackup').click();
+$('fBackup').addEventListener('change',async()=>{
+  const f=$('fBackup').files[0]; $('fBackup').value='';
+  if(!f) return;
+  let data=null;
+  try{data=JSON.parse(await f.text())}catch{}
+  if(data?.app!=='fahrrad-routenplaner' || data.art!=='routen-sicherung' || !Array.isArray(data.routen)){
+    status('Das ist keine Sicherung aus dem Routenplaner. GPX-Dateien bitte über „GPX öffnen“ laden.',6000); return;
+  }
+  if(data.version>1){status('Diese Sicherung stammt aus einer neueren Fassung. Bitte zuerst die App aktualisieren.',6000); return}
+  const list=store.get('rp_saved',[]), have=new Set(list.map(routeKey));
+  let neu=0, da=0, kaputt=0;
+  for(const roh of data.routen){
+    const r=cleanRoute(roh);
+    if(!r){kaputt++; continue}
+    const k=routeKey(r);
+    if(have.has(k)){da++; continue}
+    have.add(k); list.push(r); neu++;
+  }
+  if(neu && !storeSaved(list)){status('Der Speicher auf diesem Gerät reicht nicht. Es wurde nichts geändert.',6000); return}
+  renderSaved();
+  status([neu?`${nRouten(neu)} geladen`:'Keine neuen Routen',da?`${da} schon vorhanden`:'',kaputt?`${kaputt} nicht lesbar`:''].filter(Boolean).join(', ')+'.',6000);
+});
 
 document.addEventListener('keydown',e=>{if((e.metaKey||e.ctrlKey)&&e.key==='z'&&!/INPUT|SELECT/.test(document.activeElement.tagName)){e.preventDefault(); $('bUndo').click()}});
 
