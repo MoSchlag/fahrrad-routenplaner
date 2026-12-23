@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1d3a47">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Mühle">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<title>Mühle</title>
+<style>
+:root{--bg:#1d3a47;--deep:#152c37;--ink:#f3efe4;--mute:#a9c0c8;--board:#e6cf9f;--line:#6b4a26;--go:#f0a63a;--goink:#2b1a05}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0}
+body{font:17px/1.45 ui-rounded,"SF Pro Rounded",system-ui,sans-serif;color:var(--ink);background:var(--bg);
+  padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  -webkit-user-select:none;user-select:none;touch-action:manipulation}
+[hidden]{display:none!important}
+button{font:inherit;font-weight:650;color:inherit;border:0;border-radius:14px;background:var(--deep);min-height:48px;padding:10px 18px;cursor:pointer}
+button:active{filter:brightness(1.2)}
+button:disabled{opacity:.4;cursor:default}
+button.go{background:var(--go);color:var(--goink)}
+:focus-visible{outline:3px solid var(--go);outline-offset:2px}
+h1{font-size:52px;line-height:1;font-weight:800;margin:0;letter-spacing:-.02em}
+h2{font-size:21px;font-weight:750;margin:0}
+p{margin:0}
+.mute{color:var(--mute)}
+
+.page{min-height:100%;max-width:460px;margin:0 auto;padding:28px 20px;display:flex;flex-direction:column;justify-content:center;gap:30px}
+.page section{display:grid;gap:10px}
+.row{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px}
+.row button{padding:10px 6px}
+input{font:inherit;font-size:30px;font-weight:750;letter-spacing:.18em;text-align:center;width:100%;padding:10px;border-radius:14px;border:2px solid var(--mute);background:var(--deep);color:var(--ink);-webkit-user-select:text;user-select:text}
+input::placeholder{color:#5d7a85}
+.err{background:#7a2f22;border-radius:12px;padding:12px 14px}
+#code{font-size:64px;font-weight:800;letter-spacing:.08em;line-height:1;font-variant-numeric:tabular-nums}
+#qr{background:#fff;border-radius:16px;padding:14px;width:210px}
+#qr svg{display:block;width:100%;height:auto}
+.link{background:none;color:var(--mute);text-decoration:underline;text-underline-offset:4px;justify-self:start;align-self:start;padding-left:0}
+
+#game{--v:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom));--h:calc(100vw - env(safe-area-inset-left) - env(safe-area-inset-right));height:100%;display:grid;justify-content:center;align-content:center;gap:12px;padding:10px;
+  --s:min(calc(var(--h) - 20px),calc(var(--v) - 300px),760px);grid-template-columns:var(--s);
+  grid-template-areas:"top" "board" "me" "msg" "act"}
+#board{grid-area:board;width:var(--s);height:var(--s);display:block;border-radius:18px;background:var(--board);box-shadow:0 10px 30px #0005;touch-action:manipulation}
+#board .ln{fill:none;stroke:var(--line);stroke-width:.06;stroke-linecap:round;stroke-linejoin:round}
+.pt{cursor:default;outline:none}
+.pt .hit{fill:transparent}
+.pt .d{fill:none}
+.pt.can{cursor:pointer}
+.pt.can.free .d{fill:#c9721a}
+.pt:focus-visible .hit{stroke:#c9721a;stroke-width:.06}
+.st{transition:transform .32s cubic-bezier(.3,.8,.3,1),opacity .25s;pointer-events:none}
+.st circle{stroke-width:.04}
+.s1 .a{fill:#fbf8ef;stroke:#8d7a57}.s1 .i{fill:none;stroke:#d3c7a9}
+.s2 .a{fill:#2a2522;stroke:#0d0b0a}.s2 .i{fill:none;stroke:#5a514b}
+.st .ring{fill:none;stroke:none;stroke-width:.09}
+.st.last .ring{stroke:#c9721a80}
+.st.sel .ring{stroke:#1f6f8b;stroke-width:.12}
+.st.hitme .ring{stroke:#c22f1c;stroke-width:.12}
+.bar{display:flex;align-items:center;gap:10px;min-height:44px;padding:6px 14px;border-radius:14px;border:2px solid transparent}
+.bar.on{background:var(--deep);border-color:var(--go)}
+.bar b{white-space:nowrap}
+.bar .c{width:20px;height:20px;border-radius:50%;flex:none}
+.c1{background:#fbf8ef}.c2{background:#2a2522;box-shadow:0 0 0 1.5px #8ea5ad}
+.res{display:flex;gap:3px;margin-left:auto}
+.res i{width:11px;height:11px;border-radius:50%}
+#top{grid-area:top}#me{grid-area:me}
+#msg{grid-area:msg;min-height:52px;display:grid;align-content:center;text-align:center;font-weight:650}
+#msg small{font-weight:450;color:var(--mute);font-size:15px}
+#act{grid-area:act;display:flex;gap:8px;justify-content:center}
+#act button{flex:1 1 0;padding:10px 6px}
+@media (orientation:landscape){
+  #game{--s:min(calc(var(--v) - 24px),calc(var(--h) - 330px),860px);grid-template-columns:var(--s) 280px;column-gap:24px;
+    grid-template-rows:auto 1fr auto auto;grid-template-areas:"board top" "board msg" "board me" "board act"}
+  #act{flex-wrap:wrap}#act button{flex:1 1 45%}#act .go{flex-basis:100%}
+}
+@media (orientation:landscape) and (max-height:480px){
+  #game{gap:6px 16px}#msg{font-size:15px;min-height:0}#act button{min-height:40px;padding:4px 6px}
+}
+@media (min-width:700px) and (min-height:600px){#game{font-size:21px}#msg{font-size:25px}#msg small{font-size:19px}}
+dialog{border:0;border-radius:20px;background:#f7f2e4;color:#23292b;max-width:520px;width:calc(100% - 32px);max-height:85dvh;overflow:auto;padding:24px}
+dialog::backdrop{background:#0a171dcc}
+dialog h2{margin:16px 0 4px}dialog h2:first-child{margin-top:0}
+dialog button{color:var(--ink);width:100%;margin-top:18px}
+dialog button.go{color:var(--goink)}
+dialog button+button{margin-top:8px}
+@media (prefers-reduced-motion:reduce){.st{transition:none}}
+</style>
+</head>
+<body>
+<main id="home" class="page">
+  <h1>Mühle</h1>
+  <button class="go" id="resume" hidden>Angefangenes Spiel fortsetzen</button>
+  <section>
+    <h2>Allein gegen den Computer</h2>
+    <div class="row"><button data-lv="1">Leicht</button><button data-lv="2">Mittel</button><button data-lv="3">Schwer</button></div>
+  </section>
+  <section>
+    <h2>Zu zweit, jeder an seinem Gerät</h2>
+    <div class="row"><button id="host">Spiel eröffnen</button><button id="join">Mitspielen</button></div>
+  </section>
+  <section>
+    <h2>Zu zweit an einem Gerät</h2>
+    <button id="both">Spiel beginnen</button>
+  </section>
+  <button class="link" data-rules>Spielregeln</button>
+</main>
+
+<main id="wait" class="page" hidden>
+  <section>
+    <h2>Dein Spielcode</h2>
+    <div id="code"></div>
+  </section>
+  <section>
+    <div id="qr" role="img" aria-label="QR-Code mit der Einladung"></div>
+    <p>Am anderen iPhone oder iPad die Kamera auf den QR-Code halten. Oder dort in Mühle „Mitspielen“ wählen und den Code eingeben.</p>
+    <p class="mute" id="wstat" role="status"></p>
+  </section>
+  <section><button id="share">Einladung schicken</button><button class="link" data-home>Abbrechen</button></section>
+</main>
+
+<main id="enter" class="page" hidden>
+  <form id="jform"><section>
+    <h2><label for="jcode">Code vom anderen Gerät</label></h2>
+    <input id="jcode" inputmode="numeric" autocomplete="off" maxlength="5" placeholder="12345">
+    <p class="err" id="jerr" role="alert" hidden></p>
+    <button class="go" id="jgo">Mitspielen</button>
+    <button type="button" class="link" data-home>Abbrechen</button>
+  </section></form>
+</main>
+
+<main id="game" hidden>
+  <div class="bar" id="top"></div>
+  <svg id="board" viewBox="-.75 -.75 7.5 7.5" aria-label="Spielbrett"></svg>
+  <div class="bar" id="me"></div>
+  <div id="msg" role="status"></div>
+  <div id="act"></div>
+</main>
+
+<dialog id="rules">
+  <h2>Ziel</h2><p>Drei eigene Steine in einer Reihe auf einer Linie sind eine Mühle. Für jede Mühle nimmst du einen gegnerischen Stein vom Brett.</p>
+  <h2>1. Setzen</h2><p>Abwechselnd setzt jeder seine neun Steine auf freie Punkte. Weiß beginnt.</p>
+  <h2>2. Ziehen</h2><p>Danach rückt jeder pro Zug einen Stein entlang der Linie auf einen freien Nachbarpunkt.</p>
+  <h2>3. Springen</h2><p>Wer nur noch drei Steine hat, darf auf jeden freien Punkt springen.</p>
+  <h2>Schlagen</h2><p>Steine in einer Mühle sind geschützt, außer alle stehen in Mühlen. Auch wer zwei Mühlen auf einmal schließt, nimmt nur einen Stein.</p>
+  <h2>Ende</h2><p>Verloren hat, wer nur noch zwei Steine hat oder nicht mehr ziehen kann. Unentschieden steht es, wenn dieselbe Stellung zum dritten Mal vorkommt oder jeder 50 Züge lang nichts geschlagen wurde.</p>
+  <button data-close>Schließen</button>
+</dialog>
+<dialog id="ask"><h2 id="askt"></h2><p id="askp"></p><button class="go" id="asky"></button><button data-close>Weiterspielen</button></dialog>
+
+<script src="engine.js"></script>
+<script src="vendor/peerjs.min.js"></script>
+<script src="vendor/qrcode.js"></script>
+<script src="netz.js"></script>
+<script>
+const M=Muehle, $=id=>document.getElementById(id), NS='http://www.w3.org/2000/svg', KEY='muehle-spiel';
+const FARBE=['','Weiß','Schwarz'], LEVEL=['','leicht','mittel','schwer'];
+// G: laufendes Spiel. mode: solo | both | netz
+let G=null, sel=-1, pend=null, link='', wait=0, worker=null;
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(G))}catch{}};
+const forget=()=>{try{localStorage.removeItem(KEY)}catch{}};
+function load(){
+  try{const g=JSON.parse(localStorage.getItem(KEY));
+    if(g&&['solo','both','netz'].includes(g.mode)&&M.valid(g.s)&&Array.isArray(g.hist)&&g.hist.every(M.valid)) return g}catch{}
+  return null;
+}
+function show(id){for(const x of ['home','wait','enter','game']) $(x).hidden=x!==id}
+function home(){
+  Netz.stop(true); wait++; G=null; sel=-1; pend=null;
+  if(location.hash) history.replaceState(null,'',location.pathname+location.search);
+  $('resume').hidden=!load(); show('home');
+}
+// eigene Farbe; in jedem neuen Spiel wechselt, wer beginnt
+const mine=()=>G.mode==='both'?G.s.turn:((G.s.no%2===0)===(G.mode==='solo'||G.role==='host')?1:2);
+const myTurn=()=>!G.s.over&&G.s.turn===mine()&&(G.mode!=='netz'||link==='da');
+
+// ---------- Brett ----------
+const el=(n,a,p)=>{const e=document.createElementNS(NS,n);for(const k in a)e.setAttribute(k,a[k]);if(p)p.append(e);return e};
+const B=$('board'), pts=[], stones=new Map();
+for(let r=0;r<3;r++) el('rect',{x:r,y:r,width:6-2*r,height:6-2*r,class:'ln'},B);
+for(const d of ['M3 0V2','M3 4V6','M0 3H2','M4 3H6']) el('path',{d,class:'ln'},B);
+const layer=el('g',{},B);
+M.XY.forEach(([x,y],i)=>{
+  const g=el('g',{class:'pt',role:'button',tabindex:-1},B);
+  layer.before(el('circle',{cx:x,cy:y,r:.11,fill:'#6b4a26'}));
+  el('circle',{cx:x,cy:y,r:.17,class:'d'},g); el('circle',{cx:x,cy:y,r:.5,class:'hit'},g);
+  g.addEventListener('click',()=>tap(i));
+  g.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();tap(i)}});
+  pts.push(g);
+});
+const at=(e,i)=>e.style.transform=`translate(${M.XY[i][0]}px,${M.XY[i][1]}px)`;
+function stone(i,t){
+  const e=el('g',{class:'st s'+t},layer); e.t=t;
+  el('circle',{r:.36,class:'a'},e); el('circle',{r:.22,class:'i'},e); el('circle',{r:.43,class:'ring'},e);
+  at(e,i); stones.set(i,e);
+}
+function gone(i){const e=stones.get(i); stones.delete(i); e.style.opacity=0; setTimeout(()=>e.remove(),260)}
+function view(){ // Brett einschließlich eines noch nicht abgeschlossenen Zugs
+  const b=G.s.b.slice(); if(pend){if(pend[0]>=0)b[pend[0]]=0; b[pend[1]]=G.s.turn} return b;
+}
+function draw(){
+  const s=G.s,b=view(),l=pend?[...pend,-1]:s.last;
+  if(l&&l[0]>=0&&stones.has(l[0])&&!b[l[0]]&&!stones.has(l[1])&&stones.get(l[0]).t===b[l[1]]){
+    const e=stones.get(l[0]); stones.delete(l[0]); stones.set(l[1],e); at(e,l[1]);
+  }else if(l&&l[0]>=0&&stones.has(l[1])&&!b[l[1]]&&!stones.has(l[0])&&stones.get(l[1]).t===b[l[0]]){
+    const e=stones.get(l[1]); stones.delete(l[1]); stones.set(l[0],e); at(e,l[0]);
+  }
+  for(let i=0;i<24;i++){
+    const e=stones.get(i);
+    if(e&&e.t!==b[i]) gone(i);
+    if(b[i]&&!stones.has(i)) stone(i,b[i]);
+  }
+  const me=myTurn(), t=s.turn;
+  const hit=me&&pend?M.removable(b,3-t):[], st=me&&!pend?M.steps(s.b,s.hand,t):[];
+  const from=new Set(st.map(m=>m[0])), to=new Set(st.filter(m=>m[0]===sel||m[0]<0).map(m=>m[1]));
+  pts.forEach((g,i)=>{
+    const can=hit.includes(i)||from.has(i)||to.has(i);
+    g.setAttribute('class','pt'+(can?' can':'')+(to.has(i)&&s.hand[t]===0?' free':''));
+    g.setAttribute('tabindex',can?0:-1);
+    g.setAttribute('aria-label','abcdefg'[M.XY[i][0]]+(7-M.XY[i][1])+' '+(b[i]?FARBE[b[i]]:'frei')+(hit.includes(i)?', schlagen':''));
+  });
+  for(const [i,e] of stones){
+    e.classList.toggle('sel',i===sel); e.classList.toggle('hitme',hit.includes(i));
+    e.classList.toggle('last',!!l&&l[1]===i&&i!==sel);
+  }
+  bars(); message(); actions();
+}
+function bars(){
+  const s=G.s, m=G.mode==='both'?1:mine();
+  const name=t=>G.mode==='both'?FARBE[t]:t===m?'Du':G.mode==='solo'?'Computer':'Mitspieler';
+  for(const [id,t] of [['me',m],['top',3-m]]){
+    $(id).className='bar'+(!s.over&&s.turn===t?' on':'');
+    const left=s.hand[t]-(pend&&pend[0]<0&&s.turn===t?1:0);
+    $(id).innerHTML=`<span class="c c${t}"></span><b>${name(t)}</b><span class="res" role="img" aria-label="noch ${left} Steine zu setzen">${`<i class="c${t}"></i>`.repeat(left)}</span>`;
+  }
+}
+const WHY={steine:'Nur noch zwei Steine übrig.',fest:'Kein Zug mehr möglich.',dreimal:'Dieselbe Stellung kam dreimal vor.',lang:'Lange wurde kein Stein geschlagen.',auf:'Das Spiel wurde aufgegeben.'};
+function message(){
+  const s=G.s; let a,b='';
+  if(s.over){
+    a=!s.over.w?'Unentschieden':G.mode==='both'?FARBE[s.over.w]+' gewinnt':s.over.w===mine()?'Du hast gewonnen!':G.mode==='solo'?'Der Computer gewinnt':'Dein Mitspieler gewinnt';
+    b=WHY[s.over.why];
+  }else if(G.mode==='netz'&&link!=='da'){a='Verbindung wird gesucht …';b='Beide Geräte brauchen Internet und müssen Mühle geöffnet haben.'}
+  else if(!myTurn()) a=G.mode==='solo'?'Der Computer überlegt …':'Dein Mitspieler ist dran';
+  else{
+    const w=G.mode==='both'?FARBE[s.turn]+': ':'', n=s.hand[s.turn];
+    if(pend){a=w+'Mühle!';b='Tippe auf den Stein, den du nehmen willst.'}
+    else if(n) {a=w+'Setze einen Stein';}
+    else if(sel>=0) a=w+'Wohin damit?';
+    else{a=w+'Ziehe einen Stein'; if(M.count(s.b,s.turn)<=3) b='Mit drei Steinen darfst du überallhin springen.'}
+  }
+  $('msg').innerHTML=`<span>${a}</span>${b?`<small>${b}</small>`:''}`;
+}
+function actions(){
+  const box=$('act'); box.replaceChildren();
+  const add=(t,f,go,off)=>{const x=document.createElement('button');x.textContent=t;x.onclick=f;if(go)x.className='go';x.disabled=!!off;box.append(x)};
+  if(G.s.over) add('Neues Spiel',again,true,G.mode==='netz'&&link!=='da');
+  if(G.mode!=='netz'){if(!G.s.over||G.hist.length) add('Zurück',back,false,!pend&&!G.hist.length)}
+  else if(!G.s.over) add('Aufgeben',()=>ask('Wirklich aufgeben?','Dein Mitspieler gewinnt dann dieses Spiel.','Aufgeben',()=>{
+    if(G&&G.mode==='netz'&&!G.s.over) put({...G.s,ply:G.s.ply+1,over:{w:3-mine(),why:'auf'}})}),false,link!=='da');
+  add('Regeln',()=>$('rules').showModal());
+  add('Menü',()=>G.mode==='netz'?ask('Spiel verlassen?','Die Verbindung zu deinem Mitspieler wird beendet.','Verlassen',()=>{forget();home()}):home());
+}
+function ask(t,p,y,f){$('askt').textContent=t;$('askp').textContent=p;$('asky').textContent=y;$('asky').onclick=()=>{$('ask').close();f()};$('ask').showModal()}
+
+// ---------- Spielablauf ----------
+function tap(i){
+  if(!G||!myTurn()) return;
+  const s=G.s,t=s.turn;
+  if(pend){if(M.removable(view(),3-t).includes(i)) commit([...pend,i]); return}
+  if(!s.hand[t]&&s.b[i]===t){sel=sel===i?-1:M.steps(s.b,s.hand,t).some(m=>m[0]===i)?i:-1; return draw()}
+  const f=s.hand[t]?-1:sel;
+  if(!M.steps(s.b,s.hand,t).some(m=>m[0]===f&&m[1]===i)) return;
+  sel=-1;
+  if(M.closes(s.b,f,i,t)){pend=[f,i];return draw()}
+  commit([f,i,-1]);
+}
+function commit(m){
+  const n=M.play(G.s,m); if(!n) return;
+  if(G.mode!=='netz') G.hist.push(G.s);
+  put(n);
+}
+function put(n){G.s=n; sel=-1; pend=null; save(); draw(); if(G.mode==='netz')Netz.send(n); computer()}
+function again(){
+  G.hist=[]; for(const i of [...stones.keys()]) gone(i);
+  put(M.fresh(G.s.no+1));
+}
+function back(){ // ein Zug zurück; gegen den Computer bis zum eigenen Zug
+  if(pend){pend=null;return draw()}
+  if(!G.hist.length) return;
+  wait++; const me=G.mode==='solo'?mine():0;
+  let s; do s=G.hist.pop(); while(me&&s.turn!==me&&G.hist.length);
+  G.s=s; sel=-1; save(); draw(); computer();
+}
+function computer(){
+  if(G.mode!=='solo'||G.s.over||G.s.turn===mine()) return;
+  const id=++wait,t0=Date.now();
+  const done=m=>{if(id===wait) setTimeout(()=>{if(id===wait&&G)commit(m)},Math.max(0,650-(Date.now()-t0)))};
+  if(!worker) worker=new Worker('engine.js');
+  worker.onmessage=e=>{if(e.data.id===id)done(e.data.m)};
+  worker.onerror=()=>{worker=null;done(M.think(G.s,Math.min(2,G.level)))};
+  worker.postMessage({id,s:G.s,level:G.level});
+}
+function begin(g){for(const e of stones.values())e.remove(); stones.clear(); G=g; sel=-1; pend=null; show('game'); draw(); computer()}
+document.querySelectorAll('[data-lv]').forEach(b=>b.onclick=()=>{begin({mode:'solo',level:+b.dataset.lv,s:M.fresh(),hist:[]});save()});
+$('both').onclick=()=>{begin({mode:'both',s:M.fresh(),hist:[]});save()};
+$('resume').onclick=()=>{const g=load(); if(!g) return home(); if(g.mode==='netz') net(g.role,g.code,g); else begin(g)};
+
+// ---------- zwei Geräte ----------
+function net(role,code,old){
+  link='verbinde'; let g=old||null;
+  if(g) begin(g); else if(role==='host'){$('code').textContent='';$('qr').replaceChildren();show('wait')} else {$('jerr').hidden=true;$('jgo').disabled=true;$('jgo').textContent='Verbinde …';show('enter')}
+  Netz.start(role,code,!!old,{
+    status(st,c){
+      link=st;
+      if(g){g.code=c;draw();return}
+      if(role==='host'&&st!=='da') invite(st,c);
+      if(role==='host'&&st==='da'){g={mode:'netz',role,code:c,s:M.fresh(),hist:[]};begin(g);save()}
+    },
+    hello(){if(g) Netz.send(g.s)},
+    state(s){
+      if(!M.valid(s)) return;
+      if(!g){g={mode:'netz',role,code,s,hist:[]};join(false);begin(g);save();return}
+      const a=g.s, newer=s.no>a.no||(s.no===a.no&&(s.ply>a.ply||(s.ply===a.ply&&s.over&&!a.over)));
+      if(newer){if(s.no>a.no)for(const i of [...stones.keys()])gone(i); g.s=s;sel=-1;pend=null;save();draw()}
+      else if(a.no>s.no||a.ply>s.ply) Netz.send(a);
+    },
+    left(){forget();if($('ask').open)$('ask').close();home();ask2('Dein Mitspieler hat das Spiel verlassen.')},
+    fail(t){if(g){forget();home();ask2(t)}else{join(false);show('enter');$('jerr').textContent=t;$('jerr').hidden=false}}
+  });
+}
+function join(busy){$('jgo').disabled=busy;$('jgo').textContent=busy?'Verbinde …':'Mitspielen'}
+function ask2(t){$('askt').textContent=t;$('askp').textContent='';$('asky').textContent='In Ordnung';$('asky').onclick=()=>$('ask').close();$('ask').lastElementChild.hidden=true;$('ask').showModal()}
+$('ask').addEventListener('close',()=>$('ask').lastElementChild.hidden=false);
+const url=c=>location.origin+location.pathname+'#'+c;
+function invite(st,c){
+  $('wstat').textContent=st==='warte'?'Warte auf den Mitspieler …':st==='suche'?'Keine Verbindung zum Internet. Neuer Versuch läuft …':'Code wird vorbereitet …';
+  if(st!=='warte'||$('code').textContent===c) return;
+  $('code').textContent=c;
+  const q=qrcode(0,'M'); q.addData(url(c)); q.make(); $('qr').innerHTML=q.createSvgTag({cellSize:4,margin:0,scalable:true});
+}
+$('host').onclick=()=>net('host');
+$('join').onclick=()=>{join(false);$('jcode').value='';$('jerr').hidden=true;show('enter');$('jcode').focus()};
+$('jform').onsubmit=e=>{e.preventDefault();const c=$('jcode').value.replace(/\D/g,'');
+  if(c.length!==5){$('jerr').textContent='Der Code hat fünf Ziffern.';$('jerr').hidden=false;return}
+  $('jcode').blur(); net('gast',c)};
+$('share').onclick=async()=>{const c=$('code').textContent; if(!c) return;
+  const d={title:'Mühle',text:'Spiel mit mir Mühle! Code: '+c,url:url(c)};
+  try{if(navigator.share) await navigator.share(d); else{await navigator.clipboard.writeText(d.url);$('wstat').textContent='Einladung kopiert. Warte auf den Mitspieler …'}}catch{}};
+
+document.querySelectorAll('[data-home]').forEach(b=>b.onclick=home);
+document.querySelectorAll('[data-rules]').forEach(b=>b.onclick=()=>$('rules').showModal());
+document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>b.closest('dialog').close());
+function fromLink(){
+  const c=(location.hash.match(/^#(\d{5})$/)||[])[1]; if(!c) return false;
+  history.replaceState(null,'',location.pathname+location.search);
+  const g=load();
+  if(g&&g.mode==='netz'&&g.role==='gast'&&g.code===c) net('gast',c,g); else{$('jcode').value=c;net('gast',c)}
+  return true;
+}
+addEventListener('hashchange',fromLink);
+if(!fromLink()) home();
+if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js',{scope:'./'}).catch(()=>{});
+</script>
+</body>
+</html>
