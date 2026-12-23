@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-192.png">
-<title>Mühle</title>
+<title>Mühle und Dame</title>
 <style>
 :root{--bg:#1d3a47;--deep:#152c37;--ink:#f3efe4;--mute:#a9c0c8;--board:#e6cf9f;--line:#6b4a26;--go:#f0a63a;--goink:#2b1a05}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
@@ -64,6 +64,16 @@ input::placeholder{color:#5d7a85}
 .st.mill .ring{stroke:#2f8f4e;stroke-width:.12}
 .st.hitme .ring{animation:puls 1s ease-in-out infinite alternate}
 @keyframes puls{from{stroke-width:.08}to{stroke-width:.2}}
+.f0{fill:#efdcb2}.f1{fill:#9a6a3f}.f1.war{fill:#b98a4d}
+.krone{fill:#d9952b;stroke:#7a4d0c;stroke-width:.03;stroke-linejoin:round;visibility:hidden}
+.st.k .krone{visibility:visible}.st.k .i{visibility:hidden}
+.st.fort{opacity:.35}
+.dame .pt.can.free .d{fill:#ffe3a3}
+.dame .st.last .ring{stroke:none}
+.dame .st.sel .ring{stroke:#8fe0f5}
+.dame .st.muss .ring{stroke:var(--go);stroke-width:.1}
+.dame .weg{stroke:#ffe3a3}
+.dame .pt:focus-visible .hit{stroke:#ffe3a3}
 .weg{fill:none;stroke:#c22f1c;stroke-width:.07;stroke-linecap:round;pointer-events:none}
 .bar{display:flex;align-items:center;gap:10px;min-height:44px;padding:6px 14px;border-radius:14px;border:2px solid transparent}
 .bar.on{background:var(--deep);border-color:var(--go)}
@@ -71,6 +81,10 @@ input::placeholder{color:#5d7a85}
 .bar .c{width:20px;height:20px;border-radius:50%;flex:none}
 .c1{background:#fbf8ef}.c2{background:#2a2522;box-shadow:0 0 0 1.5px #8ea5ad}
 .res{display:flex;gap:3px;margin-left:auto}
+.res{align-items:center}.res small{color:var(--mute);font-size:.85em;white-space:nowrap}
+#wahl button{display:grid;justify-items:center;gap:8px;padding:14px 10px 10px;font-size:21px;border:3px solid transparent;color:var(--mute)}
+#wahl button[aria-pressed=true]{border-color:var(--go);color:var(--ink)}
+#wahl svg{width:84px;height:84px;border-radius:10px;display:block}
 .res i{width:11px;height:11px;border-radius:50%}
 #top{grid-area:top}#me{grid-area:me}
 #msg{grid-area:msg;min-height:52px;display:grid;align-content:center;text-align:center;font-weight:650}
@@ -98,7 +112,11 @@ dialog button+button{margin-top:8px}
 </head>
 <body>
 <main id="home" class="page">
-  <h1>Mühle</h1>
+  <h1 id="titel">Mühle</h1>
+  <div class="row" id="wahl" role="group" aria-label="Spiel wählen">
+    <button data-spiel="muehle"><svg viewBox="-.8 -.8 7.6 7.6" aria-hidden="true"><path fill="#e6cf9f" d="M-1-1h9v9h-9z"/><path fill="none" stroke="#6b4a26" stroke-width=".22" d="M0 0h6v6h-6zM1.5 1.5h3v3h-3zM3 0v1.5M3 4.5v1.5M0 3h1.5M4.5 3h1.5"/><g fill="#fbf8ef" stroke="#8d7a57" stroke-width=".12"><circle r=".62"/><circle cx="3" r=".62"/><circle cx="6" r=".62"/></g><g fill="#2a2522"><circle cy="3" r=".65"/><circle cx="6" cy="6" r=".65"/></g></svg>Mühle</button>
+    <button data-spiel="dame"><svg viewBox="0 0 4 4" aria-hidden="true"><path fill="#efdcb2" d="M0 0h4v4h-4z"/><path fill="#9a6a3f" d="M1 0h1v1h-1zM3 0h1v1h-1zM0 1h1v1h-1zM2 1h1v1h-1zM1 2h1v1h-1zM3 2h1v1h-1zM0 3h1v1h-1zM2 3h1v1h-1z"/><g fill="#2a2522"><circle cx="1.5" cy=".5" r=".37"/><circle cx="3.5" cy=".5" r=".37"/></g><g fill="#fbf8ef"><circle cx=".5" cy="3.5" r=".37"/><circle cx="2.5" cy="3.5" r=".37"/><circle cx="1.5" cy="2.5" r=".37"/></g></svg>Dame</button>
+  </div>
   <button class="go" id="resume" hidden>Angefangenes Spiel fortsetzen</button>
   <section>
     <h2>Allein gegen den Computer</h2>
@@ -117,12 +135,12 @@ dialog button+button{margin-top:8px}
 
 <main id="wait" class="page" hidden>
   <section>
-    <h2>Dein Spielcode</h2>
+    <h2 id="codet">Dein Spielcode</h2>
     <div id="code"></div>
   </section>
   <section>
     <div id="qr" role="img" aria-label="QR-Code mit der Einladung"></div>
-    <p>Am anderen iPhone oder iPad die Kamera auf den QR-Code halten. Oder dort in Mühle „Mitspielen“ wählen und den Code eingeben.</p>
+    <p>Am anderen iPhone oder iPad die Kamera auf den QR-Code halten. Oder dort „Mitspielen“ wählen und den Code eingeben.</p>
     <p class="mute" id="wstat" role="status"></p>
   </section>
   <section><button id="share">Einladung schicken</button><button class="link" data-home>Abbrechen</button></section>
@@ -147,67 +165,168 @@ dialog button+button{margin-top:8px}
 </main>
 
 <dialog id="rules">
+<div id="rmuehle">
   <h2>Ziel</h2><p>Drei eigene Steine in einer Reihe auf einer Linie sind eine Mühle. Für jede Mühle nimmst du einen gegnerischen Stein vom Brett.</p>
   <h2>1. Setzen</h2><p>Abwechselnd setzt jeder seine neun Steine auf freie Punkte. Weiß beginnt.</p>
   <h2>2. Ziehen</h2><p>Danach rückt jeder pro Zug einen Stein entlang der Linie auf einen freien Nachbarpunkt.</p>
   <h2>3. Springen</h2><p>Wer nur noch drei Steine hat, darf auf jeden freien Punkt springen.</p>
   <h2>Schlagen</h2><p>Steine in einer Mühle sind geschützt, außer alle stehen in Mühlen. Auch wer zwei Mühlen auf einmal schließt, nimmt nur einen Stein.</p>
   <h2>Ende</h2><p>Verloren hat, wer nur noch zwei Steine hat oder nicht mehr ziehen kann. Unentschieden steht es, wenn dieselbe Stellung zum dritten Mal vorkommt oder jeder 50 Züge lang nichts geschlagen wurde.</p>
+</div>
+<div id="rdame" hidden>
+  <h2>Ziel</h2><p>Nimm dem Gegner alle Steine weg oder sperre sie so ein, dass er nicht mehr ziehen kann. Weiß beginnt.</p>
+  <h2>Ziehen</h2><p>Gespielt wird nur auf den dunklen Feldern. Ein Stein rückt schräg nach vorn auf das nächste freie Feld.</p>
+  <h2>Schlagen</h2><p>Steht schräg vor deinem Stein ein gegnerischer und ist das Feld dahinter frei, springst du darüber und nimmst ihn weg. Einfache Steine schlagen nur nach vorn. Geht es danach weiter, schlägst du im selben Zug weiter.</p>
+  <h2>Schlagpflicht</h2><p>Wer schlagen kann, muss schlagen. Gibt es mehrere Möglichkeiten, darfst du frei wählen.</p>
+  <h2>Dame</h2><p>Erreicht ein Stein die letzte Reihe, wird er zur Dame und der Zug ist zu Ende. Eine Dame zieht und schlägt schräg in alle Richtungen, beliebig weit. Nach dem Schlagen darf sie auf jedem freien Feld hinter dem Stein landen, muss aber weiterschlagen, wenn es von dort geht.</p>
+  <h2>Unentschieden</h2><p>Wenn dieselbe Stellung zum dritten Mal vorkommt oder jeder 30 Züge lang nur Damen bewegt und nichts geschlagen hat.</p>
+</div>
   <button data-close>Schließen</button>
 </dialog>
 <dialog id="ask"><h2 id="askt"></h2><p id="askp"></p><button class="go" id="asky"></button><button data-close>Weiterspielen</button></dialog>
 
 <script src="engine.js"></script>
+<script src="dame.js"></script>
 <script src="vendor/peerjs.min.js"></script>
 <script src="vendor/qrcode.js"></script>
 <script src="netz.js"></script>
 <script>
-const M=Muehle, $=id=>document.getElementById(id), NS='http://www.w3.org/2000/svg', KEY='muehle-spiel';
+const M=Muehle, D=Dame, $=id=>document.getElementById(id), NS='http://www.w3.org/2000/svg', KEY='muehle-spiel';
 const FARBE=['','Weiß','Schwarz'], LEVEL=['','leicht','mittel','schwer'];
 // G: laufendes Spiel. mode: solo | both | netz
-let G=null, hint='', sel=-1, pend=null, link='', wait=0, worker=null;
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(G))}catch{}};
-const forget=()=>{try{localStorage.removeItem(KEY)}catch{}};
-function load(){
-  try{const g=JSON.parse(localStorage.getItem(KEY));
-    if(g&&['solo','both','netz'].includes(g.mode)&&M.valid(g.s)&&Array.isArray(g.hist)&&g.hist.every(M.valid)) return g}catch{}
+let G=null, hint='', sel=-1, pend=null, link='', wait=0, worker={};
+// pend bei Mühle: [von,nach] vor dem Schlagen; bei Dame: bisherige Felder eines Mehrfachsprungs
+let wahl='muehle'; try{if(localStorage.getItem('muehle-wahl')==='dame')wahl='dame'}catch{}
+const NAME={muehle:'Mühle',dame:'Dame'}, art=s=>s&&s.g==='dame'?'dame':'muehle', E=s=>art(s)==='dame'?D:M;
+const isDame=()=>art(G.s)==='dame', gut=s=>!!s&&E(s).valid(s), neu=no=>(wahl==='dame'?D:M).fresh(no);
+const key=w=>w==='dame'?KEY+'-dame':KEY;
+const save=()=>{try{localStorage.setItem(key(art(G.s)),JSON.stringify(G))}catch{}};
+const forget=()=>{try{localStorage.removeItem(key(G?art(G.s):wahl))}catch{}};
+function load(w=wahl){
+  try{const g=JSON.parse(localStorage.getItem(key(w)));
+    if(g&&['solo','both','netz'].includes(g.mode)&&gut(g.s)&&art(g.s)===w&&Array.isArray(g.hist)&&g.hist.every(x=>gut(x)&&art(x)===w)) return g}catch{}
   return null;
 }
 function show(id){for(const x of ['home','wait','enter','game']) $(x).hidden=x!==id}
 function home(){
   Netz.stop(true); wait++; G=null; sel=-1; pend=null;
   if(location.hash) history.replaceState(null,'',location.pathname+location.search);
-  $('resume').hidden=!load(); show('home');
+  choose(wahl); show('home');
 }
+function choose(w){
+  wahl=w; try{localStorage.setItem('muehle-wahl',w)}catch{}
+  $('titel').textContent=NAME[w];
+  document.querySelectorAll('[data-spiel]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.spiel===w));
+  $('resume').hidden=!load();
+}
+function rules(){const w=G?art(G.s):wahl; $('rmuehle').hidden=w!=='muehle'; $('rdame').hidden=w!=='dame'; $('rules').showModal(); $('rules').scrollTop=0}
+document.querySelectorAll('[data-spiel]').forEach(b=>b.onclick=()=>choose(b.dataset.spiel));
 // eigene Farbe; in jedem neuen Spiel wechselt, wer beginnt
 const mine=()=>G.mode==='both'?G.s.turn:((G.s.no%2===0)===(G.mode==='solo'||G.role==='host')?1:2);
 const myTurn=()=>!G.s.over&&G.s.turn===mine()&&(G.mode!=='netz'||link==='da');
 
 // ---------- Brett ----------
 const el=(n,a,p)=>{const e=document.createElementNS(NS,n);for(const k in a)e.setAttribute(k,a[k]);if(p)p.append(e);return e};
-const B=$('board'), pts=[], stones=new Map();
-for(let r=0;r<3;r++) el('rect',{x:r,y:r,width:6-2*r,height:6-2*r,class:'ln'},B);
-for(const d of ['M3 0V2','M3 4V6','M0 3H2','M4 3H6']) el('path',{d,class:'ln'},B);
-const layer=el('g',{},B), weg=el('path',{class:'weg'},B);
-M.XY.forEach(([x,y],i)=>{
-  const g=el('g',{class:'pt',role:'button',tabindex:-1},B);
-  layer.before(el('circle',{cx:x,cy:y,r:.11,fill:'#6b4a26'}));
-  el('circle',{cx:x,cy:y,r:.17,class:'d'},g); el('circle',{cx:x,cy:y,r:.5,class:'hit'},g);
-  g.addEventListener('click',()=>tap(i));
-  g.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();tap(i)}});
-  pts.push(g);
-});
-const at=(e,i)=>e.style.transform=`translate(${M.XY[i][0]}px,${M.XY[i][1]}px)`;
+const B=$('board'), pts=[], stones=new Map(); let layer, weg, built='', flip=false;
+const pos=i=>isDame()?[-.28125+.9375*(flip?7-i%8:i%8),-.28125+.9375*(flip?7-(i>>3):i>>3)]:M.XY[i];
+function build(){ // Brett zeichnen; bei Dame liegen die eigenen Steine immer unten
+  const want=art(G.s)+(isDame()&&G.mode!=='both'&&mine()===2?'-gedreht':''); if(want===built) return;
+  built=want; flip=want.endsWith('gedreht'); stones.clear(); pts.length=0; B.replaceChildren(); B.setAttribute('class',art(G.s));
+  if(isDame()){
+    for(let i=0;i<64;i++){const [x,y]=pos(i),d=(i%8+(i>>3))%2; el('rect',{x:x-.46875,y:y-.46875,width:.94,height:.94,class:'f'+d,'data-f':i},B)}
+    layer=el('g',{},B);
+  }else{
+    for(let r=0;r<3;r++) el('rect',{x:r,y:r,width:6-2*r,height:6-2*r,class:'ln'},B);
+    for(const d of ['M3 0V2','M3 4V6','M0 3H2','M4 3H6']) el('path',{d,class:'ln'},B);
+    M.XY.forEach(([x,y])=>el('circle',{cx:x,cy:y,r:.11,fill:'#6b4a26'},B));
+    layer=el('g',{},B);
+  }
+  weg=el('path',{class:'weg'},B);
+  for(const i of isDame()?D.DARK:M.XY.keys()){
+    const [x,y]=pos(i), g=el('g',{class:'pt',role:'button',tabindex:-1},B);
+    el('circle',{cx:x,cy:y,r:.17,class:'d'},g);
+    if(isDame()) el('rect',{x:x-.45,y:y-.45,width:.9,height:.9,class:'hit'},g); else el('circle',{cx:x,cy:y,r:.5,class:'hit'},g);
+    g.addEventListener('click',()=>tap(i));
+    g.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();tap(i)}});
+    pts[i]=g;
+  }
+}
+const at=(e,i)=>e.style.transform=`translate(${pos(i)[0]}px,${pos(i)[1]}px)`;
 function stone(i,t){
   const e=el('g',{class:'st s'+t},layer); e.t=t;
   el('circle',{r:.36,class:'a'},e); el('circle',{r:.22,class:'i'},e); el('circle',{r:.43,class:'ring'},e);
+  if(isDame()) el('path',{d:'M-.2 .14L-.24 -.12L-.1 0L0 -.19L.1 0L.24 -.12L.2 .14Z',class:'krone'},e);
   at(e,i); stones.set(i,e);
 }
 function gone(i){const e=stones.get(i); stones.delete(i); e.style.opacity=0; setTimeout(()=>e.remove(),260)}
+// ---------- Dame zeichnen ----------
+const same=(m,p)=>p.every((x,k)=>m.path[k]===x);
+function drawDame(){
+  const s=G.s,t=s.turn,b=s.b.slice(),me=myTurn(),ms=me?D.moves(s.b,t):[],must=ms.length>0&&ms[0].caps.length>0;
+  const cur=pend||(sel>=0?[sel]:null), fit=cur?ms.filter(m=>same(m,cur)):[], caps=pend&&fit.length?fit[0].caps.slice(0,pend.length-1):[];
+  if(pend){const v=b[pend[0]]; b[pend[0]]=0; b[pend[pend.length-1]]=v}
+  // Stein auf seinem Weg verschieben, bei Mehrfachsprüngen Feld für Feld
+  const path=pend||(s.last&&s.last.path);
+  if(path){
+    const z=path[path.length-1], j=path.findIndex(p=>p!==z&&stones.has(p)&&!b[p]&&b[z]&&stones.get(p).t===D.color(b[z]));
+    if(j>=0&&!stones.has(z)){
+      const e=stones.get(path[j]); stones.delete(path[j]); stones.set(z,e); layer.append(e);
+      const run=e.run=(e.run||0)+1;
+      path.slice(j+1).forEach((p,k)=>k?setTimeout(()=>{if(e.run===run&&e.isConnected)at(e,p)},k*330):at(e,p));
+    }
+  }
+  for(const i of D.DARK){
+    const c=b[i]?D.color(b[i]):0, e=stones.get(i);
+    if(e&&e.t!==c) gone(i);
+    if(c&&!stones.has(i)) stone(i,c);
+    if(c) stones.get(i).classList.toggle('k',b[i]>2);
+  }
+  const from=new Set(pend?[]:ms.map(m=>m.path[0])), to=new Set(fit.map(m=>m.path[cur.length]));
+  for(const i of D.DARK){
+    const can=from.has(i)||to.has(i), g=pts[i];
+    g.setAttribute('class','pt'+(can?' can':'')+(to.has(i)?' free':'')); g.setAttribute('tabindex',can?0:-1);
+    g.setAttribute('aria-label','abcdefgh'[i%8]+(8-(i>>3))+' '+(b[i]?FARBE[D.color(b[i])]+(b[i]>2?' Dame':''):'frei'));
+  }
+  const l=!pend&&s.last;
+  B.querySelectorAll('[data-f]').forEach(f=>f.classList.toggle('war',!!l&&l.path.includes(+f.dataset.f)));
+  const on=pend?pend[pend.length-1]:sel;
+  for(const [i,e] of stones){
+    e.classList.toggle('sel',i===on); e.classList.toggle('fort',caps.includes(i));
+    e.classList.toggle('muss',must&&!pend&&from.has(i)&&i!==on);
+  }
+  weg.setAttribute('d',l?l.caps.map(c=>{const [x,y]=pos(c);return `M${x-.2} ${y-.2}l.4 .4m0 -.4l-.4 .4`}).join(''):'');
+  bars(); message(); actions(); hint='';
+}
+function tapDame(i){
+  const ms=D.moves(G.s.b,G.s.turn), cur=pend||(sel>=0?[sel]:null);
+  if(cur){
+    const p=[...cur,i], fit=ms.filter(m=>same(m,p));
+    if(fit.length){
+      if(fit[0].path.length===p.length) return commit(fit[0]);
+      pend=p; sel=-1; return draw();
+    }
+    if(pend){hint='Du musst mit diesem Stein weiterschlagen.';return draw()}
+  }
+  const v=G.s.b[i], own=v&&D.color(v)===G.s.turn;
+  if(own&&ms.some(m=>m.path[0]===i)) sel=sel===i?-1:i;
+  else if(ms.length&&ms[0].caps.length) hint=own?'Dieser Stein kann nicht schlagen. Nimm einen mit orangem Rand.':'Du musst schlagen, wenn es möglich ist.';
+  else if(own) hint='Dieser Stein kann gerade nicht ziehen.';
+  draw();
+}
+function messageDame(w){
+  const s=G.s, must=(D.moves(s.b,s.turn)[0]||{caps:[]}).caps.length;
+  if(pend) return [w+'Weiterschlagen!',hint||'Tippe auf das nächste helle Feld.',true];
+  if(must) return [w+'Du musst schlagen',hint||(sel>=0?'Tippe auf ein helles Feld.':'Tippe auf einen Stein mit orangem Rand.'),true];
+  const n=s.last?s.last.caps.length:0, st=n===1?'einen Stein':n+' Steine';
+  const b=hint||(!n?'':G.mode==='both'?FARBE[3-s.turn]+' hat '+st+' geschlagen.':(G.mode==='solo'?'Der Computer':'Dein Mitspieler')+' hat '+st+' geschlagen.');
+  return [w+(sel>=0?'Wohin damit?':'Ziehe einen Stein'),b,false];
+}
+
 function view(){ // Brett einschließlich eines noch nicht abgeschlossenen Zugs
   const b=G.s.b.slice(); if(pend){if(pend[0]>=0)b[pend[0]]=0; b[pend[1]]=G.s.turn} return b;
 }
 function draw(){
+  build(); if(isDame()) return drawDame();
   const s=G.s,b=view(),l=pend?[...pend,-1]:s.last;
   if(l&&l[0]>=0&&stones.has(l[0])&&!b[l[0]]&&!stones.has(l[1])&&stones.get(l[0]).t===b[l[1]]){
     const e=stones.get(l[0]); stones.delete(l[0]); stones.set(l[1],e); at(e,l[1]);
@@ -245,18 +364,20 @@ function bars(){
   const name=t=>G.mode==='both'?FARBE[t]:t===m?'Du':G.mode==='solo'?'Computer':'Mitspieler';
   for(const [id,t] of [['me',m],['top',3-m]]){
     $(id).className='bar'+(!s.over&&s.turn===t?' on':'');
+    if(isDame()){const n=D.count(s.b,t);$(id).innerHTML=`<span class="c c${t}"></span><b>${name(t)}</b><span class="res"><small>${n} ${n===1?'Stein':'Steine'}</small></span>`;continue}
     const left=s.hand[t]-(pend&&pend[0]<0&&s.turn===t?1:0);
     $(id).innerHTML=`<span class="c c${t}"></span><b>${name(t)}</b><span class="res" role="img" aria-label="noch ${left} Steine zu setzen">${`<i class="c${t}"></i>`.repeat(left)}</span>`;
   }
 }
-const WHY={steine:'Nur noch zwei Steine übrig.',fest:'Kein Zug mehr möglich.',dreimal:'Dieselbe Stellung kam dreimal vor.',lang:'Lange wurde kein Stein geschlagen.',auf:'Das Spiel wurde aufgegeben.'};
+const WHY={weg:'Alle Steine sind geschlagen.',steine:'Nur noch zwei Steine übrig.',fest:'Kein Zug mehr möglich.',dreimal:'Dieselbe Stellung kam dreimal vor.',lang:'Lange wurde kein Stein geschlagen.',auf:'Das Spiel wurde aufgegeben.'};
 function message(){
-  const s=G.s; let a,b='';
+  const s=G.s; let a,b='',laut=!!pend;
   if(s.over){
     a=!s.over.w?'Unentschieden':G.mode==='both'?FARBE[s.over.w]+' gewinnt':s.over.w===mine()?'Du hast gewonnen!':G.mode==='solo'?'Der Computer gewinnt':'Dein Mitspieler gewinnt';
     b=WHY[s.over.why];
-  }else if(G.mode==='netz'&&link!=='da'){a='Verbindung wird gesucht …';b='Beide Geräte brauchen Internet und müssen Mühle geöffnet haben.'}
+  }else if(G.mode==='netz'&&link!=='da'){a='Verbindung wird gesucht …';b='Beide Geräte brauchen Internet und müssen das Spiel geöffnet haben.'}
   else if(!myTurn()) a=G.mode==='solo'?'Der Computer überlegt …':'Dein Mitspieler ist dran';
+  else if(isDame()) [a,b,laut]=messageDame(G.mode==='both'?FARBE[s.turn]+': ':'');
   else{
     const w=G.mode==='both'?FARBE[s.turn]+': ':'', n=s.hand[s.turn];
     if(pend){a=w+'Mühle! Nimm einen Stein weg';b=hint||'Tippe auf einen rot umrandeten Stein.'}
@@ -264,9 +385,9 @@ function message(){
     else if(sel>=0) a=w+'Wohin damit?';
     else{a=w+'Ziehe einen Stein'; if(M.count(s.b,s.turn)<=3) b='Mit drei Steinen darfst du überallhin springen.'}
   }
-  if(!s.over&&!pend&&s.last&&s.last[2]>=0&&(G.mode!=='netz'||link==='da'))
+  if(!isDame()&&!s.over&&!pend&&s.last&&s.last[2]>=0&&(G.mode!=='netz'||link==='da'))
     b=(G.mode==='both'?FARBE[3-s.turn]+' hatte eine Mühle und hat einen Stein genommen.':s.turn===mine()?(G.mode==='solo'?'Der Computer':'Dein Mitspieler')+' hatte eine Mühle und hat dir einen Stein genommen.':'Du hast einen Stein genommen.');
-  $('msg').className=pend?'mill':'';
+  $('msg').className=laut?'mill':'';
   $('msg').innerHTML=`<span>${a}</span>${b?`<small>${b}</small>`:''}`;
 }
 function actions(){
@@ -276,7 +397,7 @@ function actions(){
   if(G.mode!=='netz'){if(!G.s.over||G.hist.length) add('Zurück',back,false,!pend&&!G.hist.length)}
   else if(!G.s.over) add('Aufgeben',()=>ask('Wirklich aufgeben?','Dein Mitspieler gewinnt dann dieses Spiel.','Aufgeben',()=>{
     if(G&&G.mode==='netz'&&!G.s.over) put({...G.s,ply:G.s.ply+1,over:{w:3-mine(),why:'auf'}})}),false,link!=='da');
-  add('Regeln',()=>$('rules').showModal());
+  add('Regeln',rules);
   add('Menü',()=>G.mode==='netz'?ask('Spiel verlassen?','Die Verbindung zu deinem Mitspieler wird beendet.','Verlassen',()=>{forget();home()}):home());
 }
 function ask(t,p,y,f){$('askt').textContent=t;$('askp').textContent=p;$('asky').textContent=y;$('asky').onclick=()=>{$('ask').close();f()};$('ask').showModal()}
@@ -284,6 +405,7 @@ function ask(t,p,y,f){$('askt').textContent=t;$('askp').textContent=p;$('asky').
 // ---------- Spielablauf ----------
 function tap(i){
   if(!G||!myTurn()) return;
+  if(isDame()) return tapDame(i);
   const s=G.s,t=s.turn;
   if(pend){if(M.removable(view(),3-t).includes(i)) return commit([...pend,i]);
     hint=s.b[i]===3-t?'Dieser Stein steht in einer Mühle und ist geschützt. Nimm einen rot umrandeten.':'Nimm zuerst einen rot umrandeten Stein.'; return draw()}
@@ -295,17 +417,17 @@ function tap(i){
   commit([f,i,-1]);
 }
 function commit(m){
-  const n=M.play(G.s,m); if(!n) return;
+  const n=E(G.s).play(G.s,m); if(!n) return;
   if(G.mode!=='netz') G.hist.push(G.s);
   put(n);
 }
 function put(n){G.s=n; sel=-1; pend=null; save(); draw(); if(G.mode==='netz')Netz.send(n); computer()}
 function again(){
   G.hist=[]; for(const i of [...stones.keys()]) gone(i);
-  put(M.fresh(G.s.no+1));
+  put(E(G.s).fresh(G.s.no+1));
 }
 function back(){ // ein Zug zurück; gegen den Computer bis zum eigenen Zug
-  if(pend){pend=null;return draw()}
+  if(pend){pend=null;sel=-1;return draw()}
   if(!G.hist.length) return;
   wait++; const me=G.mode==='solo'?mine():0;
   let s; do s=G.hist.pop(); while(me&&s.turn!==me&&G.hist.length);
@@ -315,30 +437,30 @@ function computer(){
   if(G.mode!=='solo'||G.s.over||G.s.turn===mine()) return;
   const id=++wait,t0=Date.now();
   const done=m=>{if(id===wait) setTimeout(()=>{if(id===wait&&G)commit(m)},Math.max(0,650-(Date.now()-t0)))};
-  if(!worker) worker=new Worker('engine.js');
-  worker.onmessage=e=>{if(e.data.id===id)done(e.data.m)};
-  worker.onerror=()=>{worker=null;done(M.think(G.s,Math.min(2,G.level)))};
-  worker.postMessage({id,s:G.s,level:G.level});
+  const w=art(G.s), k=worker[w]=worker[w]||new Worker(w==='dame'?'dame.js':'engine.js');
+  k.onmessage=e=>{if(e.data.id===id)done(e.data.m)};
+  k.onerror=()=>{delete worker[w];if(id===wait&&G)done(E(G.s).think(G.s,Math.min(2,G.level)))};
+  k.postMessage({id,s:G.s,level:G.level});
 }
-function begin(g){for(const e of stones.values())e.remove(); stones.clear(); G=g; sel=-1; pend=null; show('game'); draw(); computer()}
-document.querySelectorAll('[data-lv]').forEach(b=>b.onclick=()=>{begin({mode:'solo',level:+b.dataset.lv,s:M.fresh(),hist:[]});save()});
-$('both').onclick=()=>{begin({mode:'both',s:M.fresh(),hist:[]});save()};
+function begin(g){for(const e of stones.values())e.remove(); stones.clear(); choose(art(g.s)); G=g; built=''; sel=-1; pend=null; show('game'); draw(); computer()}
+document.querySelectorAll('[data-lv]').forEach(b=>b.onclick=()=>{begin({mode:'solo',level:+b.dataset.lv,s:neu(),hist:[]});save()});
+$('both').onclick=()=>{begin({mode:'both',s:neu(),hist:[]});save()};
 $('resume').onclick=()=>{const g=load(); if(!g) return home(); if(g.mode==='netz') net(g.role,g.code,g); else begin(g)};
 
 // ---------- zwei Geräte ----------
 function net(role,code,old){
   link='verbinde'; let g=old||null;
-  if(g) begin(g); else if(role==='host'){$('code').textContent='';$('qr').replaceChildren();show('wait')} else {$('jerr').hidden=true;$('jgo').disabled=true;$('jgo').textContent='Verbinde …';show('enter')}
+  if(g) begin(g); else if(role==='host'){$('codet').textContent='Dein Spielcode für '+NAME[wahl];$('code').textContent='';$('qr').replaceChildren();show('wait')} else {$('jerr').hidden=true;$('jgo').disabled=true;$('jgo').textContent='Verbinde …';show('enter')}
   Netz.start(role,code,!!old,{
     status(st,c){
       link=st;
       if(g){g.code=c;draw();return}
       if(role==='host'&&st!=='da') invite(st,c);
-      if(role==='host'&&st==='da'){g={mode:'netz',role,code:c,s:M.fresh(),hist:[]};begin(g);save()}
+      if(role==='host'&&st==='da'){g={mode:'netz',role,code:c,s:neu(),hist:[]};begin(g);save()}
     },
     hello(){if(g) Netz.send(g.s)},
     state(s){
-      if(!M.valid(s)) return;
+      if(!gut(s)||(g&&art(s)!==art(g.s))) return;
       if(!g){g={mode:'netz',role,code,s,hist:[]};join(false);begin(g);save();return}
       const a=g.s, newer=s.no>a.no||(s.no===a.no&&(s.ply>a.ply||(s.ply===a.ply&&s.over&&!a.over)));
       if(newer){if(s.no>a.no)for(const i of [...stones.keys()])gone(i); g.s=s;sel=-1;pend=null;save();draw()}
@@ -364,16 +486,16 @@ $('jform').onsubmit=e=>{e.preventDefault();const c=$('jcode').value.replace(/\D/
   if(c.length!==5){$('jerr').textContent='Der Code hat fünf Ziffern.';$('jerr').hidden=false;return}
   $('jcode').blur(); net('gast',c)};
 $('share').onclick=async()=>{const c=$('code').textContent; if(!c) return;
-  const d={title:'Mühle',text:'Spiel mit mir Mühle! Code: '+c,url:url(c)};
+  const d={title:NAME[wahl],text:'Spiel mit mir '+NAME[wahl]+'! Code: '+c,url:url(c)};
   try{if(navigator.share) await navigator.share(d); else{await navigator.clipboard.writeText(d.url);$('wstat').textContent='Einladung kopiert. Warte auf den Mitspieler …'}}catch{}};
 
 document.querySelectorAll('[data-home]').forEach(b=>b.onclick=home);
-document.querySelectorAll('[data-rules]').forEach(b=>b.onclick=()=>$('rules').showModal());
+document.querySelectorAll('[data-rules]').forEach(b=>b.onclick=rules);
 document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>b.closest('dialog').close());
 function fromLink(){
   const c=(location.hash.match(/^#(\d{5})$/)||[])[1]; if(!c) return false;
   history.replaceState(null,'',location.pathname+location.search);
-  const g=load();
+  const g=[load('muehle'),load('dame')].find(g=>g&&g.mode==='netz'&&g.role==='gast'&&g.code===c);
   if(g&&g.mode==='netz'&&g.role==='gast'&&g.code===c) net('gast',c,g); else{$('jcode').value=c;net('gast',c)}
   return true;
 }
