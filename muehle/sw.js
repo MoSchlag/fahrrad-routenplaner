@@ -1,5 +1,5 @@
 // Zuerst Netz, sonst Zwischenspeicher: allein spielen geht damit auch ohne Internet.
-const C='muehle-3';
+const C='muehle-4';
 const SHELL=['./','index.html','engine.js','dame.js','netz.js','vendor/peerjs.min.js','vendor/qrcode.js','manifest.webmanifest','icon-180.png','icon-192.png'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(SHELL)));self.skipWaiting()});
 self.addEventListener('activate',e=>e.waitUntil((async()=>{

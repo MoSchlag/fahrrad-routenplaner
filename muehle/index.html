@@ -33,13 +33,12 @@ p{margin:0}
 .page{min-height:100%;max-width:460px;margin:0 auto;padding:28px 20px;display:flex;flex-direction:column;justify-content:center;gap:30px}
 .page section{display:grid;gap:10px}
 .row{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px}
-.row button{padding:10px 6px}
+.row button{padding:10px 6px}.row button small{font-weight:450;color:var(--mute)}
 input{font:inherit;font-size:30px;font-weight:750;letter-spacing:.18em;text-align:center;width:100%;padding:10px;border-radius:14px;border:2px solid var(--mute);background:var(--deep);color:var(--ink);-webkit-user-select:text;user-select:text}
-input::placeholder{color:#5d7a85}
 .err{background:#7a2f22;border-radius:12px;padding:12px 14px}
-#code{font-size:64px;font-weight:800;letter-spacing:.08em;line-height:1;font-variant-numeric:tabular-nums}
-#qr{background:#fff;border-radius:16px;padding:14px;width:210px}
-#qr svg{display:block;width:100%;height:auto}
+#code{font-size:44px;min-height:44px;font-weight:800;letter-spacing:.08em;line-height:1;font-variant-numeric:tabular-nums}
+#qr{background:#fff;color:#23292b;border-radius:16px;padding:18px;width:276px;min-height:276px;display:grid;place-items:center;text-align:center}
+#qr img{display:block;width:240px;height:240px;image-rendering:pixelated}
 .link{background:none;color:var(--mute);text-decoration:underline;text-underline-offset:4px;justify-self:start;align-self:start;padding-left:0}
 
 #game{--v:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom));--h:calc(100vw - env(safe-area-inset-left) - env(safe-area-inset-right));height:100%;display:grid;justify-content:center;align-content:center;gap:12px;padding:10px;
@@ -124,7 +123,7 @@ dialog button+button{margin-top:8px}
   </section>
   <section>
     <h2>Zu zweit, jeder an seinem Gerät</h2>
-    <div class="row"><button id="host">Spiel eröffnen</button><button id="join">Mitspielen</button></div>
+    <div class="row"><button id="host">Spiel eröffnen<br><small>mit QR-Code</small></button><button id="join">Mitspielen<br><small>Code eingeben</small></button></div>
   </section>
   <section>
     <h2>Zu zweit an einem Gerät</h2>
@@ -135,13 +134,14 @@ dialog button+button{margin-top:8px}
 
 <main id="wait" class="page" hidden>
   <section>
-    <h2 id="codet">Dein Spielcode</h2>
-    <div id="code"></div>
+    <h2 id="codet"></h2>
+    <p>Halte die Kamera vom anderen iPhone oder iPad auf dieses Bild und tippe dort auf den Link.</p>
+    <div id="qr"></div>
+    <p class="mute" id="wstat" role="status"></p>
   </section>
   <section>
-    <div id="qr" role="img" aria-label="QR-Code mit der Einladung"></div>
-    <p>Am anderen iPhone oder iPad die Kamera auf den QR-Code halten. Oder dort „Mitspielen“ wählen und den Code eingeben.</p>
-    <p class="mute" id="wstat" role="status"></p>
+    <p>Oder dort „Mitspielen“ wählen und diesen Code eingeben:</p>
+    <div id="code"></div>
   </section>
   <section><button id="share">Einladung schicken</button><button class="link" data-home>Abbrechen</button></section>
 </main>
@@ -149,7 +149,8 @@ dialog button+button{margin-top:8px}
 <main id="enter" class="page" hidden>
   <form id="jform"><section>
     <h2><label for="jcode">Code vom anderen Gerät</label></h2>
-    <input id="jcode" inputmode="numeric" autocomplete="off" maxlength="5" placeholder="12345">
+    <input id="jcode" inputmode="numeric" autocomplete="off" maxlength="5">
+    <p class="mute">Die fünf Ziffern stehen auf dem Gerät, das „Spiel eröffnen“ angetippt hat. Den QR-Code zum Einlesen siehst du auch nur dort.</p>
     <p class="err" id="jerr" role="alert" hidden></p>
     <button class="go" id="jgo">Mitspielen</button>
     <button type="button" class="link" data-home>Abbrechen</button>
@@ -450,7 +451,7 @@ $('resume').onclick=()=>{const g=load(); if(!g) return home(); if(g.mode==='netz
 // ---------- zwei Geräte ----------
 function net(role,code,old){
   link='verbinde'; let g=old||null;
-  if(g) begin(g); else if(role==='host'){$('codet').textContent='Dein Spielcode für '+NAME[wahl];$('code').textContent='';$('qr').replaceChildren();show('wait')} else {$('jerr').hidden=true;$('jgo').disabled=true;$('jgo').textContent='Verbinde …';show('enter')}
+  if(g) begin(g); else if(role==='host'){$('codet').textContent=NAME[wahl]+' zu zweit';$('code').textContent='';$('qr').textContent='QR-Code kommt gleich …';show('wait')} else {$('jerr').hidden=true;$('jgo').disabled=true;$('jgo').textContent='Verbinde …';show('enter')}
   Netz.start(role,code,!!old,{
     status(st,c){
       link=st;
@@ -478,7 +479,7 @@ function invite(st,c){
   $('wstat').textContent=st==='warte'?'Warte auf den Mitspieler …':st==='suche'?'Keine Verbindung zum Internet. Neuer Versuch läuft …':'Code wird vorbereitet …';
   if(st!=='warte'||$('code').textContent===c) return;
   $('code').textContent=c;
-  const q=qrcode(0,'M'); q.addData(url(c)); q.make(); $('qr').innerHTML=q.createSvgTag({cellSize:4,margin:0,scalable:true});
+  const q=qrcode(0,'M'); q.addData(url(c)); q.make(); const im=new Image(240,240); im.alt='QR-Code mit der Einladung'; im.src=q.createDataURL(8,0); $('qr').replaceChildren(im);
 }
 $('host').onclick=()=>net('host');
 $('join').onclick=()=>{join(false);$('jcode').value='';$('jerr').hidden=true;show('enter');$('jcode').focus()};
