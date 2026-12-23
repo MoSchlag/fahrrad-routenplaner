@@ -10,6 +10,6 @@ Es gibt keinen eigenen Server: Routen von BRouter, Suche über Nominatim, Orte �
 
 `radwege.brf`, `touren.brf`, `gravel.brf`, `mtb.brf` und `rennrad.brf` sind angepasste Fassungen der Profile (u. a. mit Fähren-Wahl) von [BRouter](https://github.com/abrensch/brouter) (MIT). Kartenbibliothek: [Leaflet](https://leafletjs.com) (BSD-2).
 
-## Mühle und Dame
+## Spiele
 
-Im Ordner `muehle/` liegt eine eigenständige Spiele-App mit Mühle und Dame (deutsche Regeln): allein gegen den Computer, zu zweit an einem Gerät oder zu zweit an zwei Geräten. Bei zwei Geräten verbindet der öffentliche Vermittler von [PeerJS](https://peerjs.com) (MIT) sie über einen fünfstelligen Code, danach laufen die Züge direkt über WebRTC. Der QR-Code entsteht mit [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) (MIT).
+Im Ordner `muehle/` liegt eine eigenständige Spielesammlung: Mühle, Dame und Stadt, Land, Fluss, allein oder zusammen an mehreren Geräten. Mehrere Geräte verbindet der öffentliche Vermittler von [PeerJS](https://peerjs.com) (MIT) über einen fünfstelligen Code, danach laufen die Züge direkt über WebRTC. Der QR-Code entsteht mit [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) (MIT).

@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1d3a47">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<title>Stadt, Land, Fluss</title>
+<link rel="stylesheet" href="spiele.css">
+<style>
+.kopf{display:flex;align-items:center;gap:14px;position:sticky;top:0;background:var(--bg);padding:6px 0;z-index:2}
+.bst{font-size:64px;font-weight:800;line-height:1;background:var(--go);color:var(--goink);border-radius:18px;min-width:88px;text-align:center;padding:10px}
+.zeit{margin-left:auto;font-size:30px;font-weight:750;font-variant-numeric:tabular-nums}
+.zeit.knapp{color:var(--go)}
+#app .page.spiel{justify-content:flex-start;gap:16px;padding-top:12px}
+.feld{display:grid;grid-template-columns:78px 1fr;align-items:center;gap:10px}
+.feld label{font-weight:650}
+.erg{display:grid;gap:6px;margin:0;padding:0;list-style:none}
+.erg li{display:grid;grid-template-columns:78px 1fr auto;gap:10px;align-items:center;background:var(--deep);border-radius:12px;padding:9px 14px}
+.erg b{overflow-wrap:anywhere}.erg .p{font-weight:750;font-variant-numeric:tabular-nums}
+.frage{background:#f7f2e4;color:#23292b;border-radius:18px;padding:22px;display:grid;gap:14px;text-align:center}
+.frage strong{font-size:28px;overflow-wrap:anywhere}.frage button{color:var(--ink)}.frage button.go{color:var(--goink)}
+.warn{background:#7a5a1d;border-radius:12px;padding:10px 14px}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script src="listen.js"></script>
+<script src="pruef.js"></script>
+<script src="vendor/peerjs.min.js"></script>
+<script src="vendor/qrcode.js"></script>
+<script src="raum.js"></script>
+<script src="huelle.js"></script>
+<script>
+const KAT=Pruef.KAT, ABC='ABCDEFGHIJKLMNOPRSTUVWZ';
+const ZEITEN=[[2,'2 Minuten'],[4,'4 Minuten'],[0,'Ohne Zeit']];
+// ---------- Spielleitung (nur auf dem Gerät des Gastgebers) ----------
+function runde(R){
+  const g=R.g; let frei=[...ABC].filter(b=>!g.war.includes(b)); if(!frei.length){g.war=[];frei=[...ABC]}
+  // seltene Anfangsbuchstaben erst später
+  const leicht=frei.filter(b=>!'CJOUVYZ'.includes(b)), topf=g.war.length<8&&leicht.length?leicht:frei;
+  g.b=topf[Math.floor(Math.random()*topf.length)]; g.war.push(g.b); g.nr++; g.stufe='los'; g.seit=Date.now(); g.fertig=[]; g.antw={}; g.pkt={}; g.dabei=R.leute.map(p=>p.id);
+}
+const summe=a=>a.reduce((x,y)=>x+y,0);
+function werten(R){
+  const g=R.g, ids=g.dabei; 
+  for(const id of ids) g.pkt[id]=KAT.map((_,k)=>{
+    const w=(g.antw[id]||[])[k]||0; if(!w) return 0;
+    const alle=ids.map(i=>(g.antw[i]||[])[k]||0).filter(Boolean);
+    if(ids.length>1&&alle.length===1) return 20;
+    return alle.filter(x=>x===w).length>1?5:10;
+  });
+  for(const id of ids) g.ges[id]=(g.ges[id]||0)+summe(g.pkt[id]);
+  g.stufe='ergebnis'; g.seit=Date.now();
+}
+const SLF={id:'slf',titel:'Stadt, Land, Fluss',max:6,spaeter:true,
+  regeln:[['So geht es','Alle bekommen denselben Buchstaben und suchen dazu eine Stadt, ein Land, einen Fluss, ein Tier, einen Namen und einen Beruf.'],
+    ['Nur du siehst deine Wörter','Was du schreibst, bleibt auf deinem Gerät. Die anderen sehen nur, wie viele Punkte du in der Runde bekommen hast.'],
+    ['Rechtschreibung','Kleine Fehler machen nichts, das Spiel erkennt das Wort trotzdem. Kennt es ein Wort gar nicht, fragt es nur dich, ob es gilt.'],
+    ['Punkte','10 Punkte für ein gültiges Wort, 5 Punkte, wenn jemand anderes dasselbe hat, und 20 Punkte, wenn nur du etwas gefunden hast.'],
+    ['Ende der Runde','Die Runde endet, wenn alle „Fertig“ getippt haben oder die Zeit um ist.']],
+  start:ui=>[h('section',{},h('h2',{},'Allein üben'),h('div',{class:'row'},ZEITEN.map(([m,t])=>knopf(t,()=>ui.allein({min:m})))))],
+  optionen:(R,ui)=>{if(R.o.min==null)R.o.min=4;return [h('section',{},h('h2',{},'Zeit für eine Runde'),h('div',{class:'row'},ZEITEN.map(([m,t])=>knopf(t,()=>{R.o.min=m;ui.sync()},'',{'aria-pressed':String(R.o.min===m)}))))]},
+  reicht:()=>false,
+  neu(R){R.g={id:Math.random().toString(36).slice(2,10),war:[],nr:0,ges:{}};for(const p of R.leute)R.g.ges[p.id]=0;runde(R)},
+  dazu(R,id){R.g.ges[id]=R.g.ges[id]||0},
+  geht(R,id){R.leute=R.leute.filter(p=>p.id!==id)},
+  sicht(R,id){const g=R.g;return {g:{id:g.id,nr:g.nr,b:g.b,stufe:g.stufe,rest:g.stufe==='los'?3000-(Date.now()-g.seit):g.stufe==='schreiben'&&R.o.min?R.o.min*60000-(Date.now()-g.seit):null,
+    mit:g.dabei.includes(id),fertig:g.fertig.includes(id),offen:g.dabei.length-g.fertig.length,abgegeben:!!g.antw[id],ges:g.ges,
+    runde:g.stufe==='ergebnis'||g.stufe==='ende'?Object.fromEntries(Object.entries(g.pkt).map(([i,p])=>[i,summe(p)])):null,
+    meine:g.stufe==='ergebnis'||g.stufe==='ende'?g.pkt[id]||null:null}}},
+  zug(R,id,m){const g=R.g;
+    if(m.a==='fertig'&&g.stufe==='schreiben'&&m.nr===g.nr&&g.dabei.includes(id)){g.fertig=g.fertig.filter(x=>x!==id);if(m.ja)g.fertig.push(id)}
+    if(m.a==='antwort'&&g.stufe==='pruefen'&&m.nr===g.nr&&g.dabei.includes(id)&&Array.isArray(m.w)&&m.w.length===KAT.length&&m.w.every(x=>Number.isInteger(x)&&x>=0&&x<=4294967295)) g.antw[id]=m.w;
+    if(id===R.leute[0].id){if(m.a==='weiter'&&g.stufe==='ergebnis')runde(R);if(m.a==='ende'&&g.stufe==='ergebnis')g.stufe='ende';if(m.a==='neu'&&g.stufe==='ende')SLF.neu(R)}
+    SLF.takt(R,()=>true)},
+  takt(R,da){const g=R.g,t=Date.now()-g.seit,hier=g.dabei.filter(i=>R.leute.some(p=>p.id===i));
+    if(g.stufe==='los'&&t>3000){g.stufe='schreiben';g.seit=Date.now();return true}
+    if(g.stufe==='schreiben'&&((R.o.min&&t>R.o.min*60000)||hier.every(i=>g.fertig.includes(i)||(t>20000&&!da(i))))){g.stufe='pruefen';g.seit=Date.now();return true}
+    // wer die Verbindung verloren hat, bekommt noch etwas Zeit
+    if(g.stufe==='pruefen'&&(hier.every(i=>g.antw[i]||(t>20000&&!da(i)))||t>120000)){werten(R);return true}
+    return false},
+  bild};
+// ---------- Anzeige und eigene Antworten (bleiben auf diesem Gerät) ----------
+let E=Merk.get('slf-eigen',null), gemalt='', zielzeit=null;
+const eigenSichern=()=>Merk.set('slf-eigen',E);
+function bild(V,ui){
+  const g=V.g,k=g.id+'/'+g.nr;
+  if(!E||E.k!==k){E={k,t:KAT.map(()=>''),r:null,f:false};eigenSichern()}
+  if(g.stufe==='pruefen'&&g.mit&&!E.r){E.r=KAT.map(([kat],i)=>Pruef.pruefe(kat,g.b,E.t[i]));eigenSichern()}
+  zielzeit=g.rest==null?null:Date.now()+g.rest;
+  const frage=E.r?E.r.findIndex(r=>r.st==='meinst'||r.st==='fremd'):-1;
+  if(g.stufe==='pruefen'&&g.mit&&frage<0&&!g.abgegeben) ui.zug({a:'antwort',nr:g.nr,w:E.r.map(r=>r.st==='ok'?Pruef.wert(r.key):0)});
+  if(g.stufe==='schreiben'&&g.mit&&!!E.f!==g.fertig) ui.zug({a:'fertig',nr:g.nr,ja:!!E.f}); // auch nach einem Verbindungsabbruch
+  const weg=ui.rolle==='gast'&&ui.link!=='da';
+  const art=[k,g.stufe,g.mit,g.stufe==='pruefen'?frage+(E.r&&E.r[frage]?E.r[frage].st:''):'',g.stufe==='schreiben'?'':JSON.stringify([V.leute,g.ges])].join();
+  if(art!==gemalt||!document.querySelector('.spiel')){gemalt=art;malen(V,ui,frage)}
+  const f=document.getElementById('fertig'); if(f){f.textContent=E.f?'Doch noch etwas ändern':'Fertig';f.className=E.f?'':'go';document.querySelectorAll('.feld input').forEach(i=>i.disabled=!!E.f)}
+  const o=document.getElementById('offen'); if(o) o.textContent=weg?'Verbindung wird gesucht … Schreib ruhig weiter.':E.f?'Super! Es sind noch nicht alle fertig.':'';
+  tick();
+}
+function tick(){const z=document.querySelector('.zeit'); if(!z) return; if(zielzeit==null){z.textContent='';return}
+  const s=Math.max(0,Math.ceil((zielzeit-Date.now())/1000)); z.textContent=z.dataset.zahl?String(Math.max(1,s)):Math.floor(s/60)+':'+String(s%60).padStart(2,'0'); z.classList.toggle('knapp',s<=15)}
+setInterval(tick,250);
+function malen(V,ui,frage){
+  const g=V.g, seite=(...x)=>{ui.app.replaceChildren(h('main',{class:'page spiel'},...x));scrollTo(0,0)}, host=V.host===ui.ich;
+  const unten=h('div',{class:'row'},knopf('Regeln',ui.regeln),knopf('Verlassen',ui.raus));
+  const kopf=()=>h('div',{class:'kopf'},h('div',{class:'bst'},g.b),h('div',{},h('b',{},'Runde '+g.nr),h('div',{class:'mute'},V.leute.length>1?V.leute.length+' Spieler':'Allein')),h('div',{class:'zeit',role:'timer'}));
+  if(g.stufe==='los') return seite(h('section',{style:'text-align:center;justify-items:center;margin-top:12vh'},h('h2',{},'Runde '+g.nr),h('p',{},'Der Buchstabe kommt in'),h('div',{class:'zeit',style:'margin:0;font-size:120px;line-height:1.2','data-zahl':'1'},'3')));
+  if(!g.mit&&g.stufe!=='ergebnis'&&g.stufe!=='ende') return seite(kopf(),h('h2',{},'Diese Runde läuft schon.'),h('p',{},'In der nächsten bist du dabei.'),unten);
+  if(g.stufe==='schreiben'){
+    const felder=KAT.map(([k,t],i)=>h('div',{class:'feld'},h('label',{for:'f'+i},t),h('input',{id:'f'+i,maxlength:40,autocomplete:'off',autocorrect:'off',autocapitalize:'words',spellcheck:'false',enterkeyhint:i<5?'next':'done',value:E.t[i],
+      on:{input(e){E.t[i]=e.target.value;eigenSichern()},keydown(e){if(e.key==='Enter'){e.preventDefault();const n=document.getElementById('f'+(i+1));n?n.focus():e.target.blur()}}}})));
+    seite(kopf(),h('section',{},felder),h('p',{class:'mute',id:'offen',role:'status'}),
+      knopf('Fertig',()=>{E.f=!E.f;eigenSichern();document.activeElement&&document.activeElement.blur();ui.neu()},'go',{id:'fertig'}),h('p',{class:'mute'},'Nur du siehst, was du schreibst. Kleine Schreibfehler machen nichts.'),unten);
+    return;
+  }
+  if(g.stufe==='pruefen'){
+    if(frage<0) return seite(kopf(),h('h2',{},'Alles geprüft!'),h('p',{},'Gleich kommen die Punkte.'),unten);
+    const r=E.r[frage], [kat,titel]=KAT[frage], weiter=n=>{E.r[frage]=n;eigenSichern();bild(V,ui)};
+    return seite(kopf(),h('div',{class:'frage'},h('span',{},titel),r.st==='meinst'
+      ?[h('div',{},'Meintest du'),h('strong',{},r.w+'?'),knopf('Ja, genau',()=>weiter({...r,st:'ok'}),'go'),knopf('Nein, etwas anderes',()=>weiter({st:'fremd',w:E.t[frage].trim()}))]
+      :[h('strong',{},r.w),h('div',{},'Dieses Wort kenne ich nicht. Gibt es das wirklich?'),knopf('Ja, das gilt',()=>weiter({st:'ok',w:r.w,key:'?'+Pruef.kph(Pruef.norm(r.w))}),'go'),knopf('Nein, streichen',()=>weiter({st:'weg',w:r.w}))]),
+      h('p',{class:'mute',style:'text-align:center'},'Diese Frage siehst nur du.'));
+  }
+  // Ergebnis
+  const liste=[...V.leute].sort((a,b)=>(g.ges[b.id]||0)-(g.ges[a.id]||0)), top=Math.max(...V.leute.map(p=>g.ges[p.id]||0)), sieger=V.leute.filter(p=>(g.ges[p.id]||0)===top).map(p=>p.id===ui.ich?'Du':p.name);
+  const tab=h('ul',{class:'leute'},liste.map(p=>h('li',{},h('b',{},p.name+(p.id===ui.ich&&V.leute.length>1?' (du)':'')),h('span',{},g.stufe==='ende'?'':`+${(g.runde&&g.runde[p.id])||0} `,h('b',{},` ${g.ges[p.id]||0} Punkte`)))));
+  if(g.stufe==='ende') return seite(h('section',{style:'text-align:center;margin-top:6vh'},h('h1',{},V.leute.length<2?`${top} Punkte!`:sieger.length>1?'Unentschieden!':sieger[0]==='Du'?'Du hast gewonnen!':sieger[0]+' gewinnt!'),h('p',{},`Nach ${g.nr} ${g.nr===1?'Runde':'Runden'}. Schön, dass ihr gespielt habt.`.replace('ihr gespielt habt',V.leute.length<2?'du gespielt hast':'ihr gespielt habt'))),tab,host?knopf('Noch einmal spielen',()=>ui.zug({a:'neu'}),'go'):h('p',{class:'mute'},'Ein neues Spiel startet das Gerät, das eröffnet hat.'),knopf('Verlassen',ui.ende));
+  const text=r=>!r||r.st==='leer'?'–':r.st==='falsch'?'anderer Buchstabe':r.w;
+  seite(kopf(),g.meine&&h('section',{},h('h2',{},'Deine Wörter'),h('ul',{class:'erg'},KAT.map(([k,t],i)=>h('li',{},h('span',{class:'mute'},t),h('b',{},text(E.r&&E.r[i])),h('span',{class:'p'},String(g.meine[i]))))),V.leute.length>1&&h('p',{class:'mute'},'Das siehst nur du.')),
+    h('section',{},h('h2',{},'Punkte'),tab),
+    host?h('div',{class:'row'},knopf('Nächste Runde',()=>ui.zug({a:'weiter'}),'go',{id:'weiter'}),knopf('Spiel beenden',()=>ui.zug({a:'ende'}))):h('p',{class:'mute'},'Die nächste Runde startet das Gerät, das eröffnet hat.'),unten);
+}
+Huelle(SLF);
+</script>
+</body>
+</html>
