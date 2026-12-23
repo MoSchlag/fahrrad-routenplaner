@@ -86,6 +86,8 @@ button:focus-visible,summary:focus-visible{outline:2px solid var(--acc);outline-
 .help p{margin:0 0 4px}
 .saved div{display:flex;gap:6px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line);font-size:14px}
 .sich p{margin:6px 0 0;font-size:13px;color:var(--mute)}
+.saved mark{background:#e6f4ec;color:var(--acc);font-weight:600;font-size:12px;border-radius:6px;padding:1px 6px}
+.saved a small{display:block;color:var(--mute);font-size:12px}
 .saved a{flex:1;cursor:pointer;color:var(--ink);text-decoration:none}
 .saved a:hover{color:var(--acc)}
 .saved button{border:0;background:none;color:var(--mute);cursor:pointer;font-size:16px;padding:4px 8px}
@@ -1320,6 +1322,7 @@ $('fGpx').addEventListener('change',async()=>{
     }
     const e=pts[pts.length-1];
     wps.push(closed?{lat:pts[0][0],lng:pts[0][1],via:false,loop:true}:{lat:e[0],lng:e[1],via:false});
+    setOffen(''); renderSaved();
     if(importLayer) map.removeLayer(importLayer);
     importLayer=L.polyline(pts,{color:'#7048e8',weight:3,opacity:.8,dashArray:'4 6',interactive:false}).addTo(map);
     $('rName').value=name;
@@ -1347,7 +1350,7 @@ $('bLoop').onclick=()=>{
   changed();
 };
 $('bNew').onclick=()=>{
-  if(!wps.length) return; snapshot(); wps=[];
+  if(!wps.length) return; snapshot(); wps=[]; setOffen(''); renderSaved();
   if(importLayer){map.removeLayer(importLayer); importLayer=null}
   poiLayer.clearLayers(); poiOn=false; poiSig=''; $('poiList').innerHTML=''; $('poiSum').textContent='';
   $('rName').value=''; $('garminNote').classList.remove('on');
@@ -1395,6 +1398,7 @@ async function makeLoop(){
     }
     if(!best){status('Keine Runde gefunden – anderen Start oder andere Richtung probieren.',4000); return}
     snapshot();
+    setOffen(''); renderSaved();
     wps=[{lat:start.lat,lng:start.lng,via:false},{...best.p1,via:true},{...best.p2,via:true},
          {lat:start.lat,lng:start.lng,via:false,rueck:true,loop:true}];
     changed();
@@ -1407,8 +1411,26 @@ $('lKm').value=store.get('rp_lkm',30);
 $('bGen').onclick=makeLoop;
 
 // ---------- Gemerkte Routen ----------
+// Jede gemerkte Route hat eine Kennung (id) und den Zeitpunkt der letzten Änderung (t).
+// So wird sie beim Merken und beim Übertragen aktualisiert statt verdoppelt.
+let offeneId=store.get('rp_offen','');
+let frisch=new Set();
+function setOffen(id){offeneId=id||''; store.set('rp_offen',offeneId)}
+function inhaltId(r){   // ältere Einträge: Kennung aus dem Inhalt, damit sie auf allen Geräten gleich ist
+  const k=routeKey(r); let a=0xdeadbeef, b=0x41c6ce57;
+  for(let i=0;i<k.length;i++){const c=k.charCodeAt(i); a=Math.imul(a^c,2654435761); b=Math.imul(b^c,1597334677)}
+  return 'h'+(a>>>0).toString(36)+(b>>>0).toString(36);
+}
+function savedList(){return store.get('rp_saved',[]).map(r=>r.id?r:{...r,id:cleanRoute(r)?inhaltId(r):'x'+Math.random().toString(36).slice(2),t:0})}
+function openSaved(r){
+  snapshot(); wps=JSON.parse(JSON.stringify(r.wps));
+  profile={safety:'radwege',trekking:'touren',fastbike:'zuegig'}[r.profile]||r.profile||profile;
+  if(/^(ohne|gern|normal)$/.test(r.faehre)){faehre=r.faehre; store.set('rp_faehre',faehre); showFaehre()}
+  $('rName').value=r.title||''; setOffen(r.id); showProfile(); changed(); renderSaved();
+  map.fitBounds(wps.map(w=>[w.lat,w.lng]),{padding:[50,50]});
+}
 function renderSaved(){
-  const list=store.get('rp_saved',[]);
+  const list=savedList();
   $('saved').innerHTML=list.length?'<h2>Gemerkte Routen</h2>':'';
   $('bBackup').disabled=!list.length;
   $('sichInfo').textContent=list.length
@@ -1416,9 +1438,11 @@ function renderSaved(){
     :'Noch keine Route gemerkt. Eine Sicherung von einem anderen Gerät kannst du hier laden.';
   list.forEach((r,i)=>{
     const d=document.createElement('div');
-    const a=document.createElement('a'); a.textContent=r.name;
-    a.onclick=()=>{snapshot(); wps=JSON.parse(JSON.stringify(r.wps)); profile={safety:'radwege',trekking:'touren',fastbike:'zuegig'}[r.profile]||r.profile||profile; if(/^(ohne|gern|normal)$/.test(r.faehre)){faehre=r.faehre; store.set('rp_faehre',faehre); showFaehre()} $('rName').value=r.title||''; showProfile(); changed(); map.fitBounds(wps.map(w=>[w.lat,w.lng]),{padding:[50,50]})};
-    const x=document.createElement('button'); x.textContent='✕'; x.title='Löschen'; x.onclick=()=>{const l=store.get('rp_saved',[]); l.splice(i,1); store.set('rp_saved',l); renderSaved()};
+    const a=document.createElement('a');
+    const wann=r.t?new Date(r.t).toLocaleString('de-DE',{day:'numeric',month:'numeric',hour:'2-digit',minute:'2-digit'}):'';
+    a.innerHTML=`${esc(r.name)}${frisch.has(r.id)?' <mark>neu geladen</mark>':''}<small>${[r.id===offeneId?'gerade geöffnet':'',wann?`gemerkt ${wann}`:''].filter(Boolean).join(' · ')}</small>`;
+    a.onclick=()=>openSaved(r);
+    const x=document.createElement('button'); x.textContent='✕'; x.title='Löschen'; x.onclick=()=>{store.set('rp_saved',savedList().filter(z=>z.id!==r.id)); if(offeneId===r.id) setOffen(''); renderSaved()};
     d.append(a,x); $('saved').appendChild(d);
   });
 }
@@ -1426,8 +1450,14 @@ $('bSave').onclick=()=>{
   if(wps.length<2) return;
   const title=$('rName').value.trim();
   const name=`${title||'Route '+new Date().toLocaleDateString('de-DE')} · ${$('vDist').textContent}`;
-  const l=store.get('rp_saved',[]); l.unshift({name,title,wps,profile,faehre});
-  if(!storeSaved(l)) status('Der Speicher ist voll, die Route wurde nicht gemerkt. Bitte zuerst alte Routen löschen.',6000);
+  const l=savedList(), alt=l.find(r=>r.id===offeneId);
+  // geöffnete Route mit gleichem Namen wird ersetzt, mit neuem Namen entsteht eine Kopie
+  const ersetzt=alt && (alt.title||'')===title;
+  const id=ersetzt?alt.id:'r'+Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+  const neu=[{id,t:Date.now(),name,title,wps,profile,faehre},...l.filter(r=>r.id!==id)];
+  if(!storeSaved(neu)){status('Der Speicher ist voll, die Route wurde nicht gemerkt. Bitte zuerst alte Routen löschen.',6000); return}
+  setOffen(id); frisch.delete(id);
+  status(ersetzt?'Änderung gemerkt. Für eine zweite Fassung vorher den Namen ändern.':'Route gemerkt.',4500);
   renderSaved();
 };
 // true nur, wenn die Liste wirklich gespeichert wurde
@@ -1439,10 +1469,11 @@ function storeSaved(l){
 // ---------- Sicherung ----------
 const nRouten=n=>n===1?'1 Route':`${n} Routen`;
 $('bBackup').onclick=async()=>{
-  const routen=store.get('rp_saved',[]);
+  const routen=savedList();
   if(!routen.length) return;
   const d=new Date(), tag=[d.getFullYear(),d.getMonth()+1,d.getDate()].map(x=>String(x).padStart(2,'0')).join('-');
-  const name=`Radroute-Sicherung-${tag}.json`, type='application/json';
+  const uhr=[d.getHours(),d.getMinutes()].map(x=>String(x).padStart(2,'0')).join('-');
+  const name=`Radroute-Sicherung-${tag}-${uhr}.json`, type='application/json';
   const text=JSON.stringify({app:'fahrrad-routenplaner',art:'routen-sicherung',version:1,datum:d.toISOString(),routen},null,1);
   const file=new File([text],name,{type});
   if(!MAC && TOUCH && navigator.canShare?.({files:[file]})){
@@ -1467,9 +1498,10 @@ function cleanRoute(r){
   }
   const alt={safety:'radwege',trekking:'touren',fastbike:'zuegig'}[r.profile]||r.profile;
   const str=x=>typeof x==='string'?x.slice(0,200):'';
-  return {name:str(r.name)||str(r.title)||'Route',title:str(r.title),wps:pts,profile:Object.hasOwn(PROFILES,alt)?alt:'radwege',...(/^(ohne|gern|normal)$/.test(r.faehre)?{faehre:r.faehre}:{})};
+  return {name:str(r.name)||str(r.title)||'Route',title:str(r.title),wps:pts,profile:Object.hasOwn(PROFILES,alt)?alt:'radwege',...(/^(ohne|gern|normal)$/.test(r.faehre)?{faehre:r.faehre}:{}),
+    ...(/^[\w-]{1,64}$/.test(r.id||'')?{id:r.id,t:Number.isFinite(r.t)&&r.t>0?Math.min(r.t,Date.now()+864e5):0}:{})};
 }
-const routeKey=r=>JSON.stringify(cleanRoute(r));
+const routeKey=r=>{const c=cleanRoute(r); if(!c) return ''; const {id,t,...k}=c; return JSON.stringify({...k,faehre:k.faehre||'normal'})};
 $('bRestore').onclick=()=>$('fBackup').click();
 $('fBackup').addEventListener('change',async()=>{
   const f=$('fBackup').files[0]; $('fBackup').value='';
@@ -1480,18 +1512,28 @@ $('fBackup').addEventListener('change',async()=>{
     status('Das ist keine Sicherung aus dem Routenplaner. GPX-Dateien bitte über „GPX öffnen“ laden.',6000); return;
   }
   if(data.version>1){status('Diese Sicherung stammt aus einer neueren Fassung. Bitte zuerst die App aktualisieren.',6000); return}
-  const list=store.get('rp_saved',[]), have=new Set(list.map(routeKey));
-  let neu=0, da=0, kaputt=0;
+  const list=savedList(), byId=new Map(list.map(r=>[r.id,r])), have=new Set(list.map(routeKey));
+  const oben=[]; let neu=0, akt=0, da=0, kaputt=0;
   for(const roh of data.routen){
     const r=cleanRoute(roh);
     if(!r){kaputt++; continue}
-    const k=routeKey(r);
+    if(!r.id){r.id=inhaltId(r); r.t=0}
+    const alt=byId.get(r.id), k=routeKey(r);
+    if(alt){
+      if(r.t>(alt.t||0) && k!==routeKey(alt)){akt++; oben.push(r); byId.set(r.id,r)} else da++;
+      continue;
+    }
     if(have.has(k)){da++; continue}
-    have.add(k); list.push(r); neu++;
+    neu++; oben.push(r); byId.set(r.id,r); have.add(k);
   }
-  if(neu && !storeSaved(list)){status('Der Speicher auf diesem Gerät reicht nicht. Es wurde nichts geändert.',6000); return}
-  renderSaved();
-  status([neu?`${nRouten(neu)} geladen`:'Keine neuen Routen',da?`${da} schon vorhanden`:'',kaputt?`${kaputt} nicht lesbar`:''].filter(Boolean).join(', ')+'.',6000);
+  const ids=new Set(oben.map(r=>r.id));
+  if(oben.length && !storeSaved([...oben,...list.filter(r=>!ids.has(r.id))])){status('Der Speicher auf diesem Gerät reicht nicht. Es wurde nichts geändert.',6000); return}
+  frisch=ids; renderSaved();
+  if(ids.has(offeneId)) openSaved(byId.get(offeneId));     // geöffnete Route gleich in der neuen Fassung zeigen
+  $('saved').scrollIntoView({block:'start'});
+  const text=[neu?`${nRouten(neu)} neu geladen`:'',akt?`${nRouten(akt)} aktualisiert`:'',!neu&&!akt?'Keine neuen Routen':'',da?`${da} schon vorhanden`:'',kaputt?`${kaputt} nicht lesbar`:''].filter(Boolean).join(', ')+'.';
+  $('sichInfo').textContent=text;     // bleibt stehen, auch wenn oben schon die nächste Meldung kommt
+  status(text,7000);
 });
 
 document.addEventListener('keydown',e=>{if((e.metaKey||e.ctrlKey)&&e.key==='z'&&!/INPUT|SELECT/.test(document.activeElement.tagName)){e.preventDefault(); $('bUndo').click()}});
