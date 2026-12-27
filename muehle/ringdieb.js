@@ -102,7 +102,7 @@ function tun(g,a,t){
   }else if(a==='rede'){
     if(!g.kRede.includes(o))g.kRede.push(o);
     if(r.a==='will'&&!g.satt.includes(o)){
-      g.kWill[o]=r.f; melde(g,bild,T,`Ich habe Hunger! Gib mir ${DEN[r.f]}!`,`will-${o}-${r.f}`);
+      g.kWill[o]=r.f; melde(g,bild,T,`Ich möchte gern ${DEN[r.f]} fressen, bitte!`,`will-${o}-${r.f}`);
       if(g.tasche.includes(r.f)){g.stufe='geben';g.ab=t+3000;return true}
     }else if(r.a==='tuer'&&g.zu.includes(r.t)){g.zu=g.zu.filter(x=>x!==r.t);melde(g,bild,T,`Ich öffne euch die Tür ${TUERN[r.t]}!`,'freund-'+o,'auf-'+r.t)}
     else{const x=r.a==='will'?null:tipp(g); if(x)melde(g,bild,T,'Ich habe etwas gesehen! '+x[0],'gesehen-'+o,...x.slice(1)); else melde(g,bild,T,'Mehr weiß ich leider nicht.','leider-'+o)}
@@ -167,13 +167,13 @@ function sicht(g){ // was die Geräte wissen dürfen: Dieb, Verstecke und Rollen
 // Alles, was gesprochen wird: Kennung -> [Rolle, Satz]. Die Aufnahmen liegen in ton/<Kennung>.mp3.
 const SPRUCH={start:['katze','Der Zauberring ist weg! Findet den Dieb, bevor es sechs Uhr schlägt.'],heim:['katze','Oh je! Zurück ins Kinderzimmer!'],nichts:['katze','Hier ist nichts mehr zu finden.'],voll:['katze','Meine Tasche ist voll. Ab in die Speisekammer damit.'],
   'find-s':['katze','Ihr findet einen Schlüssel!'],'geist-1':['geist','Huhu! Ich gehe einen Raum weiter!'],'geist-2':['geist','Huhu! Ich gehe zwei Räume weiter!'],'geist-3':['geist','Huhu! Ich gehe drei Räume weiter!'],'geist-4':['geist','Huhu! Ich gehe vier Räume weiter!'],'geist-bis':['geist','Huhu! Ich gehe bis in deinen Raum!'],
-  fee:['fee','Mach noch einen Zug! Er kostet keine Zeit.'],zauberer:['zauberer','Hahaha! Ich drehe eure Uhr vor!'],zauber:['fee','Simsalabim!'],funkel:['fee','Simsalabim! Es funkelt nur ein bisschen.']};
+  fee:['fee','Mach noch einen Zug! Er kostet keine Zeit.'],zauberer:['zauberer','Hahaha! Ich drehe eure Uhr vor!'],zauber:['fee','Jetzt wird gezaubert!'],funkel:['fee','Simsalabim! Es funkelt nur ein bisschen.']};
 DEN.forEach((f,i)=>{SPRUCH['find-'+i]=['katze',`Ihr findet ${f}!`];IM.forEach((x,o)=>SPRUCH[`sucht-${i}-${o}`]=['katze',`Sucht ${f} ${x}!`])});
 IM.forEach((x,i)=>{SPRUCH['sucht-s-'+i]=['katze',`Sucht einen Schlüssel ${x}!`]}); RUNDE.forEach(i=>SPRUCH['spuk-'+i]=['geist',`Huhu! Ich bin jetzt ${IM[i]}.`]);
 ['Die Tür zum Verlies ist offen!','Die Tür zum Turm ist offen!','Die Tür zwischen Saal und Hof ist offen!','Die Tür zwischen Saal und Kapelle ist offen!'].forEach((x,i)=>SPRUCH['auf-'+i]=['katze',x]);
 LEUTE.forEach((l,i)=>{SPRUCH['ring-'+i]=['katze',`Der Ring ist gefunden! Er lag in der Truhe von ${l.name}. Das Königreich ist gerettet!`];
-  SPRUCH['leer-'+i]=['katze',`Die Truhe ist leer. ${l.name} hat den Ring nicht.`];SPRUCH['aus-'+i]=['zauberer',`Sechs Uhr! Die Zeit ist um. Der Ring war bei ${l.name}.`]});
-TIER.forEach((_,o)=>{const r='tier'+o;DEN.forEach((x,f)=>SPRUCH[`will-${o}-${f}`]=[r,`Ich habe Hunger! Gib mir ${x}!`]);SAGT.forEach((x,m)=>x.forEach((_,v)=>SPRUCH[`danke-${o}-${m}${v}`]=[r,'Vielen Dank! '+satz([m,v])]));
+  SPRUCH['leer-'+i]=['katze',`Die Truhe ist leer. ${l.name} hat den Ring nicht.`];SPRUCH['aus-'+i]=['zauberer',`Die Zeit ist um! Der Ring war bei ${l.name}.`]});
+TIER.forEach((_,o)=>{const r='tier'+o;DEN.forEach((x,f)=>SPRUCH[`will-${o}-${f}`]=[r,`Ich möchte gern ${x} fressen, bitte.`]);SAGT.forEach((x,m)=>x.forEach((_,v)=>SPRUCH[`danke-${o}-${m}${v}`]=[r,'Vielen Dank! '+satz([m,v])]));
   SPRUCH['gesehen-'+o]=[r,'Ich habe etwas gesehen!'];SPRUCH['freund-'+o]=[r,'Ich helfe euch gern!'];SPRUCH['leider-'+o]=[r,'Mehr weiß ich leider nicht.']});
 const api={RAUM,IM,TIER,KUECHE,HEIM,FERN,RUNDE,WEG,TUER,TUERN,ZAUBER,FUTTER,DEN,LEUTE,WO,SAGT,ENDE,PLATZ,SPRUCH,satz,weite,ziele,passt,offen,wer,neu,wuerfeln,ziehen,taten,tun,tausch,waehle,tat,sicht};
 if(typeof module!=='undefined'&&module.exports) module.exports=api; else root.RD=api;
