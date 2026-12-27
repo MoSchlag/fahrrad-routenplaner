@@ -42,8 +42,8 @@
 .zi:focus-visible{outline:none}.zi:focus-visible .rand{stroke:#fff;stroke-width:4}
 @media (orientation:portrait) and (min-width:700px){#sp{--s:min(calc(var(--h) - 16px),calc((var(--v) - 578px)*1.153),1000px)}#leute{grid-template-columns:repeat(3,1fr)}#fall{grid-template-columns:repeat(10,1fr)}}
 @media (orientation:landscape){
-  #sp{--s:min(calc(var(--h) - 346px),calc((var(--v) - 142px)*1.153),1100px);grid-template-columns:var(--s) 310px;column-gap:16px;grid-template-rows:auto auto auto 1fr auto;grid-template-areas:"brett leute" "brett meld" "brett zug" "brett ." "fall akt"}
-  #brett{width:var(--s)}#leute{grid-template-columns:1fr}#fall{grid-template-columns:repeat(10,1fr)}
+  #sp{--s:min(calc(var(--h) - 346px),calc((var(--v) - 142px)*1.153),1100px);grid-template-columns:var(--s) 310px;column-gap:16px;grid-template-rows:auto auto auto 1fr auto;grid-template-areas:"brett leute" "brett meld" "brett zug" "brett akt" "fall akt"}
+  #brett{width:var(--s)}#leute{grid-template-columns:1fr}#akt{align-self:end}#fall{grid-template-columns:repeat(10,1fr)}
 }
 @media (orientation:landscape) and (max-height:480px){#sp{gap:5px 12px}#leute{grid-template-columns:1fr 1fr}#leute div{font-size:13px;min-height:28px;padding:0 6px}#leute span:not(#schl){display:none}#schl svg{width:20px;height:20px}#meld{min-height:0;grid-template-columns:44px 1fr}#meld svg{width:44px;height:44px}#meld p{font-size:15px}#meld b{font-size:14px}#fall{align-self:end}#fall button{font-size:9px}#akt button,#tun button{min-height:38px;font-size:14px;padding:4px}#w{width:52px;height:52px}#zug{min-height:0}#txt{font-size:16px}#txt small{font-size:13px}}
 @media (prefers-reduced-motion:reduce){#w.dran,#w.roll svg,#meld.neu,.zi.kann .rand{animation:none}.fig{transition:none}}
