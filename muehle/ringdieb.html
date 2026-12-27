@@ -15,7 +15,7 @@
 <style>
 :root{--bg:#2c2347;--deep:#1e1734;--mute:#bdb3d6}
 #sp{--v:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom));--h:calc(100vw - env(safe-area-inset-left) - env(safe-area-inset-right));--s:min(calc(var(--h) - 16px),calc((var(--v) - 704px)*1.153),1000px);
-  min-height:var(--v);display:grid;justify-content:center;align-content:center;gap:10px;padding:8px;grid-template-columns:calc(var(--h) - 16px);grid-template-areas:"brett" "meld" "zug" "leute" "fall" "akt"}
+  min-height:var(--v);display:grid;justify-content:center;align-content:center;gap:10px;padding:8px;grid-template-columns:calc(var(--h) - 16px);grid-template-areas:"brett" "meld" "zug" "lage" "leute" "fall" "akt"}
 #brett{grid-area:brett;width:max(var(--s),min(calc(var(--h) - 16px),340px));aspect-ratio:420/364;justify-self:center;display:block;border-radius:16px;background:#15102a}
 #meld{grid-area:meld;display:grid;grid-template-columns:72px 1fr;gap:12px;align-items:center;background:#f7f0df;color:#23292b;border-radius:16px;padding:8px 14px 8px 8px;min-height:88px}
 #meld svg{width:72px;height:72px;display:block}#meld b{display:block;font-size:17px}#meld p{font-size:19px;line-height:1.25}
@@ -26,10 +26,11 @@
 #w.roll svg{animation:roll .5s ease-out}@keyframes roll{from{transform:rotate(-300deg) scale(.6)}to{transform:none}}
 #txt{font-weight:700;font-size:20px;line-height:1.25}#txt small{display:block;font-weight:450;font-size:16px;color:var(--mute)}
 #tun{display:flex;gap:8px;flex-wrap:wrap;grid-column:1/-1}#tun:empty{display:none}#tun button{flex:1 1 40%}
-#leute{grid-area:leute;display:grid;grid-template-columns:repeat(2,1fr);gap:6px}
-#leute div{display:flex;align-items:center;gap:7px;background:var(--deep);border:2px solid transparent;border-radius:12px;padding:3px 9px;font-size:16px;min-height:36px;white-space:nowrap;overflow:hidden}
+#lage{grid-area:lage;display:grid;grid-template-columns:1fr 1fr;gap:6px}#leute{grid-area:leute;display:grid;grid-template-columns:repeat(2,1fr);gap:6px}
+#lage>div,#leute div{display:flex;align-items:center;gap:7px;background:var(--deep);border:2px solid transparent;border-radius:12px;padding:3px 9px;font-size:16px;min-height:36px;white-space:nowrap;overflow:hidden}
 #leute div.on{border-color:var(--go)}#leute b{overflow:hidden;text-overflow:ellipsis}#leute i{width:16px;height:16px;border-radius:50%;flex:none;border:2px solid #fff8}
-#leute span{margin-left:auto;display:flex;gap:2px;color:var(--mute)}#leute svg{width:26px;height:26px}
+#lage span,#leute span{margin-left:auto;display:flex;gap:3px;color:var(--mute);align-items:center}#lage svg{width:30px;height:30px;flex:none}#lage>div{min-height:44px}#kammer{overflow-x:auto!important}
+#lage .spaet{background:#8d2a22}#lage button.essen{min-height:0;padding:3px;border-radius:9px;background:#f7f0df;box-shadow:none;flex:none}.essen:disabled{opacity:1}#lage button.essen:not(:disabled){box-shadow:0 0 0 2px var(--go)}.platz{width:36px;height:36px;border-radius:9px;border:2px dashed #7d6fa8;flex:none}
 #fall{grid-area:fall;display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
 #fall button{min-height:0;padding:4px 2px;border-radius:12px;background:#f7f0df;color:#23292b;font-size:14px;line-height:1.1;position:relative}
 #fall svg{display:block;width:100%;height:66px;margin-bottom:2px}
@@ -40,12 +41,12 @@
 .zi{transition:none}.zi.kann{cursor:pointer}.zi .rand{fill:none;stroke:none}
 .zi.kann .rand{stroke:#ffd257;stroke-width:5;animation:puls .7s ease-in-out infinite alternate}@keyframes puls{from{stroke-opacity:.6}to{stroke-opacity:1}}
 .zi:focus-visible{outline:none}.zi:focus-visible .rand{stroke:#fff;stroke-width:4}
-@media (orientation:portrait) and (min-width:700px){#sp{--s:min(calc(var(--h) - 16px),calc((var(--v) - 578px)*1.153),1000px)}#leute{grid-template-columns:repeat(3,1fr)}#fall{grid-template-columns:repeat(10,1fr)}}
+@media (orientation:portrait) and (min-width:700px){#sp{--s:min(calc(var(--h) - 16px),calc((var(--v) - 590px)*1.153),1000px)}#lage{grid-template-columns:1fr 1.3fr 1.5fr}#leute{grid-template-columns:repeat(4,1fr)}#fall{grid-template-columns:repeat(10,1fr)}}
 @media (orientation:landscape){
-  #sp{--s:min(calc(var(--h) - 346px),calc((var(--v) - 142px)*1.153),1100px);grid-template-columns:var(--s) 310px;column-gap:16px;grid-template-rows:auto auto auto 1fr auto;grid-template-areas:"brett leute" "brett meld" "brett zug" "brett akt" "fall akt"}
-  #brett{width:var(--s)}#leute{grid-template-columns:1fr}#akt{align-self:end}#fall{grid-template-columns:repeat(10,1fr)}
+  #sp{--s:min(calc(var(--h) - 346px),calc((var(--v) - 142px)*1.153),1100px);grid-template-columns:var(--s) 310px;column-gap:16px;grid-template-rows:auto auto auto auto 1fr auto;grid-template-areas:"brett lage" "brett leute" "brett meld" "brett zug" "brett akt" "fall akt"}
+  #brett{width:var(--s)}#lage{grid-template-columns:1fr}#akt{align-self:end}#fall{grid-template-columns:repeat(10,1fr)}
 }
-@media (orientation:landscape) and (max-height:480px){#sp{gap:5px 12px}#leute{grid-template-columns:1fr 1fr}#leute div{font-size:13px;min-height:28px;padding:0 6px}#leute span:not(#schl){display:none}#schl svg{width:20px;height:20px}#meld{min-height:0;grid-template-columns:44px 1fr}#meld svg{width:44px;height:44px}#meld p{font-size:15px}#meld b{font-size:14px}#fall{align-self:end}#fall button{font-size:9px}#akt button,#tun button{min-height:38px;font-size:14px;padding:4px}#w{width:52px;height:52px}#zug{min-height:0}#txt{font-size:16px}#txt small{font-size:13px}}
+@media (orientation:landscape) and (max-height:480px){#sp{gap:5px 12px}#lage{grid-template-columns:auto 1fr}#lage>div,#leute div{font-size:13px;min-height:28px;padding:0 6px}#lage svg{width:18px;height:18px}.platz{width:22px;height:22px}#lage>div:first-child span{display:none}#meld{min-height:0;grid-template-columns:44px 1fr}#meld svg{width:44px;height:44px}#meld p{font-size:15px}#meld b{font-size:14px}#fall{align-self:end}#fall button{font-size:9px}#akt button,#tun button{min-height:38px;font-size:14px;padding:4px}#w{width:52px;height:52px}#zug{min-height:0}#txt{font-size:16px}#txt small{font-size:13px}}
 @media (prefers-reduced-motion:reduce){#w.dran,#w.roll svg,#meld.neu,.zi.kann .rand{animation:none}.fig{transition:none}}
 body{background:radial-gradient(ellipse at 50% 0,#4a3a7c,#2c2347 55%,#1c1533) fixed}
 button{box-shadow:0 3px 0 #0006;background:linear-gradient(#3b2f63,#2a2149)}button:active{transform:translateY(2px);box-shadow:0 1px 0 #0006}
@@ -56,8 +57,13 @@ button[aria-pressed=true]{box-shadow:inset 0 0 0 3px var(--go)}
 #w{box-shadow:none}
 #fall button{padding:0;overflow:hidden;box-shadow:0 0 0 2px #c9962c,0 4px 0 2px #0005;background:#e9cf98}#fall svg{height:auto;aspect-ratio:1/.92;margin:0}#fall span{display:block;padding:3px 0 4px;background:#fff8e6}
 #fall .dieb{box-shadow:0 0 0 5px var(--go)}#fall .aus{opacity:1}#fall .aus svg{filter:grayscale(1);opacity:.4}#fall .aus::after{bottom:24px;border-radius:0}
+#akt button{flex:1 1 20%;padding:8px 4px;font-size:16px;white-space:nowrap}
+.doppelt #meld{grid-template-columns:48px 1fr;gap:4px 10px;padding-block:6px}.doppelt #meld svg{width:48px;height:48px}.doppelt #meld p{font-size:16px;line-height:1.2}.doppelt #meld b{font-size:15px}
+@media (orientation:portrait) and (min-width:700px){#tun button{flex:1 1 20%}}
+@media (orientation:landscape) and (max-height:800px) and (min-height:481px){#sp{gap:7px 14px}#meld{min-height:0}#meld svg{width:52px;height:52px}#meld{grid-template-columns:52px 1fr}#meld p{font-size:16px}#lage>div{min-height:38px}#lage svg{width:24px;height:24px}.platz{width:30px;height:30px}#leute div{min-height:32px}#tun button{min-height:44px;padding:6px}#w{width:60px;height:60px}#zug{min-height:0}}
+@media (orientation:landscape) and (max-height:480px){#akt button{font-size:12px;min-height:34px;padding:2px}#tun button{flex:1 1 20%;font-size:13px;min-height:34px;padding:2px}.doppelt #meld svg{width:30px;height:30px}.doppelt #meld{grid-template-columns:30px 1fr}.doppelt #meld p{font-size:12px}.doppelt #meld b{font-size:12px}#meld p{font-size:14px;line-height:1.15}}
 .schweb{animation:schweb 2.4s ease-in-out infinite alternate}@keyframes schweb{from{translate:0 -2px}to{translate:0 3px}}
-@media (max-width:699px) and (orientation:portrait){#fall svg{aspect-ratio:1/.8}}
+@media (max-width:699px) and (orientation:portrait){#lage{grid-template-columns:1fr}#fall svg{aspect-ratio:1/.8}}
 @media (prefers-reduced-motion:reduce){.schweb{animation:none}}
 </style>
 </head>
@@ -71,33 +77,43 @@ button[aria-pressed=true]{box-shadow:inset 0 0 0 3px var(--go)}
 <script src="huelle.js"></script>
 <script>
 const FARBEN=['#f2c230','#e5533f','#3f8fe0','#3fae5c'], LEVEL=[[1,'Leicht'],[2,'Mittel'],[3,'Schwer']];
-let stufe=[1,2,3].includes(Merk.get('ringdieb-stufe'))?Merk.get('ringdieb-stufe'):1;
-const NAMEN=['Computer 1','Computer 2','Computer 3'];
+let stufe=[1,2,3].includes(Merk.get('ringdieb-stufe'))?Merk.get('ringdieb-stufe'):2, hilfe=Merk.get('ringdieb-hilfe',false)===true;
+const setzStufe=n=>{stufe=n;Merk.set('ringdieb-stufe',n)}, setzHilfe=x=>{hilfe=x;Merk.set('ringdieb-hilfe',x)};
 function besetzen(R){
   const s=R.leute.map(p=>({id:p.id,name:p.name})),ziel=s.length===1?4:R.o.auf||0; // allein spielen immer drei Computer mit
-  for(let n=0;s.length<ziel;n++) s.push({id:null,name:NAMEN[n],pc:true});
+  for(let n=1;s.length<ziel;n++) s.push({id:null,name:'Computer '+n,pc:true});
   return s;
 }
-const S={id:'ring',titel:'Der Ringdieb',max:4,
-  regeln:[['Ziel','Jemand im Schloss hat den Zauberring gestohlen. Findet ihn alle zusammen, bevor die Uhr Mitternacht zeigt. Ihr gewinnt oder verliert gemeinsam.'],
-    ['Würfeln und gehen','Wer dran ist, würfelt und darf bis zu so viele Zimmer weit gehen. Die leuchtenden Zimmer kannst du antippen. Du darfst auch stehen bleiben.'],
-    ['Durchsuchen','In Bibliothek, Küche, Thronsaal, Garten und Keller liegt jeweils immer dasselbe Futter. In deinen Korb passen zwei Stücke, beim dritten fällt das älteste heraus. Manchmal findest du auch einen Schlüssel.'],
-    ['Tiere','Eule, Maus, Katze, Pferd und Hund haben jeder auf etwas anderes Hunger. Bringst du das Richtige, verrät dir das Tier etwas über den Dieb. Jedes Tier hilft nur einmal.'],
-    ['Verdächtige','Achtet auf Hut, Bart, Brille, Umhang und Haare. Tippt Leute an, die es nicht gewesen sein können: Sie werden auf allen Geräten durchgestrichen. Nochmal antippen nimmt den Strich weg.'],
-    ['Vorlesen','Tippt auf das helle Feld mit der Meldung, dann wird sie noch einmal vorgelesen.'],
-    ['Truhe öffnen','Alle Verdächtigen haben eine Truhe in dem Zimmer, in dem ihr Bild hängt. Mit einem Schlüssel, der euch allen gehört, könnt ihr sie dort öffnen. Ist sie leer, verliert ihr Zeit und den Schlüssel.'],
-    ['Geist','Würfelt jemand den Geist, spukt er ein Zimmer weiter, bei „Schwer“ zwei. Wen er trifft, der muss zurück ins Kinderzimmer. Danach wird noch einmal gewürfelt.'],
-    ['Stufen','Leicht: viel Zeit, und Futter und Wünsche werden im Schloss angezeigt. Mittel: weniger Zeit, Futter und Wünsche müsst ihr euch merken. Schwer: noch weniger Zeit, und auch die Hinweise müsst ihr euch merken.']],
-  start:ui=>[h('section',{},h('h2',{},'Allein, mit drei Computer-Kindern'),h('div',{class:'row'},LEVEL.map(([n,t])=>knopf(t,()=>{stufe=n;Merk.set('ringdieb-stufe',n);ui.allein({stufe:n})}))))],
+const wahl=(l,jetzt,f)=>h('div',{class:'row'},l.map(([n,t])=>knopf(t,()=>f(n),'',{'aria-pressed':String(jetzt===n)})));
+const HILFE=[[false,'Aus'],[true,'An']],HTEXT='Zeigt an, was die Tiere verraten haben und worauf sie Hunger haben. Ohne Merkhilfe müsst ihr euch alles merken.';
+function hilfeWahl(){const d=h('div',{}),mal=()=>d.replaceChildren(wahl(HILFE,hilfe,x=>{setzHilfe(x);mal()}));mal();return d}
+const S={id:'ring2',titel:'Der Ringdieb',max:4,
+  regeln:[['Ziel','Jemand im Schloss hat den Zauberring gestohlen. Es ist zwölf Uhr mittags, um sechs Uhr abends ist das Königreich verloren. Findet den Dieb und öffnet seine Truhe. Ihr gewinnt oder verliert alle zusammen.'],
+    ['1. Würfeln und ziehen','Du darfst höchstens so viele Räume weit ziehen, wie der Würfel zeigt, auch weniger oder gar nicht. Es geht nur durch offene Türen. In den Raum mit dem Geist darf niemand hinein und auch nicht hindurch.'],
+    ['Der Geist','Zeigt der Würfel den Geist, geht er auf seinem Rundgang einen Raum weiter. Trifft er dort jemanden, muss diese Figur ins Kinderzimmer. Nur im Kinderzimmer passiert nichts. Danach würfelst du noch einmal.'],
+    ['2. Eine Aktion','In jedem Zug machst du genau eine Aktion in deinem Raum.'],
+    ['Suchen','Du findest Futter oder einen Schlüssel. Die Katze trägt zwei Futterstücke und beliebig viele Schlüssel. Ist sie voll, kommt das Futter in die Speisekammer.'],
+    ['Reden und Geben','Die Tiere geben Hinweise oder verlangen Futter. Hat die Katze das Futter dabei, darfst du es dem Tier gleich geben. Kannst du jemanden ausschließen, tippe das Bild an.'],
+    ['Zaubern','In Räumen mit funkelnden Sternen gibt es einen verzauberten Gegenstand. Das ist oft hilfreich, manchmal aber gefährlich.'],
+    ['Truhe öffnen','Jeder Verdächtige hat eine Truhe in dem Raum, in dem sein Bild hängt. Zum Öffnen muss die Katze einen Schlüssel dabeihaben.'],
+    ['Speisekammer','Steht deine Figur in der Küche, kannst du Futter antippen und zwischen Katze und Speisekammer tauschen.'],
+    ['Zeit','Mit jedem Zug vergehen ein paar Minuten. Schenkt euch die Fee einen Zug, kostet er keine Zeit. Solange niemand zieht, bleibt die Uhr stehen.'],
+    ['Stufen','Leicht: Verlies und Turm bleiben zu, ihr braucht sie nicht, und dort wohnt auch nicht der Dieb. Mittel: Ihr müsst die Türen erst öffnen. Schwer: Geist und Zauberer sind gefährlicher, und die Fee hilft seltener.'],
+    ['Nochmal hören','Tippt auf das helle Feld mit der Meldung, dann wird sie wiederholt.']],
+  start:ui=>[h('section',{},h('h2',{},'Allein, mit drei Computer-Kindern'),h('div',{class:'row'},LEVEL.map(([n,t])=>knopf(t,()=>{setzStufe(n);ui.allein({stufe:n,hilfe})})))),
+    h('section',{},h('h2',{},'Merkhilfe'),hilfeWahl(),h('p',{class:'mute'},HTEXT))],
   optionen:(R,ui)=>[
-    h('section',{},h('h2',{},'Wie schwer?'),h('div',{class:'row'},LEVEL.map(([n,t])=>knopf(t,()=>{R.o.stufe=stufe=n;Merk.set('ringdieb-stufe',n);ui.sync()},'',{'aria-pressed':String((R.o.stufe||stufe)===n)})))),
-    R.leute.length>1?h('section',{},h('h2',{},'Computer spielt mit'),h('div',{class:'row'},[[0,'Nein'],[4,'Auf 4 auffüllen']].map(([n,t])=>knopf(t,()=>{R.o.auf=n;ui.sync()},'',{'aria-pressed':String((R.o.auf||0)===n)})))):h('p',{class:'mute'},'Meldet sich niemand an, spielen drei Computer-Kinder mit.')],
+    h('section',{},h('h2',{},'Wie schwer?'),wahl(LEVEL,R.o.stufe||stufe,n=>{setzStufe(n);R.o.stufe=n;ui.sync()})),
+    h('section',{},h('h2',{},'Merkhilfe'),wahl(HILFE,R.o.hilfe??hilfe,x=>{setzHilfe(x);R.o.hilfe=x;ui.sync()}),h('p',{class:'mute'},HTEXT)),
+    ...R.leute.length>1?[h('section',{},h('h2',{},'Wer ist am jüngsten und fängt an?'),h('div',{class:'row',style:'grid-auto-flow:row;grid-template-columns:1fr 1fr'},R.leute.map(p=>knopf(p.name,()=>{R.o.erst=p.id;ui.sync()},'',{'aria-pressed':String(R.o.erst===p.id)})))),
+      h('section',{},h('h2',{},'Computer spielt mit'),wahl([[0,'Nein'],[4,'Auf 4 auffüllen']],R.o.auf||0,n=>{R.o.auf=n;ui.sync()}))]:[h('p',{class:'mute'},'Meldet sich niemand an, spielen drei Computer-Kinder mit.')]],
   reicht:()=>true,
-  neu(R){R.g=RD.neu(besetzen(R),R.o.stufe||stufe);R.g.ab=Date.now()+6000},
+  neu(R){R.g=RD.neu(besetzen(R),R.o.stufe||stufe,R.o.hilfe??hilfe,R.leute.length===1?0:R.leute.findIndex(p=>p.id===R.o.erst));R.g.ab=Date.now()+6000},
   geht(R,id){const s=R.g.sitze.find(s=>s.id===id);if(s){s.id=null;s.pc=true;s.name+=' (Computer)'}R.leute=R.leute.filter(p=>p.id!==id)},
-  sicht(R,id){const g=R.g,s=g.sitze[g.dran];return {g:{...RD.sicht(g),ich:id,darf:s.id===id&&!s.ersatz&&g.stufe!=='ende'}}},
+  sicht(R,id){const g=R.g,s=g.sitze[g.dran],ich=g.sitze.find(x=>x.id===id);return {g:{...RD.sicht(g),ich:id,darf:s.id===id&&!s.ersatz&&g.stufe!=='ende',tausch:!!ich&&ich.ort===RD.KUECHE&&g.stufe!=='geben'&&g.stufe!=='ende'}}},
   zug(R,id,m){const g=R.g,s=g.sitze[g.dran],t=Date.now(),chef=id===R.leute[0].id;
     if(m.a==='streich'){if(g.stufe==='ende'||!Number.isInteger(m.i)||m.i<0||m.i>9||g.falsch.includes(m.i))return;g.weg=g.weg.includes(m.i)?g.weg.filter(x=>x!==m.i):[...g.weg,m.i];return}
+    if(m.a==='tausch'){const x=g.sitze.find(x=>x.id===id);if(x&&x.ort===RD.KUECHE&&(m.ort==='tasche'||m.ort==='kammer'))RD.tausch(g,m.ort,m.f);return}
     if(m.a==='neu'){if(g.stufe==='ende'&&chef)S.neu(R);return}
     if(m.a==='ersatz'){if(chef){s.ersatz=true;g.ab=t}return}
     if(s.id!==id||s.ersatz||m.nr!==g.nr) return;
@@ -112,31 +128,34 @@ const S={id:'ring',titel:'Der Ringdieb',max:4,
 const svg=(inhalt,label)=>{const e=el('svg',{viewBox:'0 0 100 100',...(label?{role:'img','aria-label':label}:{'aria-hidden':'true'})});e.innerHTML=inhalt;return e}; // nur eigene, feste Bilder
 const NS='http://www.w3.org/2000/svg', el=(n,a,p)=>{const e=document.createElementNS(NS,n);for(const k in a)e.setAttribute(k,a[k]);if(p)p.append(e);return e};
 // ---------- Schloss ----------
-const ecke=i=>[(i%4)*100,Math.floor(i/4)*100];
-let sch='',alt=null,figs=[],geist=null,zi=[],merk=[],zeiger=[];
+const LAGE=[[0,0],[1,0],[2,0],[3,0],[0,1],[1,1,2],[3,1],[0,2],[1,2,2],[3,2]], ecke=i=>[LAGE[i][0]*100,LAGE[i][1]*100], breit=i=>(LAGE[i][2]||1)*100;
+const BILDX=[39,39,28,39,39,139,39,39,139,39]; // wo das Porträt hängt
+const TOR=[z=>leiter(83,102,z),z=>leiter(383,102,z),z=>leiter(283,202,z),z=>torbogen(300,160,z)];
+let sch='',alt=null,figs=[],geist=null,zi=[],merk=[],zeiger=[],tore=[];
 function aufbau(ui,g){
-  const b=el('svg',{id:'brett',viewBox:'-10 -54 420 364','aria-label':'Schloss mit zwölf Zimmern'}); zi=[];merk=[];
+  const b=el('svg',{id:'brett',viewBox:'-10 -54 420 364','aria-label':'Schloss mit zehn Räumen'}); zi=[];merk=[];
   const mal=(html,attr={},p=b)=>{const e=el('g',attr,p);e.innerHTML=html;return e};
   mal(BURG);
-  RD.RAUM.forEach((n,i)=>{const [x,y]=ecke(i),k=el('g',{class:'zi',transform:`translate(${x} ${y})`,role:'button','aria-label':n},b);
-    const c=el('svg',{x:2,y:2,width:96,height:96,viewBox:'0 0 100 98',preserveAspectRatio:'none'},k);c.innerHTML=ZIMMER[i];
-    mal('<path d="M2 87H98V98H2Z" fill="url(#v-holz2)"/><path d="M2 87.500H98" stroke="#d99a56" stroke-width="1"/>',{},k);
-    const t=el('text',{x:36,y:95.5,'text-anchor':'middle','font-size':8.6,'font-weight':750,fill:'#ffe9b8'},k);t.textContent=n;
-    if(RD.TIER[i])mal(BILD['tier'+i],{transform:'translate(5 45) scale(.41)'},k);
-    const v=g.wo.indexOf(i); if(v>=0)mal(`<rect x="40" y="9" width="29" height="31" rx="2" fill="#0004"/><rect x="39" y="7" width="29" height="31" rx="2" fill="url(#v-gold)" stroke="#7a4d08"/><svg x="41" y="9" width="25" height="27" viewBox="4 0 92 100" preserveAspectRatio="xMidYMid slice">${portrait(v,RD.LEUTE[v].m)}</svg>`,{},k);
-    el('rect',{x:2.5,y:2.5,width:95,height:95,rx:3,class:'rand'},k);
+  RD.RAUM.forEach((n,i)=>{const [x,y]=ecke(i),w=breit(i),k=el('g',{class:'zi',transform:`translate(${x} ${y})`,role:'button','aria-label':n},b);
+    const c=el('svg',{x:2,y:2,width:w-4,height:96,viewBox:`0 0 ${w} 98`,preserveAspectRatio:'none'},k);c.innerHTML=ZIMMER[i];
+    mal(`<path d="M2 87H${w-2}V98H2Z" fill="url(#v-holz2)"/><path d="M2 87.5H${w-2}" stroke="#d99a56" stroke-width="1"/>`,{},k);
+    const t=el('text',{x:w===200?100:RD.TUER.some(p=>p[0]===i)||i===4||i===6?37:i===1?37:50,y:95.5,'text-anchor':'middle','font-size':8.6,'font-weight':750,fill:'#ffe9b8'},k);t.textContent=n;
+    mal(BILD['tier'+i],{transform:'translate(5 45) scale(.41)'},k);
+    const v=RD.wer(i),px=BILDX[i];mal(`<rect x="${px+1}" y="9" width="29" height="31" rx="2" fill="#0004"/><rect x="${px}" y="7" width="29" height="31" rx="2" fill="url(#v-gold)" stroke="#7a4d08"/><svg x="${px+2}" y="9" width="25" height="27" viewBox="4 0 92 100" preserveAspectRatio="xMidYMid slice">${portrait(v,RD.LEUTE[v].m)}</svg>`,{},k);
+    el('rect',{x:2.5,y:2.5,width:w-5,height:95,rx:3,class:'rand'},k);
     const f=()=>k.f&&k.f();k.addEventListener('click',f);k.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();f()}}); zi.push(k)});
-  mal(RD.TUER.map(([a,c])=>{const [x,y]=ecke(a);return c===a+1?torbogen(x+100,y+60):leiter(x+83,y+102)}).join(''),{style:'pointer-events:none'});
-  const u=mal(TURMUHR,{transform:'translate(200 -14)'});zeiger=[['M0 1V-7.500',2.6],['M0 2V-11',1.6]].map(([d,w])=>el('path',{d,stroke:'#3a2a4e','stroke-width':w,'stroke-linecap':'round'},u));el('circle',{r:1.8,fill:'#c23b34'},u);
+  mal(torbogen(200,60)+torbogen(100,160)+torbogen(100,260)+torbogen(300,260)+leiter(83,202)+leiter(183,102)+leiter(383,202)+rutsche(300,100),{style:'pointer-events:none'});
+  tore=TOR.map(()=>el('g',{style:'pointer-events:none'},b));
+  const u=mal(TURMUHR,{transform:'translate(200 -14)'});zeiger=[['M0 1V-7.5',2.6],['M0 2V-11',1.6]].map(([d,w])=>el('path',{d,stroke:'#3a2a4e','stroke-width':w,'stroke-linecap':'round'},u));el('circle',{r:1.8,fill:'#c23b34'},u);
   figs=g.sitze.map((s,i)=>mal(kind(i),{class:'fig'}));
   geist=mal(`<g transform="scale(.36)" class="schweb">${BILD.geist}</g>`,{class:'fig'});
   merk=RD.RAUM.map((_,i)=>{const [x,y]=ecke(i);return el('g',{transform:`translate(${x} ${y})`,style:'pointer-events:none'},b)});
-  ui.app.replaceChildren(h('main',{id:'sp'},b,h('div',{id:'leute'}),h('div',{id:'meld',role:'status'}),h('div',{id:'zug'}),h('div',{id:'fall',role:'group','aria-label':'Verdächtige'}),h('div',{id:'akt'})));
+  ui.app.replaceChildren(h('main',{id:'sp'},b,h('div',{id:'lage'}),h('div',{id:'leute'}),h('div',{id:'meld',role:'status'}),h('div',{id:'zug'}),h('div',{id:'fall',role:'group','aria-label':'Verdächtige'}),h('div',{id:'akt'})));
   alt=null;
 }
-const wuerfel=w=>{ // 1 bis 3 oder Geist
+const wuerfel=w=>{ // 1 bis 4 oder Geist
   if(w===0) return svg('<rect x="5" y="8" width="90" height="90" rx="20" fill="#1d1538"/><rect x="5" y="3" width="90" height="90" rx="20" fill="#6a55a8"/><g transform="translate(16 14) scale(.7)">'+BILD.geist+'</g>');
-  const P={1:[[50,50]],2:[[30,30],[70,70]],3:[[26,26],[50,50],[74,74]]}[w];
+  const P={1:[[50,50]],2:[[30,30],[70,70]],3:[[26,26],[50,50],[74,74]],4:[[30,30],[70,30],[30,70],[70,70]]}[w];
   return svg('<rect x="5" y="8" width="90" height="90" rx="20" fill="#b89a62"/><rect x="5" y="3" width="90" height="90" rx="20" fill="#fffaf0"/>'+(P?P.map(([x,y])=>`<circle cx="${x}" cy="${y}" r="10" fill="#2a2522"/>`).join(''):'<text x="50" y="68" text-anchor="middle" font-size="50" font-weight="800" fill="#2a2522">?</text>'))};
 // ---------- Stimme ----------
 let laut=null; const ton=ui=>laut==null?Merk.get('ringdieb-ton',ui.rolle!=='gast'):laut;
@@ -149,59 +168,62 @@ async function sprich(m){ // Aufnahmen nacheinander, sonst die Stimme des Gerät
   still();const n=lauf;
   try{if(!m.ton||!m.ton.length)throw 0;const u=await Promise.all(m.ton.map(hole));
     for(const x of u){if(n!==lauf)return;band.src=x;await new Promise((ok,nein)=>{band.onended=ok;band.onerror=nein;band.play().catch(nein)})}
-  }catch{if(n!==lauf)return;try{const u=new SpeechSynthesisUtterance(m.kopf+' '+m.text);u.lang='de-DE';u.rate=.95;speechSynthesis.speak(u)}catch{}}
+  }catch{if(n!==lauf)return;try{const u=new SpeechSynthesisUtterance(m.kopf+'. '+m.text+(m.mehr?' '+m.mehr.kopf+'. '+m.mehr.text:''));u.lang='de-DE';u.rate=.95;speechSynthesis.speak(u)}catch{}}
   if(n===lauf) vorladen();
 }
 document.addEventListener('click',()=>{band.src=STILLE;band.play().catch(()=>{});try{const u=new SpeechSynthesisUtterance(' ');u.volume=0;speechSynthesis.speak(u)}catch{}},{once:true,capture:true}); // iPad: Ton erst nach einem Tipp erlaubt
-const uhrzeit=g=>{const m=Math.floor((18*60+360*g.zeit/g.max)/5)*5;return g.zeit>=g.max?'24:00':Math.floor(m/60)+':'+String(m%60).padStart(2,'0')};
+const uhrzeit=g=>{const m=720+g.zeit;return Math.floor(m/60)+':'+String(m%60).padStart(2,'0')};
 function hinweise(g){const d=h('dialog',{},h('h2',{},'Was die Tiere verraten haben'),
-  g.level===3?h('p',{},`Bei „Schwer“ müsst ihr euch die Hinweise merken. Bisher waren es ${g.anzahl}.`):g.hinweise.length?g.hinweise.map(x=>h('p',{},RD.satz(x))):h('p',{},'Noch nichts. Bringt den Tieren ihr Lieblingsfutter.'),knopf('Schließen',()=>d.close()));
+  !g.merk?h('p',{},g.anzahl?`Ihr spielt ohne Merkhilfe. Bisher habt ihr ${g.anzahl===1?'einen Hinweis':g.anzahl+' Hinweise'} bekommen. Wisst ihr noch, welche?`:'Noch nichts. Redet mit den Tieren und bringt ihnen Futter.'):
+  [...g.hinweise.length?g.hinweise.map(x=>h('p',{},RD.satz(x))):[h('p',{},'Noch nichts über den Dieb.')],...Object.entries(g.wunsch).map(([o,f])=>h('p',{},`${RD.TIER[o]} (${RD.RAUM[o]}) möchte ${RD.DEN[f]}.`)),...Object.entries(g.tipps).map(([f,o])=>h('p',{},`${f==='s'?'Ein Schlüssel':RD.FUTTER[f]}: zu finden ${RD.IM[o]}.`))],knopf('Schließen',()=>d.close()));
   d.addEventListener('close',()=>d.remove());document.body.append(d);d.showModal()}
 function bild(V,ui){
-  const g=V.g,$=id=>document.getElementById(id),k=g.sitze.length+'|'+g.wo.join()+V.host;
+  const g=V.g,$=id=>document.getElementById(id),k=g.sitze.length+'|'+V.host;
   if(k!==sch||!$('brett')){sch=k;aufbau(ui,g)}
   const weg=ui.rolle==='gast'&&ui.link!=='da',darf=g.darf&&!weg,s=g.sitze[g.dran],nr=g.nr,da=x=>!x.id||(V.leute.find(l=>l.id===x.id)||{}).da;
   // Figuren und Geist
-  const zahl={}; g.sitze.forEach((x,i)=>{const n=zahl[x.ort]=(zahl[x.ort]||0)+1,[a,b]=ecke(x.ort);figs[i].style.transform=`translate(${a+(RD.TIER[x.ort]?55:39)+(n-1)*(RD.TIER[x.ort]?12:15)}px,${b+(n%2?85:81)}px)`});
-  zeiger[0].style.transform=`rotate(${180+180*g.zeit/g.max}deg)`;zeiger[1].style.transform=`rotate(${2160*g.zeit/g.max}deg)`;
-  {const [a,b]=ecke(g.geist);geist.style.transform=`translate(${a+(RD.TIER[g.geist]?44:4)}px,${b+(RD.TIER[g.geist]?36:20)}px)`}
+  const zahl={}; g.sitze.forEach((x,i)=>{const n=zahl[x.ort]=(zahl[x.ort]||0)+1,[a,b]=ecke(x.ort);figs[i].style.transform=`translate(${a+(breit(x.ort)>100?62:56)+(n-1)*(breit(x.ort)>100?17:12)}px,${b+(n%2?85:81)}px)`});
+  zeiger[0].style.transform=`rotate(${g.zeit/2}deg)`;zeiger[1].style.transform=`rotate(${g.zeit*6}deg)`;
+  {const [a,b]=ecke(g.geist);geist.style.transform=`translate(${a+(breit(g.geist)>100?98:46)}px,${b+38}px)`}
+  tore.forEach((e,i)=>{const z=g.zu.includes(i);if(e.z!==z){e.z=z;e.innerHTML=TOR[i](z)}});
   // Zimmer und Merkhilfen
   zi.forEach((e,i)=>{const an=darf&&g.stufe==='zug'&&g.ziele.includes(i);e.classList.toggle('kann',an);e.setAttribute('tabindex',an?0:-1);e.setAttribute('aria-disabled',String(!an));e.f=an?()=>ui.zug({a:'geh',z:i,nr}):null;
-    let m='';if(g.futter[i]!=null)m=`<g transform="translate(6 64) scale(.23)">${BILD['futter'+g.futter[i]]}</g>`;
-    else if(g.satt.includes(i))m='<circle cx="12" cy="47" r="6.5" fill="#3fae5c" stroke="#fff" stroke-width="1.5"/><path d="M8.5 47l2.5 3 4.5-6" stroke="#fff" stroke-width="2" fill="none"/>';
+    let m='';if(g.satt.includes(i))m='<circle cx="12" cy="47" r="6.5" fill="#3fae5c" stroke="#fff" stroke-width="1.5"/><path d="M8.5 47l2.5 3 4.5-6" stroke="#fff" stroke-width="2" fill="none"/>';
     else if(g.wunsch[i]!=null)m=`<ellipse cx="55" cy="51" rx="11.5" ry="10" fill="#fff" stroke="#3a2a4e" stroke-width=".8"/><circle cx="44.500" cy="59.500" r="2" fill="#fff" stroke="#3a2a4e" stroke-width=".6"/><g transform="translate(47 43) scale(.16)">${BILD['futter'+g.wunsch[i]]}</g>`;
     if(merk[i].m!==m){merk[i].m=m;merk[i].innerHTML=m}});
   // Meldung
-  const md=$('meld');if(md.dataset.n!==String(g.meld.n)||!alt){md.dataset.n=g.meld.n;md.replaceChildren(svg(BILD[g.meld.art]||BILD.truhe),h('div',{},h('b',{},g.meld.kopf),h('p',{},g.meld.text)));
-    md.classList.remove('neu');void md.offsetWidth;md.classList.add('neu');if(ton(ui)&&(alt||g.nr===0))sprich(g.meld)}
+  const md=$('meld');if(md.dataset.n!==String(g.meld.n)||!alt){md.dataset.n=g.meld.n;md.replaceChildren(...[g.meld,g.meld.mehr].filter(Boolean).flatMap(m=>[svg(BILD[m.art]||BILD.truhe),h('div',{},h('b',{},m.kopf),h('p',{},m.text))]));
+    md.classList.remove('neu');void md.offsetWidth;md.classList.add('neu');if(ton(ui)&&(alt||g.nr<2))sprich(g.meld)}
   // Würfel und Ansage
   let a,b=''; const ich=s.id===g.ich,dr=h('button',{type:'button',id:'w'}),wirf=darf&&g.stufe==='wurf',tun=[];
-  if(g.stufe==='ende'){a=g.sieg?'Ihr habt gewonnen!':'Mitternacht. Ihr habt verloren.';b=V.host===g.ich?'':'Eine neue Runde startet das Gerät, das eröffnet hat.'}
+  if(g.stufe==='ende'){a=g.sieg?'Ihr habt gewonnen!':'Sechs Uhr! Ihr habt verloren.';b=V.host===g.ich?'':'Eine neue Runde startet das Gerät, das eröffnet hat.'}
   else if(weg){a='Verbindung wird gesucht …';b='Beide Geräte müssen das Spiel geöffnet haben.'}
-  else if(!darf){a=s.name+' ist dran';b=!da(s)&&!s.ersatz?'Verbindung zu diesem Gerät ist weg.':g.stufe==='zug'?`Gewürfelt: ${g.wurf}`:g.stufe==='tat'?RD.RAUM[s.ort]:''}
-  else if(g.stufe==='wurf'){a=g.geistwurf?'Würfle noch einmal':'Du bist dran!';b='Tippe auf den Würfel.'}
-  else if(g.stufe==='zug'){a='Wohin gehst du?';b=`Tippe auf ein leuchtendes Zimmer, höchstens ${g.wurf} weit.`}
-  else{a=RD.RAUM[s.ort];b='Was machst du?';const mach=was=>()=>ui.zug({a:'tun',was,nr});
-    for(const t of g.taten) tun.push(knopf(t==='tier'?`Mit ${{Pferd:'dem ',Hund:'dem '}[RD.TIER[s.ort]]||'der '}${RD.TIER[s.ort]} sprechen`:t==='such'?'Durchsuchen':`Truhe von ${RD.LEUTE[g.wo.indexOf(s.ort)].name} öffnen`,
-      t==='truhe'?()=>ui.meld('Truhe öffnen?','Ist sie leer, verliert ihr Zeit und einen Schlüssel.','Öffnen',mach(t)):mach(t),t==='truhe'?'':'go'));
-    tun.push(knopf('Nichts tun',mach('nix')))}
-  const zeigt=g.stufe==='wurf'?(g.geistwurf?0:null):g.stufe==='ende'?null:g.wurf;
+  else if(!darf){a=s.name+' ist dran';b=!da(s)&&!s.ersatz?'Verbindung zu diesem Gerät ist weg.':g.stufe==='zug'?`Gewürfelt: ${g.wurf}`:g.stufe==='wurf'?'':RD.RAUM[s.ort]}
+  else if(g.stufe==='wurf'){a=g.nochmal?'Würfle noch einmal':g.frei?'Die Fee schenkt dir einen Zug!':'Du bist dran!';b='Tippe auf den Würfel.'}
+  else if(g.stufe==='zug'){a='Wohin gehst du?';b=`Tippe auf einen leuchtenden Raum, höchstens ${g.wurf} weit.`}
+  else if(g.stufe==='geben'){a='Gibst du ihm das Futter?';b='Die Katze hat es dabei.';const mach=was=>()=>ui.zug({a:'tun',was,nr});tun.push(knopf('Geben',mach('geben'),'go'),knopf('Nicht geben',mach('nix')))}
+  else{a=RD.RAUM[s.ort];b='Wähle eine Aktion.';const mach=was=>()=>ui.zug({a:'tun',was,nr}),n=RD.LEUTE[RD.wer(s.ort)].name;
+    for(const t of g.taten) tun.push(knopf({such:'Suchen',rede:'Reden',zauber:'Zaubern',truhe:'Truhe öffnen'}[t],t==='truhe'?()=>ui.meld(`Truhe von ${n} öffnen?`,`Wenn ${n} den Ring nicht hat, ist der Schlüssel weg.`,'Öffnen',mach(t)):mach(t),t==='truhe'?'':'go'))}
+  const zeigt=g.stufe==='wurf'?(g.nochmal?0:null):g.stufe==='ende'?null:g.wurf;
   dr.append(wuerfel(zeigt));dr.disabled=!wirf;if(wirf)dr.classList.add('dran');if(alt&&g.wnr!==alt.wnr)dr.classList.add('roll');
   dr.setAttribute('aria-label',wirf?'Würfeln':zeigt===0?'Würfel zeigt den Geist':'Würfel zeigt '+(zeigt||'nichts'));dr.onclick=()=>ui.zug({a:'wurf',nr});
   $('zug').replaceChildren(dr,h('div',{id:'txt'},a,b?h('small',{},b):''),h('div',{id:'tun'},tun));
   // Mitspieler, Uhr, Schlüssel
-  const spaet=g.zeit/g.max>.8;
-  $('leute').replaceChildren(h('div',{style:spaet?'background:#8d2a22':''},h('b',{id:'uhr'},uhrzeit(g)+' Uhr'),h('span',{style:'color:inherit'},'bis 24:00')),
-    h('div',{},h('b',{},'Schlüssel'),h('span',{id:'schl'},g.schluessel?Array.from({length:g.schluessel},()=>svg(BILD.schluessel,'Schlüssel')):'keiner')),
-    ...g.sitze.map((x,i)=>h('div',{class:i===g.dran&&g.stufe!=='ende'?'on':''},h('i',{style:'background:'+FARBEN[i]}),h('b',{},x.id===g.ich?x.name==='Du'?'Du':x.name+' (du)':x.name),h('span',{},da(x)?x.korb.map(f=>svg(BILD['futter'+f],RD.FUTTER[f])):'weg'))));
+  const essen=(ort,f)=>h('button',{type:'button',class:'essen',disabled:!g.tausch||weg,'aria-label':RD.FUTTER[f]+(g.tausch?ort==='kammer'?' zur Katze legen':' in die Speisekammer legen':''),on:{click:()=>ui.zug({a:'tausch',ort,f})}},svg(BILD['futter'+f])),platz=()=>h('i',{class:'platz'});
+  $('lage').replaceChildren(h('div',{class:g.zeit>=300&&g.stufe!=='ende'?'spaet':''},h('b',{id:'uhr'},uhrzeit(g)+' Uhr'),h('span',{},'bis 18:00')),
+    h('div',{id:'katze'},svg(BILD.katze),h('b',{},'Katze'),h('span',{},g.tasche.map(f=>essen('tasche',f)),Array.from({length:RD.PLATZ-g.tasche.length},platz),Array.from({length:g.schluessel},()=>svg(BILD.schluessel,'Schlüssel')))),
+    h('div',{id:'kammer'},h('b',{},g.tausch&&g.kammer.length?'Tauschen:':'Kammer'),h('span',{},g.kammer.length?g.kammer.map(f=>essen('kammer',f)):'leer')));
+  $('leute').replaceChildren(
+    ...g.sitze.map((x,i)=>h('div',{class:i===g.dran&&g.stufe!=='ende'?'on':''},h('i',{style:'background:'+FARBEN[i]}),h('b',{},x.id===g.ich?x.name==='Du'?'Du':x.name+' (du)':x.name),!da(x)&&h('span',{},'weg'))));
   // Verdächtige
   $('fall').replaceChildren(...RD.LEUTE.map((p,i)=>{const x=g.weg.includes(i)||g.falsch.includes(i);
     return h('button',{type:'button',class:g.dieb===i?'dieb':x?'aus':'','aria-pressed':String(x),'aria-label':p.name+(x?', durchgestrichen':'')+': '+p.m.map((v,m)=>RD.SAGT[m][v]).join(', '),on:{click:()=>ui.zug({a:'streich',i})}},svg(portrait(i,p.m)),h('span',{},p.name))}));
   const host=V.host===ui.ich,akt=[];
   if(g.stufe==='ende'){if(host)akt.push(knopf('Noch einmal spielen',()=>ui.zug({a:'neu'}),'go'))}
   else if(host&&ui.rolle==='host'&&s.id&&!s.ersatz&&!da(s)) akt.push(knopf('Computer spielt für '+s.name,()=>ui.zug({a:'ersatz'}),'go'));
-  akt.push(knopf('Hinweise'+(g.anzahl?` (${g.anzahl})`:''),()=>hinweise(g)),knopf(ton(ui)?'Ton ist an':'Ton ist aus',()=>{laut=!ton(ui);Merk.set('ringdieb-ton',laut);laut?sprich(g.meld):still();ui.neu()}),knopf('Regeln',ui.regeln),
+  akt.push(knopf('Hinweise'+(g.anzahl?` (${g.anzahl})`:''),()=>hinweise(g)),knopf(ton(ui)?'Ton an':'Ton aus',()=>{laut=!ton(ui);Merk.set('ringdieb-ton',laut);laut?sprich(g.meld):still();ui.neu()}),knopf('Regeln',ui.regeln),
     g.stufe==='ende'?knopf('Verlassen',ui.ende):knopf(ui.rolle==='lokal'?'Menü':'Verlassen',ui.raus));
+  document.getElementById('sp').classList.toggle('doppelt',!!g.meld.mehr);
   $('akt').replaceChildren(...akt);
   document.getElementById('meld').onclick=()=>sprich(g.meld); // Antippen liest noch einmal vor
   alt={nr:g.nr,wnr:g.wnr};
