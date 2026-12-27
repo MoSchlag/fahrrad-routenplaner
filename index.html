@@ -72,6 +72,8 @@ canvas{width:100%;height:120px;display:block;background:#f7f9f8;border-radius:9p
 .glegend{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;color:var(--mute);margin-top:6px}
 .glegend span{display:flex;align-items:center;gap:5px}
 .btns{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#ober{width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;border:0;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);background:#fff}
+#ober[open]{display:flex;flex-direction:column}#ober button{align-self:flex-start;margin:6px 10px;flex:none}#ober iframe{flex:1;min-height:0;width:100%;border:0}
 button.b{font:inherit;font-size:14px;font-weight:600;border:1px solid var(--line);background:#fff;border-radius:9px;padding:9px;cursor:pointer;min-height:42px;color:var(--ink)}
 button.b:hover{border-color:var(--acc);color:var(--acc)}
 button.b:disabled{opacity:.5;cursor:default;border-color:var(--line);color:var(--ink)}
@@ -266,6 +268,7 @@ ol.turns small{display:block;color:var(--mute)}
         <p id="wegeInfo"></p>
         <input type="file" id="fWege" multiple hidden>
       </div>
+      <button class="b" id="bOber" style="width:100%;margin-top:10px">Oberhausen: Bezirke &amp; Radwege</button>
     </div>
   </details>
 
@@ -308,6 +311,7 @@ ol.turns small{display:block;color:var(--mute)}
 <div id="mapwrap"><div id="map"></div><button id="bLoc">Mein Standort</button></div>
 <div id="status"></div>
 
+<dialog id="ober" aria-label="Oberhausen: Bezirke und Radwege"><button class="b" id="bOberZu">‹ Zurück zur Route</button><iframe id="oberKarte" title="Oberhausen: Bezirke und Radwege"></iframe></dialog>
 <script src="vendor/leaflet.js"></script>
 <script>
 {
@@ -1553,6 +1557,13 @@ $('fBackup').addEventListener('change',async()=>{
   $('sichInfo').textContent=text;     // bleibt stehen, auch wenn oben schon die nächste Meldung kommt
   status(text,7000);
 });
+
+// ---------- Oberhausen-Karte (über dem Planer, damit die Route erhalten bleibt) ----------
+$('bOber').onclick=()=>{
+  const f=$('oberKarte'); if(!f.src) f.src=location.protocol.startsWith('http')?'oberhausen/':'https://moschlag.github.io/fahrrad-routenplaner/oberhausen/';
+  $('ober').showModal();
+};
+$('bOberZu').onclick=()=>$('ober').close();
 
 // ---------- Meine Wege (aus Garmin) ----------
 // Ein Weg: {id, art:'rad'|'fuss', t:Startzeit in ms (0 = unbekannt), s:[[lat,lng,lat,lng,…],…]} in Hunderttausendstel Grad.
