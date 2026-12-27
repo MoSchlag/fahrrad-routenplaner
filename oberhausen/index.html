@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Oberhausen: Bezirke und Radwege</title>
+<meta name="claude:search" content="Interaktive Karte von Oberhausen mit den drei Stadtbezirken Alt-Oberhausen, Sterkrade und Osterfeld. Ein Tipp auf einen Bezirk zeigt seine Stadtteile mit Einwohnerzahlen. Emscher-Weg, HOAG-Trasse, Jacobi-Bahn und Grüner Pfad sind farbig mit Richtungspfeilen eingezeichnet.">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#14191c);--ink:light-dark(#15191b,#f2f2ee);--mute:light-dark(#555e62,#aeb8bc);--line:light-dark(#d8dcdd,#39434a);
+--land:light-dark(#efefec,#1c2327);--wasser:light-dark(#a5cfe6,#2d5a75);--auto:light-dark(#cfcfca,#3d464b);--grenze:light-dark(#fff,#14191c);--halo:light-dark(#fff,#14191c);
+--alt:light-dark(#ffdd70,#6b5614);--ste:light-dark(#b9dda0,#38592a);--ost:light-dark(#f7bfa8,#743f2b);
+--emscher:light-dark(#0059c9,#6db1ff);--hoag:light-dark(#c8102e,#ff6b7d);--jacobi:light-dark(#7a1fa2,#d696f5);--pfad:light-dark(#00702f,#4fd487)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Overpass",system-ui,sans-serif}
+h1,h2,h3,p,ul{margin:0;padding:0}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;text-align:start;min-height:44px}
+:focus-visible{outline:3px solid var(--emscher);outline-offset:2px}
+main{display:grid;grid-template-columns:minmax(0,1fr) 400px;height:100dvh}
+#karte{position:relative;overflow:hidden;background:var(--land)}
+svg{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab;-webkit-user-select:none;user-select:none}
+aside{overflow:auto;padding:22px 22px 32px;display:grid;gap:22px;align-content:start}
+h1{font-size:32px;line-height:1.05;font-weight:800}
+h2{font-size:18px;font-weight:750}
+.gross{font-size:19px;margin-top:6px}.gross b{font-size:26px}
+.mute,small{color:var(--mute);font-size:14px}
+.zurueck{color:var(--emscher);font-weight:650;margin:-10px 0 0;padding:0}
+li{list-style:none}
+.liste button{width:100%;display:grid;grid-template-columns:1fr auto;gap:0 12px;padding:8px 10px;border-radius:8px}
+@media(hover:hover){.liste button:hover{background:var(--land)}}
+.liste button[aria-pressed=true]{background:var(--land);box-shadow:inset 0 0 0 2px var(--ink)}
+.liste b{font-weight:650}.liste .z{font-variant-numeric:tabular-nums;font-weight:650}
+.liste small{grid-column:1/-1}
+.balken{grid-column:1/-1;height:8px;border-radius:2px;margin:4px 0 2px;background:var(--f)}
+.weg button{width:100%;display:grid;grid-template-columns:34px 1fr;gap:0 10px;align-items:center;padding:8px 10px;border-radius:8px}
+.weg button::before{content:"";height:7px;border-radius:4px;background:var(--f)}
+.weg button[aria-pressed=true]{background:var(--f);color:var(--bg)}
+.weg button[aria-pressed=true]::before{background:var(--bg)}
+.weg button[aria-pressed=true] small{color:inherit}
+.weg b{display:block;font-weight:700}
+.weg p{padding:6px 10px 10px 54px;font-size:15px}
+.knoepfe{position:absolute;right:12px;bottom:12px;display:grid;gap:8px}
+.knoepfe button{width:46px;height:46px;border-radius:10px;background:var(--bg);font-size:24px;line-height:1;text-align:center;box-shadow:0 1px 4px #0005}
+.quelle{position:absolute;left:8px;bottom:5px;font-size:13px;color:var(--mute)}
+details{font-size:14px;color:var(--mute)}summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:650}details p+p{margin-top:8px}
+@media(max-width:800px){main{display:block;height:auto}#karte{height:58dvh;position:sticky;top:0;z-index:1}aside{padding:18px 16px 40px}h1{font-size:28px}}
+/* Karte: Größen in Bildschirmpunkten über --u (Karteneinheiten je Punkt) */
+.bz{stroke:none;cursor:pointer}.alt{fill:var(--alt);--f:var(--alt)}.ste{fill:var(--ste);--f:var(--ste)}.ost{fill:var(--ost);--f:var(--ost)}
+path{vector-effect:non-scaling-stroke;stroke-linejoin:round;stroke-linecap:round}
+.fern{opacity:.35}
+.tl{stroke:var(--grenze);stroke-width:2;stroke-dasharray:5 5;cursor:pointer}.tl.genau{stroke-dasharray:none}
+.tl:hover{filter:brightness(1.06)}.tl.an{filter:brightness(.88) saturate(1.5)}
+.rand{fill:none;stroke:var(--ink);pointer-events:none}
+.strich{fill:none;pointer-events:none}
+.hof{stroke:var(--halo);stroke-width:9}.rad{stroke-width:5}.an .rad{stroke-width:8}.an .hof{stroke-width:13}
+.blass{opacity:.25}.umweg{stroke-dasharray:2 9}
+.tipp{fill:none;stroke:transparent;stroke-width:22;cursor:pointer}
+text{font-family:inherit;text-anchor:middle;pointer-events:none;fill:var(--ink);paint-order:stroke;stroke:var(--halo);stroke-width:calc(var(--u)*4px);stroke-linejoin:round;font-weight:700;font-size:calc(var(--u)*14px)}
+text.gr{font-size:calc(var(--u)*19px);font-weight:800}text .n{font-weight:500}
+text.was{fill:light-dark(#1f5f82,#9cc9e2);font-weight:600;font-size:calc(var(--u)*13px)}
+.ziel{cursor:pointer}.ziel text{fill:var(--bg);stroke:none;font-size:calc(var(--u)*13px)}
+@media(prefers-reduced-motion:no-preference){.rad{transition:stroke-width .15s}}
+</style>
+</head>
+<body>
+<main>
+<div id="karte">
+<svg id="svg" role="group" aria-label="Karte von Oberhausen"></svg>
+<div class="knoepfe"><button id="plus" aria-label="Vergrößern">+</button><button id="minus" aria-label="Verkleinern">−</button></div>
+<div class="quelle">© OpenStreetMap-Mitwirkende</div>
+</div>
+<aside>
+<div id="kopf" aria-live="polite"></div>
+<ul class="liste" id="liste"></ul>
+<section><h2>Radwege</h2><ul class="weg" id="wege"></ul></section>
+<details><summary>Quellen und Genauigkeit</summary>
+<p>Einwohner: Hauptwohnsitze laut Melderegister der Stadt Oberhausen am 31.12.2023, Gliederung nach der Stadtteiltabelle bei Wikipedia. Die amtliche Zahl von IT.NRW wird anders berechnet und weicht ab.</p>
+<p>Die Grenzen der Stadt, der drei Bezirke sowie von Alstaden, Lirich, Walsumermark und Schmachtendorf stammen aus OpenStreetMap. Gestrichelte Grenzen sind nur ungefähr: Dafür gibt es keine freien Flächendaten, sie sind aus der Lage der Ortsteile berechnet.</p>
+<p>Radwege, Gewässer und Autobahnen: OpenStreetMap und Overture Maps (ODbL). Die HOAG-Trasse ist in den Daten bei Sterkrade auf rund 240 m unterbrochen, dort ist die Verbindung über vorhandene Wege berechnet. Lücken im Grünen Pfad sind Abschnitte ohne diesen Namen. Vor Ort gilt die Beschilderung.</p></details>
+</aside>
+</main>
+<script src="daten.js"></script>
+<script>
+{
+const D=DATEN,$=i=>document.getElementById(i),svg=$('svg'),fmt=n=>n.toLocaleString('de-DE');
+const KL={'Alt-Oberhausen':'alt',Sterkrade:'ste',Osterfeld:'ost'};
+const slug=s=>s.toLowerCase().replace(/ä/g,'ae').replace(/ö/g,'oe').replace(/ü/g,'ue').replace(/[^a-z]+/g,'-');
+const WEGE={
+emscher:{n:'Emscher-Weg',a:'Dinslaken',b:'Bottrop',k:'Dinslaken ↔ Bottrop',t:'Nach Westen über Holten bis zur Emschermündung am Rhein bei Dinslaken. Nach Osten am Gasometer vorbei nach Bottrop und weiter bis Holzwickede. Insgesamt rund 100 km.'},
+hoag:{n:'HOAG-Trasse',a:'Walsum, Rhein',b:'Grüner Pfad',k:'Walsum ↔ Sterkrade ↔ Grüner Pfad',t:'Nach Westen über Holten nach Duisburg-Walsum Richtung Rhein. Von Sterkrade nach Süden bis Buschhausen, dort geht sie in den Grünen Pfad über.'},
+jacobi:{n:'Jacobi-Bahn',a:'OLGA-Park',b:'Halde Haniel',k:'OLGA-Park ↔ Halde Haniel',t:'Nach Süden zum OLGA-Park in Osterfeld, von dort weiter zur Neuen Mitte. Nach Norden im Bogen um Fuhlenbrock Richtung Halde Haniel. Am Golfplatz ist die alte Trasse unterbrochen, der gepunktete Teil ist ein berechneter Vorschlag für die Umfahrung.'},
+pfad:{n:'Grüner Pfad',a:'Ruhrort',b:'HOAG-Trasse',k:'Duisburg-Ruhrort ↔ HOAG-Trasse',t:'Verlängert die HOAG-Trasse nach Südwesten, durch den Landschaftspark Duisburg-Nord Richtung Ruhrorter Hafen.'}};
+const el=(t,a={},p)=>{const e=document.createElementNS('http://www.w3.org/2000/svg',t);for(const k in a)e.setAttribute(k,a[k]);if(p)p.append(e);return e};
+const pf=l=>'M'+l.map(p=>p.join(' ')).join('L');
+let bez=null,teil=null,weg=null,v=null,anim=0;
+
+// Ebenen
+const gFl=el('g',{},svg),gGrund=el('g',{},svg),gRand=el('g',{},svg),gWeg=el('g',{},svg),gText=el('g',{},svg),gZiel=el('g',{},svg);
+for(const b of D.bezirke){
+  b.el=el('path',{d:b.d,class:'bz '+KL[b.n]},gFl);b.el.onclick=()=>klick(()=>waehle(b));
+  b.g=el('g',{},gFl);
+  for(const t of b.t){t.el=el('path',{d:t.d,class:'tl '+KL[b.n]+(t.g?' genau':'')},b.g);t.el.onclick=()=>klick(()=>waehle(b,teil===t?null:t));el('title',{},t.el).textContent=t.n+': '+fmt(t.e)+' Einwohner'}
+}
+el('path',{d:D.auto,class:'strich',style:'stroke:var(--auto);stroke-width:2.5'},gGrund);
+for(const k in D.wasser)el('path',{d:D.wasser[k],class:'strich',style:'stroke:var(--wasser);stroke-width:'+({rhein:16,ruhr:8,kanal:7,emscher:4}[k])},gGrund);
+for(const b of D.bezirke)b.rand=el('path',{d:b.d,class:'rand','stroke-width':1.6},gRand);
+for(const k in WEGE){const w=WEGE[k],g=w.g=el('g',{},gWeg);w.punkte=D.wege[k].flat();
+  D.wege[k].forEach((l,i)=>{el('path',{d:pf(l),class:'strich hof'},g);el('path',{d:pf(l),class:'strich rad'+(k=='jacobi'&&i==1?' umweg':''),style:`stroke:var(--${k})`},g)});
+  for(const l of D.wege[k])el('path',{d:pf(l),class:'tipp'},g).onclick=()=>klick(()=>zeigeWeg(k))}
+
+// Ausschnitt
+const box=e=>{const b=e.getBBox();return[b.x,b.y,b.width,b.height]};
+const boxP=P=>{const x=P.map(p=>p[0]),y=P.map(p=>p[1]),a=Math.min(...x),b=Math.min(...y);return[a,b,Math.max(...x)-a,Math.max(...y)-b]};
+const stadtBox=boxP([...D.stadt.matchAll(/M(\d+) (\d+)([^zM]*)/g)].flatMap(m=>{let x=+m[1],y=+m[2];return[[x,y],...[...m[3].matchAll(/l(-?\d+) (-?\d+)/g)].map(q=>[x+=+q[1],y+=+q[2]])]}));
+const mass=()=>[svg.clientWidth||600,svg.clientHeight||500];
+function passend(b){const[w,h]=mass(),r=34,u=Math.max(b[2]/(w-2*r),b[3]/(h-2*r));return{x:b[0]+b[2]/2,y:b[1]+b[3]/2,u}}
+function ansicht(z){v={x:Math.max(0,Math.min(19500,z.x)),y:Math.max(800,Math.min(18000,z.y)),u:Math.max(1.5,Math.min(45,z.u))};
+  const[w,h]=mass();svg.setAttribute('viewBox',[v.x-w*v.u/2,v.y-h*v.u/2,w*v.u,h*v.u].join(' '));svg.style.setProperty('--u',v.u);schrift()}
+function flug(z){cancelAnimationFrame(anim);if(!v||matchMedia('(prefers-reduced-motion:reduce)').matches)return ansicht(z);
+  const a={...v},t0=performance.now();(function s(t){const p=Math.max(0,Math.min(1,(t-t0)/350)),q=p*(2-p);ansicht({x:a.x+(z.x-a.x)*q,y:a.y+(z.y-a.y)*q,u:a.u*Math.pow(z.u/a.u,q)});if(p<1)anim=requestAnimationFrame(s)})(t0)}
+const ziel=()=>{const z=passend(weg?boxP(WEGE[weg].punkte):teil?box(teil.el):bez?box(bez.el):stadtBox);if(teil&&!weg)z.u=Math.max(z.u,passend(box(bez.el)).u*.6);return z};
+
+// Beschriftung: Größe bleibt gleich, Überlappendes entfällt
+const mess=document.createElement('canvas').getContext('2d');
+function breite(t,px,g=700){mess.font=g+' '+px+'px '+getComputedStyle(document.body).fontFamily;return mess.measureText(t).width}
+function schrift(){
+  gText.replaceChildren();gZiel.replaceChildren();const[W,Hh]=mass(),belegt=[[W-62,Hh-116,W,Hh]],u=v.u,px=p=>[(p[0]-v.x)/u+W/2,(p[1]-v.y)/u+Hh/2],re=(x,y)=>[(x-W/2)*u+v.x,(y-Hh/2)*u+v.y];
+  const frei=r=>!belegt.some(b=>r[0]<b[2]&&r[2]>b[0]&&r[1]<b[3]&&r[3]>b[1]);
+  // Fahrtrichtungen: am Ende des Wegs oder dort, wo er das Bild verlässt
+  for(const k in WEGE){const w=WEGE[k];if(weg&&weg!==k)continue;
+    for(const[s,P]of[[w.a,w.punkte],[w.b,[...w.punkte].reverse()]]){if(s==='HOAG-Trasse'&&!weg)continue;
+      const Q=P.map(px),i=Q.findIndex(q=>q[0]>12&&q[0]<W-12&&q[1]>12&&q[1]<Hh-12);if(i<0)continue;
+      const q=Q[i];let j=i;while(j<Q.length-1&&Math.hypot(Q[j][0]-q[0],Q[j][1]-q[1])<70)j++;
+      const win=Math.atan2(q[1]-Q[j][1],q[0]-Q[j][0]),b=breite(s,13)+34,h=24;
+      const gx=q[0]+Math.cos(win)*(b/2+8),gy=q[1]+Math.sin(win)*24;let r=null;
+      for(const[dx,dy]of[[0,0],[0,27],[0,-27],[0,54],[0,-54],[0,81],[0,-81]]){const x=Math.max(b/2+4,Math.min(W-b/2-4,gx+dx)),y=Math.max(16,Math.min(Hh-30,gy+dy)),t=[x-b/2-2,y-14,x+b/2+2,y+14];if(frei(t)){r=[x,y,t];break}}
+      if(!r)continue;belegt.push(r[2]);
+      const[x,y]=re(r[0],r[1]),g=el('g',{class:'ziel',transform:`translate(${x} ${y})`},gZiel);g.onclick=()=>klick(()=>zeigeWeg(k));
+      el('rect',{x:-b/2*u,y:-h/2*u,width:b*u,height:h*u,rx:5*u,style:`fill:var(--${k})`},g);
+      el('path',{d:'M-6 0H6M1-5 6 0 1 5',transform:`translate(${(-b/2+14)*u} 0) scale(${u}) rotate(${win*180/Math.PI})`,style:'fill:none;stroke:var(--bg);stroke-width:2.4'},g);
+      el('text',{x:11*u,y:4.6*u},g).textContent=s}}
+  const setz=(p,z,cl,gr,pflicht)=>{let rest=12;const q=px(p),b=Math.max(...z.map(t=>breite(t,gr)))/2+3,h=z.length*gr*.62;if(q[0]+b<0||q[0]-b>W||q[1]<0||q[1]>Hh)return;
+    for(const[dx,dy]of[[0,0],[0,20],[0,-20],[-30,0],[30,0],[-30,24],[30,24],[-30,-24],[30,-24],[0,40],[0,-40],[0,0,1]]){const r=[q[0]-b+dx,q[1]-h+dy,q[0]+b+dx,q[1]+h+dy];if(frei(r)||(pflicht&&!--rest)){belegt.push(r);const t=el('text',{class:cl},gText);z.forEach((s,i)=>{const[x,y]=re(q[0]+dx,q[1]+dy+(i-(z.length-1)/2)*gr*1.15+gr*.35);const n=el('tspan',{x,y},t);n.textContent=s;if(i)n.setAttribute('class','n')});return}}};
+  if(teil)setz(teil.x,[teil.n,fmt(teil.e)],'',14,1);
+  for(const b of D.bezirke)if(b!==bez)setz(b.x,bez?[b.n]:[b.n,fmt(b.e)],bez?'':'gr',bez?14:19,!bez);
+  if(bez)for(const t of [...bez.t].sort((a,b)=>b.e-a.e))if(t!==teil)setz(t.x,[t.n,fmt(t.e)],'',14);
+  setz([D.bezirke[0].x[0]-3900,D.bezirke[0].x[1]+1500],['Rhein-Herne-Kanal'],'was',13);
+}
+
+// Auswahl
+function zeichne(){
+  for(const b of D.bezirke){const an=b===bez;b.g.style.display=an?'':'none';b.el.classList.toggle('fern',!!bez&&!an);b.rand.setAttribute('stroke-width',an?3:1.6);for(const t of b.t)t.el.classList.toggle('an',t===teil)}
+  for(const k in WEGE){WEGE[k].g.setAttribute('class',weg===k?'an':weg?'blass':'')}
+  const ges=D.bezirke.reduce((s,b)=>s+b.e,0),kopf=$('kopf');
+  if(bez)kopf.innerHTML=`<button class="zurueck" id="zurueck">‹ Ganz Oberhausen</button><h1>${bez.n}</h1><p class="gross"><b>${fmt(bez.e)}</b> Einwohner</p><p class="mute">${Math.round(bez.e/ges*100)} % der Stadt, ${bez.km.toLocaleString('de-DE')} km², ${bez.t.length} Stadtteile</p>`;
+  else kopf.innerHTML=`<h1>Oberhausen</h1><p class="gross"><b>${fmt(ges)}</b> Einwohner</p><p class="mute">Bezirk antippen, um seine Stadtteile zu sehen</p>`;
+  if(bez)$('zurueck').onclick=()=>waehle(null);
+  const L=[...(bez?bez.t:D.bezirke)].sort((a,b)=>b.e-a.e),max=L[0].e;$('liste').replaceChildren(...L.map(t=>{const li=document.createElement('li');
+    li.innerHTML=`<button class="${bez?'':''}" ${bez?`aria-pressed="${t===teil}"`:''}><b>${t.n}</b><span class="z">${fmt(t.e)}</span><span class="balken ${KL[(bez||t).n]}" style="width:${t.e/max*100}%"></span>${t.o?`<small>${t.o}</small>`:''}</button>`;
+    li.firstChild.onclick=()=>bez?waehle(bez,teil===t?null:t):waehle(t);return li}));
+  $('wege').replaceChildren(...Object.entries(WEGE).map(([k,w])=>{const li=document.createElement('li');li.style.setProperty('--f',`var(--${k})`);
+    li.innerHTML=`<button id="weg-${k}" aria-pressed="${weg===k}"><span><b>${w.n}</b><small>${w.k}</small></span></button>${weg===k?`<p>${w.t}${D.kmOB[k]?` Auf Oberhausener Gebiet: etwa ${D.kmOB[k].toLocaleString('de-DE')} km.`:''}</p>`:''}`;
+    li.firstChild.onclick=()=>{zeigeWeg(k);$('weg-'+k).focus({preventScroll:true})};return li}));
+}
+function waehle(b,t=null,merke=true){const neu=b!==bez;bez=b;teil=t;weg=null;zeichne();if(neu||t||!v)flug(ziel());else schrift();if(neu)document.querySelector('aside').scrollTop=0;if(merke)try{history.replaceState(null,'','#'+(b?slug(b.n):'stadt'))}catch{}}
+function zeigeWeg(k){weg=weg===k?null:k;zeichne();flug(ziel())}
+
+// Schieben, Zoomen mit zwei Fingern oder Mausrad
+const F=new Map();let bewegt=false,spanne=0;
+const klick=f=>{if(!bewegt)f()};
+svg.onpointerdown=e=>{if(!F.size)bewegt=false;F.set(e.pointerId,[e.clientX,e.clientY]);spanne=0;cancelAnimationFrame(anim)};
+addEventListener('pointermove',e=>{const a=F.get(e.pointerId);if(!a)return;const n=[e.clientX,e.clientY];
+  if(F.size===1){if(!bewegt&&Math.hypot(n[0]-a[0],n[1]-a[1])<6)return;bewegt=true;ansicht({x:v.x-(n[0]-a[0])*v.u,y:v.y-(n[1]-a[1])*v.u,u:v.u});F.set(e.pointerId,n)}
+  else{bewegt=true;F.set(e.pointerId,n);const[p,q]=[...F.values()],d=Math.hypot(p[0]-q[0],p[1]-q[1]);if(spanne)zoom(spanne/d,(p[0]+q[0])/2,(p[1]+q[1])/2);spanne=d}});
+for(const t of['pointerup','pointercancel'])addEventListener(t,e=>{F.delete(e.pointerId);spanne=0});
+function zoom(f,cx,cy){const r=svg.getBoundingClientRect(),dx=cx==null?0:cx-r.left-r.width/2,dy=cy==null?0:cy-r.top-r.height/2,u=Math.max(1.5,Math.min(45,v.u*f));ansicht({x:v.x+dx*(v.u-u),y:v.y+dy*(v.u-u),u})}
+svg.addEventListener('wheel',e=>{e.preventDefault();cancelAnimationFrame(anim);zoom(Math.exp(e.deltaY*.0015),e.clientX,e.clientY)},{passive:false});
+$('plus').onclick=()=>zoom(.7);$('minus').onclick=()=>zoom(1/.7);
+addEventListener('keydown',e=>{if(e.key==='Escape')weg?zeigeWeg(weg):teil?waehle(bez):waehle(null)});
+const ausHash=()=>waehle(D.bezirke.find(b=>'#'+slug(b.n)===location.hash)||null,null,false);
+addEventListener('hashchange',ausHash);
+ausHash();ansicht(ziel());
+const ro=new ResizeObserver(()=>ansicht(ziel()));ro.observe(svg);
+}
+</script>
+</body>
+</html>

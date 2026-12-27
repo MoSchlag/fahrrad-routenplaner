@@ -13,3 +13,7 @@ Es gibt keinen eigenen Server: Routen von BRouter, Suche über Nominatim, Orte �
 ## Spiele
 
 Im Ordner `muehle/` liegt eine eigenständige Spielesammlung: Mühle, Dame, Halma, Stadt, Land, Fluss und Rauswerfen, allein oder zusammen an mehreren Geräten. Mehrere Geräte verbindet der öffentliche Vermittler von [PeerJS](https://peerjs.com) (MIT) über einen fünfstelligen Code, danach laufen die Züge direkt über WebRTC. Der QR-Code entsteht mit [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) (MIT).
+
+## Oberhausen-Karte
+
+Im Ordner `oberhausen/` liegt eine eigenständige Karte: drei Stadtbezirke, ihre Stadtteile mit Einwohnerzahlen (31.12.2023) sowie Emscher-Weg, HOAG-Trasse, Jacobi-Bahn und Grüner Pfad mit Richtungsangaben. Alle Daten stehen in `daten.js`, die Karte läuft ohne weitere Dienste. Geodaten © OpenStreetMap-Mitwirkende und Overture Maps (ODbL). Gestrichelte Stadtteilgrenzen sind nur ungefähr.
