@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1d3a47">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<title>Der Ringdieb</title>
+<link rel="stylesheet" href="spiele.css">
+<style>
+:root{--bg:#2c2347;--deep:#1e1734;--mute:#bdb3d6}
+#sp{--v:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom));--h:calc(100vw - env(safe-area-inset-left) - env(safe-area-inset-right));--s:min(calc(var(--h) - 16px),calc((var(--v) - 704px)*4/3),1000px);
+  min-height:var(--v);display:grid;justify-content:center;align-content:center;gap:10px;padding:8px;grid-template-columns:calc(var(--h) - 16px);grid-template-areas:"brett" "meld" "zug" "leute" "fall" "akt"}
+#brett{grid-area:brett;width:max(var(--s),min(calc(var(--h) - 16px),340px));aspect-ratio:4/3;justify-self:center;display:block;border-radius:16px;background:#15102a}
+#meld{grid-area:meld;display:grid;grid-template-columns:72px 1fr;gap:12px;align-items:center;background:#f7f0df;color:#23292b;border-radius:16px;padding:8px 14px 8px 8px;min-height:88px}
+#meld svg{width:72px;height:72px;display:block}#meld b{display:block;font-size:17px}#meld p{font-size:19px;line-height:1.25}
+#meld.neu{animation:auf .35s ease-out}@keyframes auf{from{transform:scale(.94)}to{transform:none}}
+#zug{grid-area:zug;display:grid;grid-template-columns:auto 1fr;gap:12px;align-items:center;min-height:72px}
+#w{width:72px;height:72px;min-height:0;padding:0;background:none;border-radius:16px}#w svg{display:block;width:100%;height:100%}#w:disabled{opacity:1}
+#w.dran{animation:lock 1s ease-in-out infinite alternate}@keyframes lock{from{box-shadow:0 0 0 3px var(--go)}to{box-shadow:0 0 0 8px #f0a63a88}}
+#w.roll svg{animation:roll .5s ease-out}@keyframes roll{from{transform:rotate(-300deg) scale(.6)}to{transform:none}}
+#txt{font-weight:700;font-size:20px;line-height:1.25}#txt small{display:block;font-weight:450;font-size:16px;color:var(--mute)}
+#tun{display:flex;gap:8px;flex-wrap:wrap;grid-column:1/-1}#tun:empty{display:none}#tun button{flex:1 1 40%}
+#leute{grid-area:leute;display:grid;grid-template-columns:repeat(2,1fr);gap:6px}
+#leute div{display:flex;align-items:center;gap:7px;background:var(--deep);border:2px solid transparent;border-radius:12px;padding:3px 9px;font-size:16px;min-height:36px;white-space:nowrap;overflow:hidden}
+#leute div.on{border-color:var(--go)}#leute b{overflow:hidden;text-overflow:ellipsis}#leute i{width:16px;height:16px;border-radius:50%;flex:none;border:2px solid #fff8}
+#leute span{margin-left:auto;display:flex;gap:2px;color:var(--mute)}#leute svg{width:26px;height:26px}
+#fall{grid-area:fall;display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+#fall button{min-height:0;padding:4px 2px;border-radius:12px;background:#f7f0df;color:#23292b;font-size:14px;line-height:1.1;position:relative}
+#fall svg{display:block;width:100%;height:66px;margin-bottom:2px}
+#fall .aus{opacity:.38}#fall .aus::after{content:"";position:absolute;inset:0;border-radius:12px;background:linear-gradient(to top right,transparent 47%,#c22f1c 47% 53%,transparent 53%)}
+#fall .dieb{box-shadow:0 0 0 4px var(--go)}
+#akt{grid-area:akt;display:flex;gap:8px;flex-wrap:wrap}#akt button{flex:1 1 28%;padding:8px 6px}#akt .go{flex-basis:100%}
+.fig{transition:transform .6s ease-in-out;pointer-events:none}
+.zi{transition:none}.zi.kann{cursor:pointer}.zi .rand{fill:none;stroke:none}
+.zi.kann .rand{stroke:#ffd257;stroke-width:3.5;animation:puls .7s ease-in-out infinite alternate}@keyframes puls{from{stroke-opacity:.45}to{stroke-opacity:1}}
+.zi:focus-visible{outline:none}.zi:focus-visible .rand{stroke:#fff;stroke-width:4}
+@media (orientation:landscape){
+  #sp{--s:min(calc(var(--h) - 346px),calc((var(--v) - 136px)*4/3),1100px);grid-template-columns:var(--s) 310px;column-gap:16px;grid-template-rows:auto auto auto 1fr auto;grid-template-areas:"brett leute" "brett meld" "brett zug" "brett ." "fall akt"}
+  #brett{width:var(--s)}#leute{grid-template-columns:1fr}#fall{grid-template-columns:repeat(10,1fr)}
+}
+@media (orientation:landscape) and (max-height:480px){#sp{gap:5px 12px}#leute{grid-template-columns:1fr 1fr}#leute div{font-size:13px;min-height:28px;padding:0 6px}#leute span:not(#schl){display:none}#schl svg{width:20px;height:20px}#meld{min-height:0;grid-template-columns:44px 1fr}#meld svg{width:44px;height:44px}#meld p{font-size:15px}#meld b{font-size:14px}#fall svg{height:40px}#fall button{font-size:9px}#akt button,#tun button{min-height:38px;font-size:14px;padding:4px}#w{width:52px;height:52px}#zug{min-height:0}#txt{font-size:16px}#txt small{font-size:13px}}
+@media (prefers-reduced-motion:reduce){#w.dran,#w.roll svg,#meld.neu,.zi.kann .rand{animation:none}.fig{transition:none}}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script src="ringdieb.js"></script>
+<script src="vendor/peerjs.min.js"></script>
+<script src="vendor/qrcode.js"></script>
+<script src="raum.js"></script>
+<script src="huelle.js"></script>
+<script>
+const FARBEN=['#f2c230','#e5533f','#3f8fe0','#3fae5c'], LEVEL=[[1,'Leicht'],[2,'Mittel'],[3,'Schwer']];
+let stufe=[1,2,3].includes(Merk.get('ringdieb-stufe'))?Merk.get('ringdieb-stufe'):1;
+const NAMEN=['Computer 1','Computer 2','Computer 3'];
+function besetzen(R){
+  const s=R.leute.map(p=>({id:p.id,name:p.name})),ziel=s.length===1?4:R.o.auf||0; // allein spielen immer drei Computer mit
+  for(let n=0;s.length<ziel;n++) s.push({id:null,name:NAMEN[n],pc:true});
+  return s;
+}
+const S={id:'ring',titel:'Der Ringdieb',max:4,
+  regeln:[['Ziel','Jemand im Schloss hat den Zauberring gestohlen. Findet ihn alle zusammen, bevor die Uhr Mitternacht zeigt. Ihr gewinnt oder verliert gemeinsam.'],
+    ['Würfeln und gehen','Wer dran ist, würfelt und darf bis zu so viele Zimmer weit gehen. Die leuchtenden Zimmer kannst du antippen. Du darfst auch stehen bleiben.'],
+    ['Durchsuchen','In Bibliothek, Küche, Thronsaal, Garten und Keller liegt jeweils immer dasselbe Futter. In deinen Korb passen zwei Stücke, beim dritten fällt das älteste heraus. Manchmal findest du auch einen Schlüssel.'],
+    ['Tiere','Eule, Maus, Katze, Pferd und Hund haben jeder auf etwas anderes Hunger. Bringst du das Richtige, verrät dir das Tier etwas über den Dieb. Jedes Tier hilft nur einmal.'],
+    ['Verdächtige','Achtet auf Hut, Bart, Brille, Umhang und Haare. Tippt Leute an, die es nicht gewesen sein können: Sie werden auf allen Geräten durchgestrichen. Nochmal antippen nimmt den Strich weg.'],
+    ['Truhe öffnen','Alle Verdächtigen haben eine Truhe in dem Zimmer, in dem ihr Bild hängt. Mit einem Schlüssel, der euch allen gehört, könnt ihr sie dort öffnen. Ist sie leer, verliert ihr Zeit und den Schlüssel.'],
+    ['Geist','Würfelt jemand den Geist, spukt er ein Zimmer weiter, bei „Schwer“ zwei. Wen er trifft, der muss zurück ins Kinderzimmer. Danach wird noch einmal gewürfelt.'],
+    ['Stufen','Leicht: viel Zeit, und Futter und Wünsche werden im Schloss angezeigt. Mittel: weniger Zeit, Futter und Wünsche müsst ihr euch merken. Schwer: noch weniger Zeit, und auch die Hinweise müsst ihr euch merken.']],
+  start:ui=>[h('section',{},h('h2',{},'Allein, mit drei Computer-Kindern'),h('div',{class:'row'},LEVEL.map(([n,t])=>knopf(t,()=>{stufe=n;Merk.set('ringdieb-stufe',n);ui.allein({stufe:n})}))))],
+  optionen:(R,ui)=>[
+    h('section',{},h('h2',{},'Wie schwer?'),h('div',{class:'row'},LEVEL.map(([n,t])=>knopf(t,()=>{R.o.stufe=stufe=n;Merk.set('ringdieb-stufe',n);ui.sync()},'',{'aria-pressed':String((R.o.stufe||stufe)===n)})))),
+    R.leute.length>1?h('section',{},h('h2',{},'Computer spielt mit'),h('div',{class:'row'},[[0,'Nein'],[4,'Auf 4 auffüllen']].map(([n,t])=>knopf(t,()=>{R.o.auf=n;ui.sync()},'',{'aria-pressed':String((R.o.auf||0)===n)})))):h('p',{class:'mute'},'Meldet sich niemand an, spielen drei Computer-Kinder mit.')],
+  reicht:()=>true,
+  neu(R){R.g=RD.neu(besetzen(R),R.o.stufe||stufe)},
+  geht(R,id){const s=R.g.sitze.find(s=>s.id===id);if(s){s.id=null;s.pc=true;s.name+=' (Computer)'}R.leute=R.leute.filter(p=>p.id!==id)},
+  sicht(R,id){const g=R.g,s=g.sitze[g.dran];return {g:{...RD.sicht(g),ich:id,darf:s.id===id&&!s.ersatz&&g.stufe!=='ende'}}},
+  zug(R,id,m){const g=R.g,s=g.sitze[g.dran],t=Date.now(),chef=id===R.leute[0].id;
+    if(m.a==='streich'){if(g.stufe==='ende'||!Number.isInteger(m.i)||m.i<0||m.i>9||g.falsch.includes(m.i))return;g.weg=g.weg.includes(m.i)?g.weg.filter(x=>x!==m.i):[...g.weg,m.i];return}
+    if(m.a==='neu'){if(g.stufe==='ende'&&chef)S.neu(R);return}
+    if(m.a==='ersatz'){if(chef){s.ersatz=true;g.ab=t}return}
+    if(s.id!==id||s.ersatz||m.nr!==g.nr) return;
+    if(m.a==='wurf') RD.wuerfeln(g,t); else if(m.a==='geh') RD.ziehen(g,m.z,t); else if(m.a==='tun') RD.tun(g,m.was,t)},
+  takt(R,da){const g=R.g,t=Date.now();let neu=false;
+    for(const s of g.sitze) if(s.ersatz&&s.id&&da(s.id)){s.ersatz=false;neu=true}
+    if(g.stufe==='ende'||t<g.ab) return neu;
+    const s=g.sitze[g.dran]; if(!s.pc&&!s.ersatz) return neu;
+    if(g.stufe==='wurf') RD.wuerfeln(g,t); else if(g.stufe==='zug') RD.ziehen(g,RD.waehle(g),t); else RD.tun(g,RD.tat(g),t);
+    return true},
+  bild};
+// ---------- Bilder (alle 100 x 100) ----------
+const auge=(x,y,r=4)=>`<circle cx="${x}" cy="${y}" r="${r}" fill="#241c30"/><circle cx="${x+r*.3}" cy="${y-r*.35}" r="${r*.35}" fill="#fff"/>`;
+const BILD={
+  tier0:`<path d="M20 42Q18 20 24 12L38 22H62L76 12Q82 20 80 42V62Q80 92 50 92T20 62Z" fill="#8a5a34"/><path d="M34 58Q50 48 66 58V72Q62 86 50 86T34 72Z" fill="#e7c998"/><circle cx="36" cy="40" r="15" fill="#fff3d6"/><circle cx="64" cy="40" r="15" fill="#fff3d6"/>${auge(37,41,7)}${auge(63,41,7)}<path d="M44 50h12l-6 12z" fill="#f0a63a"/><path d="M40 92v5M46 92v5M54 92v5M60 92v5" stroke="#f0a63a" stroke-width="4"/>`,
+  tier3:`<circle cx="24" cy="30" r="18" fill="#a9a5b5"/><circle cx="76" cy="30" r="18" fill="#a9a5b5"/><circle cx="24" cy="30" r="10" fill="#f2b8bd"/><circle cx="76" cy="30" r="10" fill="#f2b8bd"/><path d="M18 52Q22 26 50 26T82 52Q80 76 50 90Q20 76 18 52Z" fill="#c4c0cf"/>${auge(38,52,5)}${auge(62,52,5)}<circle cx="50" cy="84" r="6" fill="#e5788a"/><path d="M36 72L12 66M36 77L14 82M64 72L88 66M64 77L86 82" stroke="#6d687c" stroke-width="2"/>`,
+  tier7:`<path d="M16 54L18 10L40 26H60L82 10L84 54Q84 90 50 90T16 54Z" fill="#e8923c"/><path d="M23 30l1-10 9 7zM77 30l-1-10-9 7z" fill="#f7c9a4"/><path d="M50 26v14M41 27l2 11M59 27l-2 11" stroke="#b05f17" stroke-width="4" stroke-linecap="round"/><ellipse cx="50" cy="72" rx="20" ry="13" fill="#fff3e2"/><ellipse cx="34" cy="52" rx="7" ry="8" fill="#b7e07a"/><ellipse cx="66" cy="52" rx="7" ry="8" fill="#b7e07a"/><path d="M34 45v14M66 45v14" stroke="#241c30" stroke-width="4" stroke-linecap="round"/><path d="M45 63h10l-5 6z" fill="#d85f6c"/><path d="M50 69v4q-5 5-9 1M50 73q5 5 9 1M28 68L8 64M28 74L10 78M72 68l20-4M72 74l18 4" stroke="#5e3413" stroke-width="2" fill="none"/>`,
+  tier8:`<path d="M30 8l12 16h16L70 8l4 24q4 16-4 32l-4 22q-2 10-16 10T34 86l-4-22q-8-16-4-32z" fill="#9c6237"/><path d="M42 6q8-6 16 0l4 30q-12 10-24 0z" fill="#4a2a14"/><path d="M45 34h10l3 36H42z" fill="#fff3e2"/><ellipse cx="50" cy="80" rx="19" ry="14" fill="#d9ab82"/><circle cx="42" cy="78" r="3.5" fill="#5e3413"/><circle cx="58" cy="78" r="3.5" fill="#5e3413"/><path d="M42 87q8 5 16 0" stroke="#5e3413" stroke-width="2.5" fill="none"/>${auge(34,46,5)}${auge(66,46,5)}`,
+  tier10:`<path d="M22 44Q22 14 50 14T78 44V62Q78 90 50 90T22 62Z" fill="#d9a45f"/><path d="M26 22Q6 20 8 50T22 66Q30 44 32 26zM74 22Q94 20 92 50T78 66Q70 44 68 26z" fill="#7c4a22"/><ellipse cx="50" cy="66" rx="20" ry="17" fill="#fff3e2"/>${auge(38,44,5)}${auge(62,44,5)}<ellipse cx="50" cy="57" rx="8" ry="6" fill="#241c30"/><path d="M50 63v6q-6 5-11 1M50 69q6 5 11 1" stroke="#241c30" stroke-width="2.5" fill="none"/><path d="M45 73h10v7q-5 7-10 0z" fill="#e5788a"/>`,
+  futter0:`<path d="M10 58L62 22Q88 28 90 58Z" fill="#ffe28a"/><path d="M10 58H90V82H10Z" fill="#f5b92e"/><circle cx="30" cy="70" r="7" fill="#d0911a"/><circle cx="62" cy="74" r="5" fill="#d0911a"/><circle cx="60" cy="44" r="6" fill="#e0a72a"/>`,
+  futter1:`<path d="M50 30Q28 16 16 36T30 84Q40 94 50 87Q60 94 70 84Q94 56 84 36T50 30Z" fill="#dc3b32"/><path d="M50 32Q48 18 54 8" stroke="#5e3413" stroke-width="5" fill="none"/><path d="M54 20Q66 4 80 12Q72 26 54 20Z" fill="#4c9b3b"/><path d="M26 42q4-8 11-8" stroke="#ff9d8d" stroke-width="5" stroke-linecap="round" fill="none"/>`,
+  futter2:`<path d="M20 34Q22 74 72 80" stroke="#8d2f22" stroke-width="27" stroke-linecap="round" fill="none"/><path d="M20 34Q22 74 72 80" stroke="#c4543c" stroke-width="20" stroke-linecap="round" fill="none"/><path d="M20 22l-8-10M20 22l5-11M84 81l12-3M84 81l9 9" stroke="#8d2f22" stroke-width="5"/><path d="M24 40Q28 62 50 69" stroke="#f0a08a" stroke-width="4" stroke-linecap="round" fill="none"/>`,
+  futter3:`<path d="M62 24Q86 34 76 50Q48 76 14 92Q8 92 9 86Q26 50 50 26Q56 20 62 24Z" fill="#f0862c"/><path d="M46 38l10 10M34 54l9 9M58 58l-7-6" stroke="#b9590f" stroke-width="4"/><path d="M66 32Q58 14 66 4Q74 14 71 28Q80 10 92 12Q92 26 74 34Z" fill="#4c9b3b"/>`,
+  futter4:`<circle cx="50" cy="50" r="39" fill="#a8672c"/><circle cx="50" cy="48" r="37" fill="#d99a50"/><g fill="#54300f"><circle cx="36" cy="34" r="6"/><circle cx="62" cy="30" r="5"/><circle cx="50" cy="52" r="6"/><circle cx="72" cy="52" r="6"/><circle cx="32" cy="62" r="5"/><circle cx="58" cy="72" r="6"/></g>`,
+  geist:`<path d="M18 92V46Q18 10 50 10T82 46V92L71 80L60 92L50 80L40 92L29 80Z" fill="#eef4ff" stroke="#93a6d8" stroke-width="3" stroke-linejoin="round"/>${auge(38,44,7)}${auge(62,44,7)}<ellipse cx="50" cy="63" rx="7" ry="9" fill="#241c30"/>`,
+  schluessel:`<g fill="none" stroke="#8a5a0a" stroke-width="13"><circle cx="30" cy="34" r="16"/><path d="M42 46L82 86M68 72l12-12"/></g><g fill="none" stroke="#f5c244" stroke-width="7"><circle cx="30" cy="34" r="16"/><path d="M42 46L81 85M68 72l10-10"/></g>`,
+  truhe:`<path d="M10 46Q10 20 34 20H66Q90 20 90 46Z" fill="#a3622c" stroke="#4e2a0d" stroke-width="4"/><path d="M10 46H90V84H10Z" fill="#84491c" stroke="#4e2a0d" stroke-width="4"/><path d="M24 22v62M76 22v62" stroke="#f0b63a" stroke-width="7"/><rect x="41" y="38" width="18" height="22" rx="4" fill="#f5c244" stroke="#4e2a0d" stroke-width="3"/><circle cx="50" cy="47" r="3" fill="#4e2a0d"/>`,
+  ring:`<circle cx="50" cy="62" r="26" fill="none" stroke="#8a5a0a" stroke-width="13"/><circle cx="50" cy="62" r="26" fill="none" stroke="#f5c244" stroke-width="8"/><path d="M50 6L68 22L50 40L32 22Z" fill="#e2483d" stroke="#7c130c" stroke-width="3"/><path d="M50 6L56 22L50 40L44 22Z" fill="#ff8f80"/>`
+};
+function person(m){const [hut,bart,brille,rot,hell]=m,H=hell?'#f0c14b':'#4a2b17',HR=hell?'#a87a12':'#24130a',U=rot?'#d0342c':'#2f6fc4',UR=rot?'#7c130c':'#153e78';
+  return `<path d="M10 100Q12 72 38 70H62Q88 72 90 100Z" fill="${U}" stroke="${UR}" stroke-width="3"/><circle cx="50" cy="74" r="5" fill="#f5c244"/>
+  <path d="M24 ${bart?52:64}V42Q24 16 50 16T76 42V${bart?52:64}Z" fill="${H}" stroke="${HR}" stroke-width="2"/><ellipse cx="50" cy="46" rx="20" ry="23" fill="#f6cfa6"/><path d="M30 40Q34 24 50 26T70 40Q58 36 50 30Q42 36 30 40Z" fill="${H}"/>
+  ${bart?`<path d="M30 48Q34 57 43 55Q50 51 57 55Q66 57 70 48Q74 78 50 82Q26 78 30 48Z" fill="${H}" stroke="${HR}" stroke-width="2"/>`:''}
+  ${auge(42,45,3.2)}${auge(58,45,3.2)}<path d="M43 60q7 5 14 0" stroke="#8d2f22" stroke-width="3" stroke-linecap="round" fill="${bart?'#fff':'none'}"/>
+  ${brille?'<g fill="#ffffff55" stroke="#111" stroke-width="3"><circle cx="41" cy="45" r="8.5"/><circle cx="59" cy="45" r="8.5"/></g>':''}
+  ${hut?'<path d="M34 28L38 4H62L66 28Z" fill="#3f7a45" stroke="#1c4021" stroke-width="2.5"/><path d="M35 23H65" stroke="#f5c244" stroke-width="5"/><ellipse cx="50" cy="28" rx="33" ry="6" fill="#3f7a45" stroke="#1c4021" stroke-width="2.5"/>':''}`}
+const svg=(inhalt,label)=>{const e=el('svg',{viewBox:'0 0 100 100',...(label?{role:'img','aria-label':label}:{'aria-hidden':'true'})});e.innerHTML=inhalt;return e}; // nur eigene, feste Bilder
+const NS='http://www.w3.org/2000/svg', el=(n,a,p)=>{const e=document.createElementNS(NS,n);for(const k in a)e.setAttribute(k,a[k]);if(p)p.append(e);return e};
+// ---------- Schloss ----------
+const BODEN=['#5f6fa3','#a8744a','#e79aa8','#8c6bb1','#e0b765','#b9b3c9','#c25a5a','#cf7f45','#b98f4e','#76b35a','#9fb8b0','#6c7389'];
+const DEKO=[ // je Zimmer eine kleine Einrichtung, Ursprung links oben, Zimmer 100 x 100
+  '<path d="M6 22h26v30H6z" fill="#1f2a57"/><circle cx="22" cy="33" r="7" fill="#ffe9a3"/><circle cx="25" cy="31" r="6" fill="#1f2a57"/>',
+  '<path d="M6 21h54v30H6z" fill="#6b3f1f"/><path d="M9 24h48v10H9zM9 38h48v10H9z" fill="#3f220d"/><path d="M12 25v9M20 25v9M34 25v9M46 39v9M16 39v9M28 39v9" stroke="#e5533f" stroke-width="4"/><path d="M16 25v9M27 25v9M40 25v9M52 25v9M22 39v9M35 39v9" stroke="#f2c230" stroke-width="4"/>',
+  '<path d="M8 26h32v22H8z" fill="#fff"/><path d="M8 34h32v14H8z" fill="#3f8fe0"/><path d="M6 20v32M42 26v26" stroke="#6b3f1f" stroke-width="4"/><circle cx="60" cy="40" r="9" fill="#f2c230"/><path d="M52 36q8 5 16 0" stroke="#e5533f" stroke-width="3" fill="none"/>',
+  '<path d="M8 24h38v12H8zM12 36v14M42 36v14" fill="#2c1a3e" stroke="#2c1a3e" stroke-width="4"/><path d="M10 31h34v6H10z" fill="#fff"/><path d="M16 31v4M22 31v4M30 31v4M37 31v4" stroke="#111" stroke-width="2"/>',
+  '<path d="M6 32h34v20H6z" fill="#7a4a2a"/><path d="M11 38h24v14H11z" fill="#2b1508"/><path d="M16 52q0-9 7-12q7 4 7 12z" fill="#f0862c"/><path d="M14 22h18v10H14z" fill="#59606b"/><path d="M10 25h26" stroke="#59606b" stroke-width="3"/>',
+  '<path d="M28 30h44v60H28z" fill="#b3363f"/><path d="M33 35h34v50H33z" fill="none" stroke="#f5c244" stroke-width="3"/>',
+  '<path d="M12 52V24l6-6 6 6 6-6 6 6v28z" fill="#f5c244" stroke="#8a5a0a" stroke-width="2"/><path d="M17 30h14v14H17z" fill="#7c1f5c"/>',
+  '<path d="M6 22h40v30H6z" fill="#7d3c2a"/><path d="M13 30h26v22H13z" fill="#25100a"/><path d="M17 52q0-14 9-19q9 7 9 19z" fill="#f0862c"/><path d="M22 52q0-7 4-10q4 4 4 10z" fill="#ffe28a"/>',
+  '<path d="M6 52q4-24 20-24t20 24z" fill="#f0cf6a"/><path d="M14 46l6-12M26 48V32M38 46l-6-12" stroke="#b98a1f" stroke-width="2"/>',
+  '<circle cx="22" cy="32" r="13" fill="#2f7a35"/><path d="M22 40v12" stroke="#6b3f1f" stroke-width="5"/><g fill="#e5533f"><circle cx="17" cy="29" r="3"/><circle cx="26" cy="33" r="3"/></g><path d="M46 52v-9M56 52v-7" stroke="#2f7a35" stroke-width="3"/><circle cx="46" cy="40" r="5" fill="#f7a8c4"/><circle cx="56" cy="43" r="4" fill="#fff"/>',
+  '<path d="M10 36h30v16H10z" fill="#7b7f8c"/><path d="M14 36V20h22v16" fill="none" stroke="#6b3f1f" stroke-width="4"/><path d="M8 21l17-9 17 9z" fill="#a3432f"/><path d="M10 43h30" stroke="#565a66" stroke-width="2"/>',
+  '<ellipse cx="18" cy="38" rx="11" ry="14" fill="#8a5a34"/><path d="M8 32h20M8 44h20" stroke="#3b2412" stroke-width="3"/><ellipse cx="42" cy="41" rx="9" ry="11" fill="#8a5a34"/><path d="M34 36h16M34 46h16" stroke="#3b2412" stroke-width="3"/>'];
+const ecke=i=>[(i%4)*100,Math.floor(i/4)*100];
+let sch='',alt=null,figs=[],geist=null,zi=[],merk=[];
+function aufbau(ui,g){
+  const b=el('svg',{id:'brett',viewBox:'-3 -3 406 306','aria-label':'Schloss mit zwölf Zimmern'}); zi=[];merk=[];
+  RD.RAUM.forEach((n,i)=>{const [x,y]=ecke(i),k=el('g',{class:'zi',transform:`translate(${x} ${y})`,role:'button','aria-label':n},b);
+    el('rect',{x:2,y:2,width:96,height:96,rx:5,fill:BODEN[i]},k);const d=el('g',{},k);d.innerHTML=DEKO[i];
+    el('rect',{x:2,y:2,width:96,height:14,rx:5,fill:'#15102acc'},k);const t=el('text',{x:50,y:12.6,'text-anchor':'middle','font-size':10.5,'font-weight':700,fill:'#fff'},k);t.textContent=n;
+    if(RD.TIER[i]){const a=el('g',{transform:'translate(5 54) scale(.4)'},k);a.innerHTML=BILD['tier'+i]}
+    const v=g.wo.indexOf(i); if(v>=0){el('rect',{x:66,y:19,width:30,height:30,rx:3,fill:'#f7f0df',stroke:'#c9962c','stroke-width':2},k);const p=el('g',{transform:'translate(67 20) scale(.28)'},k);p.innerHTML=person(RD.LEUTE[v].m)}
+    merk.push(el('g',{},k)); el('rect',{x:3,y:3,width:94,height:94,rx:5,class:'rand'},k);
+    const f=()=>k.f&&k.f();k.addEventListener('click',f);k.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();f()}}); zi.push(k)});
+  for(const [a,c] of RD.TUER){const [x,y]=ecke(a),q=c===a+1; el('rect',q?{x:x+94,y:y+60,width:12,height:24,rx:2,fill:'#f3dca4'}:{x:x+38,y:y+87,width:24,height:14,rx:2,fill:'#f3dca4'},b)}
+  geist=el('g',{class:'fig'},b);el('g',{transform:'scale(.34)',opacity:.93},geist).innerHTML=BILD.geist;
+  figs=g.sitze.map((s,i)=>{const k=el('g',{class:'fig'},b);k.innerHTML=`<path d="M-9 13Q-9 0 0 0T9 13Z" fill="${FARBEN[i]}" stroke="#15102a" stroke-width="1.6"/><circle cy="-5" r="7" fill="#f6cfa6" stroke="#15102a" stroke-width="1.6"/><path d="M-7 -6Q-6 -13 0 -13T7 -6Q0 -10 -7 -6Z" fill="${FARBEN[i]}" stroke="#15102a" stroke-width="1.2"/><circle cx="-2.4" cy="-4.6" r="1"/><circle cx="2.4" cy="-4.6" r="1"/>`;return k});
+  ui.app.replaceChildren(h('main',{id:'sp'},b,h('div',{id:'leute'}),h('div',{id:'meld',role:'status'}),h('div',{id:'zug'}),h('div',{id:'fall',role:'group','aria-label':'Verdächtige'}),h('div',{id:'akt'})));
+  alt=null;
+}
+const wuerfel=w=>{ // 1 bis 3 oder Geist
+  if(w===0) return svg('<rect x="5" y="5" width="90" height="90" rx="18" fill="#4b3b72"/><g transform="translate(16 14) scale(.7)">'+BILD.geist+'</g>');
+  const P={1:[[50,50]],2:[[30,30],[70,70]],3:[[26,26],[50,50],[74,74]]}[w];
+  return svg('<rect x="5" y="5" width="90" height="90" rx="18" fill="#fbf8ef"/>'+(P?P.map(([x,y])=>`<circle cx="${x}" cy="${y}" r="10" fill="#2a2522"/>`).join(''):'<text x="50" y="68" text-anchor="middle" font-size="50" font-weight="800" fill="#2a2522">?</text>'))};
+// ---------- Stimme ----------
+let laut=null; const ton=ui=>laut==null?Merk.get('ringdieb-ton',ui.rolle!=='gast'):laut;
+function sprich(t){try{const s=speechSynthesis;s.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='de-DE';u.rate=.95;const v=s.getVoices().find(v=>v.lang.startsWith('de'));if(v)u.voice=v;s.speak(u)}catch{}}
+document.addEventListener('click',()=>{try{const u=new SpeechSynthesisUtterance(' ');u.volume=0;speechSynthesis.speak(u)}catch{}},{once:true}); // iPad: Sprache erst nach einem Tipp erlaubt
+const uhrzeit=g=>{const m=Math.floor((18*60+360*g.zeit/g.max)/5)*5;return g.zeit>=g.max?'24:00':Math.floor(m/60)+':'+String(m%60).padStart(2,'0')};
+function hinweise(g){const d=h('dialog',{},h('h2',{},'Was die Tiere verraten haben'),
+  g.level===3?h('p',{},`Bei „Schwer“ müsst ihr euch die Hinweise merken. Bisher waren es ${g.anzahl}.`):g.hinweise.length?g.hinweise.map(x=>h('p',{},RD.satz(x))):h('p',{},'Noch nichts. Bringt den Tieren ihr Lieblingsfutter.'),knopf('Schließen',()=>d.close()));
+  d.addEventListener('close',()=>d.remove());document.body.append(d);d.showModal()}
+function bild(V,ui){
+  const g=V.g,$=id=>document.getElementById(id),k=g.sitze.length+'|'+g.wo.join()+V.host;
+  if(k!==sch||!$('brett')){sch=k;aufbau(ui,g)}
+  const weg=ui.rolle==='gast'&&ui.link!=='da',darf=g.darf&&!weg,s=g.sitze[g.dran],nr=g.nr,da=x=>!x.id||(V.leute.find(l=>l.id===x.id)||{}).da;
+  // Figuren und Geist
+  const zahl={}; g.sitze.forEach((x,i)=>{const n=zahl[x.ort]=(zahl[x.ort]||0)+1,[a,b]=ecke(x.ort);figs[i].style.transform=`translate(${a+(RD.TIER[x.ort]?55:22)+(n-1)*(RD.TIER[x.ort]?11:18)}px,${b+80}px)`});
+  {const [a,b]=ecke(g.geist);geist.style.transform=`translate(${a+33}px,${b+19}px)`}
+  // Zimmer und Merkhilfen
+  zi.forEach((e,i)=>{const an=darf&&g.stufe==='zug'&&g.ziele.includes(i);e.classList.toggle('kann',an);e.setAttribute('tabindex',an?0:-1);e.setAttribute('aria-disabled',String(!an));e.f=an?()=>ui.zug({a:'geh',z:i,nr}):null;
+    let m='';if(g.futter[i]!=null)m=`<g transform="translate(74 73) scale(.22)">${BILD['futter'+g.futter[i]]}</g>`;
+    else if(g.satt.includes(i))m='<circle cx="13" cy="57" r="7" fill="#3fae5c" stroke="#fff" stroke-width="1.5"/><path d="M9.5 57l2.5 3 4.5-6" stroke="#fff" stroke-width="2" fill="none"/>';
+    else if(g.wunsch[i]!=null)m=`<ellipse cx="55" cy="59" rx="12" ry="10" fill="#fff"/><circle cx="44" cy="67" r="2" fill="#fff"/><g transform="translate(47 51) scale(.16)">${BILD['futter'+g.wunsch[i]]}</g>`;
+    if(merk[i].m!==m){merk[i].m=m;merk[i].innerHTML=m}});
+  // Meldung
+  const md=$('meld');if(md.dataset.n!==String(g.meld.n)||!alt){md.dataset.n=g.meld.n;md.replaceChildren(svg(BILD[g.meld.art]||BILD.truhe),h('div',{},h('b',{},g.meld.kopf),h('p',{},g.meld.text)));
+    md.classList.remove('neu');void md.offsetWidth;md.classList.add('neu');if(ton(ui)&&(alt||g.nr===0))sprich(g.meld.kopf+' '+g.meld.text)}
+  // Würfel und Ansage
+  let a,b=''; const ich=s.id===g.ich,dr=h('button',{type:'button',id:'w'}),wirf=darf&&g.stufe==='wurf',tun=[];
+  if(g.stufe==='ende'){a=g.sieg?'Ihr habt gewonnen!':'Mitternacht. Ihr habt verloren.';b=V.host===g.ich?'':'Eine neue Runde startet das Gerät, das eröffnet hat.'}
+  else if(weg){a='Verbindung wird gesucht …';b='Beide Geräte müssen das Spiel geöffnet haben.'}
+  else if(!darf){a=s.name+' ist dran';b=!da(s)&&!s.ersatz?'Verbindung zu diesem Gerät ist weg.':g.stufe==='zug'?`Gewürfelt: ${g.wurf}`:g.stufe==='tat'?RD.RAUM[s.ort]:''}
+  else if(g.stufe==='wurf'){a=g.geistwurf?'Würfle noch einmal':'Du bist dran!';b='Tippe auf den Würfel.'}
+  else if(g.stufe==='zug'){a='Wohin gehst du?';b=`Tippe auf ein leuchtendes Zimmer, höchstens ${g.wurf} weit.`}
+  else{a=RD.RAUM[s.ort];b='Was machst du?';const mach=was=>()=>ui.zug({a:'tun',was,nr});
+    for(const t of g.taten) tun.push(knopf(t==='tier'?`Mit ${{Pferd:'dem ',Hund:'dem '}[RD.TIER[s.ort]]||'der '}${RD.TIER[s.ort]} sprechen`:t==='such'?'Durchsuchen':`Truhe von ${RD.LEUTE[g.wo.indexOf(s.ort)].name} öffnen`,
+      t==='truhe'?()=>ui.meld('Truhe öffnen?','Ist sie leer, verliert ihr Zeit und einen Schlüssel.','Öffnen',mach(t)):mach(t),t==='truhe'?'':'go'));
+    tun.push(knopf('Nichts tun',mach('nix')))}
+  const zeigt=g.stufe==='wurf'?(g.geistwurf?0:null):g.stufe==='ende'?null:g.wurf;
+  dr.append(wuerfel(zeigt));dr.disabled=!wirf;if(wirf)dr.classList.add('dran');if(alt&&g.wnr!==alt.wnr)dr.classList.add('roll');
+  dr.setAttribute('aria-label',wirf?'Würfeln':zeigt===0?'Würfel zeigt den Geist':'Würfel zeigt '+(zeigt||'nichts'));dr.onclick=()=>ui.zug({a:'wurf',nr});
+  $('zug').replaceChildren(dr,h('div',{id:'txt'},a,b?h('small',{},b):''),h('div',{id:'tun'},tun));
+  // Mitspieler, Uhr, Schlüssel
+  const spaet=g.zeit/g.max>.8;
+  $('leute').replaceChildren(h('div',{style:spaet?'background:#8d2a22':''},h('b',{id:'uhr'},uhrzeit(g)+' Uhr'),h('span',{style:'color:inherit'},'bis 24:00')),
+    h('div',{},h('b',{},'Schlüssel'),h('span',{id:'schl'},g.schluessel?Array.from({length:g.schluessel},()=>svg(BILD.schluessel,'Schlüssel')):'keiner')),
+    ...g.sitze.map((x,i)=>h('div',{class:i===g.dran&&g.stufe!=='ende'?'on':''},h('i',{style:'background:'+FARBEN[i]}),h('b',{},x.id===g.ich?x.name==='Du'?'Du':x.name+' (du)':x.name),h('span',{},da(x)?x.korb.map(f=>svg(BILD['futter'+f],RD.FUTTER[f])):'weg'))));
+  // Verdächtige
+  $('fall').replaceChildren(...RD.LEUTE.map((p,i)=>{const x=g.weg.includes(i)||g.falsch.includes(i);
+    return h('button',{type:'button',class:g.dieb===i?'dieb':x?'aus':'','aria-pressed':String(x),'aria-label':p.name+(x?', durchgestrichen':'')+': '+p.m.map((v,m)=>RD.SAGT[m][v]).join(', '),on:{click:()=>ui.zug({a:'streich',i})}},svg(person(p.m)),p.name)}));
+  const host=V.host===ui.ich,akt=[];
+  if(g.stufe==='ende'){if(host)akt.push(knopf('Noch einmal spielen',()=>ui.zug({a:'neu'}),'go'))}
+  else if(host&&ui.rolle==='host'&&s.id&&!s.ersatz&&!da(s)) akt.push(knopf('Computer spielt für '+s.name,()=>ui.zug({a:'ersatz'}),'go'));
+  akt.push(knopf('Hinweise'+(g.anzahl?` (${g.anzahl})`:''),()=>hinweise(g)),knopf(ton(ui)?'Ton ist an':'Ton ist aus',()=>{laut=!ton(ui);Merk.set('ringdieb-ton',laut);if(laut)sprich(g.meld.text);else try{speechSynthesis.cancel()}catch{}ui.neu()}),knopf('Regeln',ui.regeln),
+    g.stufe==='ende'?knopf('Verlassen',ui.ende):knopf(ui.rolle==='lokal'?'Menü':'Verlassen',ui.raus));
+  $('akt').replaceChildren(...akt);
+  alt={nr:g.nr,wnr:g.wnr};
+}
+Huelle(S);
+</script>
+</body>
+</html>
