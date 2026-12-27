@@ -12,7 +12,7 @@ Es gibt keinen eigenen Server: Routen von BRouter, Suche über Nominatim, Orte �
 
 ## Spiele
 
-Im Ordner `muehle/` liegt eine eigenständige Spielesammlung: Mühle, Dame, Halma, Stadt, Land, Fluss, Rauswerfen und Der Ringdieb (gemeinsame Diebessuche im Schloss), allein oder zusammen an mehreren Geräten. Mehrere Geräte verbindet der öffentliche Vermittler von [PeerJS](https://peerjs.com) (MIT) über einen fünfstelligen Code, danach laufen die Züge direkt über WebRTC. Der QR-Code entsteht mit [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) (MIT).
+Im Ordner `muehle/` liegt eine eigenständige Spielesammlung: Mühle, Dame, Halma, Stadt, Land, Fluss, Rauswerfen und Der Ringdieb (gemeinsame Diebessuche im Schloss), allein oder zusammen an mehreren Geräten. Mehrere Geräte verbindet der öffentliche Vermittler von [PeerJS](https://peerjs.com) (MIT) über einen fünfstelligen Code, danach laufen die Züge direkt über WebRTC. Der QR-Code entsteht mit [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) (MIT). Die Stimmen in `muehle/ton/` sind mit [Piper](https://github.com/rhasspy/piper) aus den Stimmen „Thorsten“ und „Kerstin“ (beide CC0) erzeugt, die Sätze dazu stehen als `SPRUCH` in `ringdieb.js`.
 
 ## Oberhausen-Karte
 

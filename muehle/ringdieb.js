@@ -9,7 +9,7 @@ const NACHBAR=RAUM.map((_,i)=>TUER.flatMap(([a,b])=>a===i?[b]:b===i?[a]:[]));
 // Merkmale: Hut, Bart, Brille, roter Umhang (sonst blau), helle Haare (sonst dunkel)
 const LEUTE=[['Balduin',[1,1,0,0,1]],['Flora',[1,0,0,1,1]],['Kunibert',[0,1,0,1,0]],['Mina',[0,0,1,0,1]],['Jockel',[1,0,1,1,0]],['Ada',[0,0,1,1,0]],['Veit',[1,1,1,0,0]],['Linus',[0,1,1,1,1]],['Gustav',[1,1,0,0,0]],['Runa',[0,0,0,0,0]]].map(([name,m])=>({name,m}));
 const SAGT=[['keinen Hut','einen Hut'],['keinen Bart','einen Bart'],['keine Brille','eine Brille'],['einen blauen Umhang','einen roten Umhang'],['dunkle Haare','helle Haare']];
-const satz=([m,v])=>(m===1||m===4?'Wer den Ring hat, hat ':'Wer den Ring hat, trägt ')+SAGT[m][v]+'.';
+const satz=([m,v])=>(m===4?'Wer den Ring hat, hat ':'Wer den Ring hat, trägt ')+SAGT[m][v]+'.';
 const STUFE={1:{mal:2.5,geist:1},2:{mal:1.8,geist:1},3:{mal:1.35,geist:2}};
 const STRAFE=4, KORB=2;
 const rnd=n=>Math.floor(Math.random()*n), aus=a=>a[rnd(a.length)];
@@ -23,9 +23,9 @@ function neu(sitze,stufe){
   return {sitze:sitze.map((s,i)=>({...s,farbe:i,ort:HEIM,korb:[]})),level:stufe,dran:rnd(sitze.length),nr:0,wnr:0,wurf:0,stufe:'wurf',geistwurf:false,ab:0,
     geist:11,geistvor:-1,zeit:0,max:Math.round((16+4*sitze.length)*STUFE[stufe].mal),dieb:rnd(LEUTE.length),wo:r,futter:Object.fromEntries(SUCH.map((s,i)=>[s,f[i]])),wunsch:Object.fromEntries(TIERE.map((s,i)=>[s,w[i]])),
     kenntF:{},kenntW:{},hinweise:[],falsch:[],satt:[],weg:[],schluessel:0,leer:0,sieg:null,
-    meld:{n:0,art:'truhe',kopf:'Die magische Truhe',text:'Der Zauberring ist weg! Findet ihn, bevor es Mitternacht schlägt.'}};
+    meld:{n:0,art:'truhe',kopf:'Die magische Truhe',text:'Der Zauberring ist weg! Findet ihn, bevor es Mitternacht schlägt.',ton:['start']}};
 }
-const melde=(g,art,kopf,text)=>{g.meld={n:g.meld.n+1,art,kopf,text}};
+const melde=(g,art,kopf,text,...ton)=>{g.meld={n:g.meld.n+1,art,kopf,text,ton}}; // ton: Aufnahmen aus SPRUCH
 function spuk(g){ // der Geist geht weiter und schickt Kinder ins Kinderzimmer
   const heim=[];
   for(let k=0;k<STUFE[g.level].geist;k++){
@@ -33,7 +33,7 @@ function spuk(g){ // der Geist geht weiter und schickt Kinder ins Kinderzimmer
     g.geistvor=g.geist; g.geist=aus(n.length?n:alle);
     for(const s of g.sitze) if(s.ort===g.geist){s.ort=HEIM;heim.push(s.name)}
   }
-  melde(g,'geist','Huhu, der Geist!',`Er spukt jetzt hier: ${RAUM[g.geist]}.`+(heim.length?` Zurück ins Kinderzimmer: ${heim.join(', ')}.`:''));
+  melde(g,'geist','Huhu, der Geist!',`Er spukt jetzt hier: ${RAUM[g.geist]}.`+(heim.length?` Zurück ins Kinderzimmer: ${heim.join(', ')}.`:''),'geist-'+g.geist,...heim.length?['heim']:[]);
 }
 function wuerfeln(g,t,zahl){
   if(g.stufe!=='wurf') return false;
@@ -65,27 +65,27 @@ function tun(g,a,t){
   const s=g.sitze[g.dran],o=s.ort; g.nr++; g.ab=t+(a==='nix'?500:4200);
   if(a==='tier'){
     const w=g.wunsch[o],i=s.korb.indexOf(w); g.kenntW[o]=true;
-    if(i<0) melde(g,'tier'+o,TIER[o],`Ich habe Hunger! Bring mir ${HUNGER[w]}, dann verrate ich dir etwas.`);
+    if(i<0) melde(g,'tier'+o,TIER[o],`Ich habe Hunger! Bring mir ${HUNGER[w]}, dann verrate ich dir etwas.`,`hunger-${o}-${w}`);
     else{
       s.korb.splice(i,1);
       const n=offen(g),frei=[0,1,2,3,4].map(m=>[m,LEUTE[g.dieb].m[m]]).filter(h=>n.some(p=>!passt(p,[h])));
-      if(frei.length){const zahl=h=>n.filter(p=>!passt(p,[h])).length,min=Math.min(...frei.map(zahl)),h=aus(frei.filter(h=>zahl(h)===min));g.hinweise.push(h);melde(g,'tier'+o,TIER[o],'Mmh, danke! '+satz(h));g.ab=t+7000}
-      else melde(g,'tier'+o,TIER[o],'Mmh, danke! Mehr weiß ich auch nicht. Ihr habt schon alle Hinweise.');
+      if(frei.length){const zahl=h=>n.filter(p=>!passt(p,[h])).length,min=Math.min(...frei.map(zahl)),h=aus(frei.filter(h=>zahl(h)===min));g.hinweise.push(h);melde(g,'tier'+o,TIER[o],'Vielen Dank! '+satz(h),`danke-${o}-${h[0]}${h[1]}`);g.ab=t+7000}
+      else melde(g,'tier'+o,TIER[o],'Vielen Dank! Mehr weiß ich auch nicht. Ihr habt schon alle Hinweise.','satt-'+o);
       g.satt.push(o); g.kenntW[o]=false;
     }
   }else if(a==='such'){
     const f=g.futter[o]; g.kenntF[o]=true; let x='';
     if(!s.korb.includes(f)){s.korb.push(f);if(s.korb.length>KORB)s.korb.shift()}
     if(g.schluessel<2&&(g.leer>=3||rnd(3)===0)){g.schluessel++;g.leer=0;x=' Und da liegt ein Schlüssel!'} else g.leer++;
-    melde(g,'futter'+f,RAUM[o],`Hier liegt ${FUND[f]}.`+x);
+    melde(g,'futter'+f,RAUM[o],`Hier liegt ${FUND[f]}.`+x,'such-'+f,...x?['schluessel']:[]);
   }else if(a==='truhe'){
     const v=verdacht(g,o); g.schluessel--;
-    if(v===g.dieb){g.sieg=true;g.stufe='ende';melde(g,'ring','Der Ring ist gefunden!',`Er lag in der Truhe von ${LEUTE[v].name}. Das Schloss ist gerettet!`);return true}
+    if(v===g.dieb){g.sieg=true;g.stufe='ende';melde(g,'ring','Der Ring ist gefunden!',`Er lag in der Truhe von ${LEUTE[v].name}. Das Schloss ist gerettet!`,'ring-'+v);return true}
     g.falsch.push(v); g.zeit=Math.min(g.max-1,g.zeit+STRAFE);
-    melde(g,'truhe','Die Truhe ist leer',`${LEUTE[v].name} hat den Ring nicht. Das hat Zeit gekostet, und der Schlüssel ist abgebrochen.`);
+    melde(g,'truhe','Die Truhe ist leer',`${LEUTE[v].name} hat den Ring nicht. Das hat Zeit gekostet, und der Schlüssel ist abgebrochen.`,'leer-'+v);
   }
   weiter(g);
-  if(g.stufe==='ende') melde(g,'geist','Mitternacht!',`Die Zeit ist um. Der Ring war bei ${LEUTE[g.dieb].name}.`);
+  if(g.stufe==='ende') melde(g,'geist','Mitternacht!',`Die Zeit ist um. Der Ring war bei ${LEUTE[g.dieb].name}.`,'aus-'+g.dieb);
   return true;
 }
 // Computer: nutzt nur, was alle schon wissen. Truhen öffnet er nicht, das bleibt den Kindern (mutig: nur für Tests).
@@ -120,6 +120,15 @@ function sicht(g){ // was die Geräte wissen dürfen: Dieb, Futterplätze und W�
   r.dieb=g.stufe==='ende'?dieb:null; r.ziele=g.stufe==='zug'?ziele(g):[]; r.taten=g.stufe==='tat'?taten(g):[];
   return r;
 }
-const api={RAUM,HEIM,HALLE,TIER,SUCH,TIERE,FUTTER,TUER,LEUTE,SAGT,STUFE,KORB,satz,weite,ziele,passt,offen,neu,wuerfeln,ziehen,taten,tun,waehle,tat,sicht,verdacht};
+// Alles, was gesprochen wird: Kennung -> [Rolle, Satz]. Die Aufnahmen liegen in ton/<Kennung>.mp3.
+const IM=['im Turm','in der Bibliothek','','im Musikzimmer','in der Küche','in der großen Halle','im Thronsaal','im Kaminzimmer','im Stall','im Garten','im Hof','im Keller'];
+const SPRUCH={start:['truhe','Der Zauberring ist weg! Findet ihn, bevor es Mitternacht schlägt.'],heim:['truhe','Oh je! Zurück ins Kinderzimmer!'],schluessel:['truhe','Und da liegt ein Schlüssel!']};
+FUND.forEach((f,i)=>SPRUCH['such-'+i]=['truhe',`Hier liegt ${f}.`]);
+IM.forEach((x,i)=>{if(x)SPRUCH['geist-'+i]=['geist',`Huhu! Ich spuke jetzt ${x}.`]});
+LEUTE.forEach((l,i)=>{SPRUCH['ring-'+i]=['truhe',`Der Ring ist gefunden! Er lag in der Truhe von ${l.name}. Das Schloss ist gerettet!`];
+  SPRUCH['leer-'+i]=['truhe',`Die Truhe ist leer. ${l.name} hat den Ring nicht.`];SPRUCH['aus-'+i]=['truhe',`Mitternacht! Die Zeit ist um. Der Ring war bei ${l.name}.`]});
+for(const o of TIERE){HUNGER.forEach((x,w)=>SPRUCH[`hunger-${o}-${w}`]=['tier'+o,`Ich habe Hunger! Bring mir ${x}, dann verrate ich dir etwas.`]);
+  SAGT.forEach((x,m)=>x.forEach((_,v)=>SPRUCH[`danke-${o}-${m}${v}`]=['tier'+o,'Vielen Dank! '+satz([m,v])]));SPRUCH['satt-'+o]=['tier'+o,'Vielen Dank! Mehr weiß ich auch nicht. Ihr habt schon alle Hinweise.']}
+const api={SPRUCH,RAUM,HEIM,HALLE,TIER,SUCH,TIERE,FUTTER,TUER,LEUTE,SAGT,STUFE,KORB,satz,weite,ziele,passt,offen,neu,wuerfeln,ziehen,taten,tun,waehle,tat,sicht,verdacht};
 if(typeof module!=='undefined'&&module.exports) module.exports=api; else root.RD=api;
 })(typeof self!=='undefined'?self:this);

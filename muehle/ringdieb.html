@@ -19,7 +19,7 @@
 #brett{grid-area:brett;width:max(var(--s),min(calc(var(--h) - 16px),340px));aspect-ratio:4/3;justify-self:center;display:block;border-radius:16px;background:#15102a}
 #meld{grid-area:meld;display:grid;grid-template-columns:72px 1fr;gap:12px;align-items:center;background:#f7f0df;color:#23292b;border-radius:16px;padding:8px 14px 8px 8px;min-height:88px}
 #meld svg{width:72px;height:72px;display:block}#meld b{display:block;font-size:17px}#meld p{font-size:19px;line-height:1.25}
-#meld.neu{animation:auf .35s ease-out}@keyframes auf{from{transform:scale(.94)}to{transform:none}}
+#meld{cursor:pointer}#meld.neu{animation:auf .35s ease-out}@keyframes auf{from{transform:scale(.94)}to{transform:none}}
 #zug{grid-area:zug;display:grid;grid-template-columns:auto 1fr;gap:12px;align-items:center;min-height:72px}
 #w{width:72px;height:72px;min-height:0;padding:0;background:none;border-radius:16px}#w svg{display:block;width:100%;height:100%}#w:disabled{opacity:1}
 #w.dran{animation:lock 1s ease-in-out infinite alternate}@keyframes lock{from{box-shadow:0 0 0 3px var(--go)}to{box-shadow:0 0 0 8px #f0a63a88}}
@@ -70,6 +70,7 @@ const S={id:'ring',titel:'Der Ringdieb',max:4,
     ['Durchsuchen','In Bibliothek, Küche, Thronsaal, Garten und Keller liegt jeweils immer dasselbe Futter. In deinen Korb passen zwei Stücke, beim dritten fällt das älteste heraus. Manchmal findest du auch einen Schlüssel.'],
     ['Tiere','Eule, Maus, Katze, Pferd und Hund haben jeder auf etwas anderes Hunger. Bringst du das Richtige, verrät dir das Tier etwas über den Dieb. Jedes Tier hilft nur einmal.'],
     ['Verdächtige','Achtet auf Hut, Bart, Brille, Umhang und Haare. Tippt Leute an, die es nicht gewesen sein können: Sie werden auf allen Geräten durchgestrichen. Nochmal antippen nimmt den Strich weg.'],
+    ['Vorlesen','Tippt auf das helle Feld mit der Meldung, dann wird sie noch einmal vorgelesen.'],
     ['Truhe öffnen','Alle Verdächtigen haben eine Truhe in dem Zimmer, in dem ihr Bild hängt. Mit einem Schlüssel, der euch allen gehört, könnt ihr sie dort öffnen. Ist sie leer, verliert ihr Zeit und den Schlüssel.'],
     ['Geist','Würfelt jemand den Geist, spukt er ein Zimmer weiter, bei „Schwer“ zwei. Wen er trifft, der muss zurück ins Kinderzimmer. Danach wird noch einmal gewürfelt.'],
     ['Stufen','Leicht: viel Zeit, und Futter und Wünsche werden im Schloss angezeigt. Mittel: weniger Zeit, Futter und Wünsche müsst ihr euch merken. Schwer: noch weniger Zeit, und auch die Hinweise müsst ihr euch merken.']],
@@ -78,7 +79,7 @@ const S={id:'ring',titel:'Der Ringdieb',max:4,
     h('section',{},h('h2',{},'Wie schwer?'),h('div',{class:'row'},LEVEL.map(([n,t])=>knopf(t,()=>{R.o.stufe=stufe=n;Merk.set('ringdieb-stufe',n);ui.sync()},'',{'aria-pressed':String((R.o.stufe||stufe)===n)})))),
     R.leute.length>1?h('section',{},h('h2',{},'Computer spielt mit'),h('div',{class:'row'},[[0,'Nein'],[4,'Auf 4 auffüllen']].map(([n,t])=>knopf(t,()=>{R.o.auf=n;ui.sync()},'',{'aria-pressed':String((R.o.auf||0)===n)})))):h('p',{class:'mute'},'Meldet sich niemand an, spielen drei Computer-Kinder mit.')],
   reicht:()=>true,
-  neu(R){R.g=RD.neu(besetzen(R),R.o.stufe||stufe)},
+  neu(R){R.g=RD.neu(besetzen(R),R.o.stufe||stufe);R.g.ab=Date.now()+6000},
   geht(R,id){const s=R.g.sitze.find(s=>s.id===id);if(s){s.id=null;s.pc=true;s.name+=' (Computer)'}R.leute=R.leute.filter(p=>p.id!==id)},
   sicht(R,id){const g=R.g,s=g.sitze[g.dran];return {g:{...RD.sicht(g),ich:id,darf:s.id===id&&!s.ersatz&&g.stufe!=='ende'}}},
   zug(R,id,m){const g=R.g,s=g.sitze[g.dran],t=Date.now(),chef=id===R.leute[0].id;
@@ -159,8 +160,19 @@ const wuerfel=w=>{ // 1 bis 3 oder Geist
   return svg('<rect x="5" y="5" width="90" height="90" rx="18" fill="#fbf8ef"/>'+(P?P.map(([x,y])=>`<circle cx="${x}" cy="${y}" r="10" fill="#2a2522"/>`).join(''):'<text x="50" y="68" text-anchor="middle" font-size="50" font-weight="800" fill="#2a2522">?</text>'))};
 // ---------- Stimme ----------
 let laut=null; const ton=ui=>laut==null?Merk.get('ringdieb-ton',ui.rolle!=='gast'):laut;
-function sprich(t){try{const s=speechSynthesis;s.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='de-DE';u.rate=.95;const v=s.getVoices().find(v=>v.lang.startsWith('de'));if(v)u.voice=v;s.speak(u)}catch{}}
-document.addEventListener('click',()=>{try{const u=new SpeechSynthesisUtterance(' ');u.volume=0;speechSynthesis.speak(u)}catch{}},{once:true}); // iPad: Sprache erst nach einem Tipp erlaubt
+const band=new Audio(),geladen=new Map(); let lauf=0,vorab=false;
+const STILLE='data:audio/wav;base64,UklGRjQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YRAAAAAAAAAAAAAAAAAAAAAAAAAA';
+const hole=k=>{if(!geladen.has(k)){const p=fetch('ton/'+k+'.mp3').then(r=>{if(!r.ok)throw 0;return r.blob()}).then(b=>URL.createObjectURL(b));p.catch(()=>geladen.delete(k));geladen.set(k,p)}return geladen.get(k)};
+async function vorladen(){if(vorab)return;vorab=true;for(const k in RD.SPRUCH)try{await hole(k)}catch{vorab=false;return}} // danach auch ohne Internet
+function still(){lauf++;band.pause();try{speechSynthesis.cancel()}catch{}}
+async function sprich(m){ // Aufnahmen nacheinander, sonst die Stimme des Geräts
+  still();const n=lauf;
+  try{if(!m.ton||!m.ton.length)throw 0;const u=await Promise.all(m.ton.map(hole));
+    for(const x of u){if(n!==lauf)return;band.src=x;await new Promise((ok,nein)=>{band.onended=ok;band.onerror=nein;band.play().catch(nein)})}
+  }catch{if(n!==lauf)return;try{const u=new SpeechSynthesisUtterance(m.kopf+' '+m.text);u.lang='de-DE';u.rate=.95;speechSynthesis.speak(u)}catch{}}
+  if(n===lauf) vorladen();
+}
+document.addEventListener('click',()=>{band.src=STILLE;band.play().catch(()=>{});try{const u=new SpeechSynthesisUtterance(' ');u.volume=0;speechSynthesis.speak(u)}catch{}},{once:true,capture:true}); // iPad: Ton erst nach einem Tipp erlaubt
 const uhrzeit=g=>{const m=Math.floor((18*60+360*g.zeit/g.max)/5)*5;return g.zeit>=g.max?'24:00':Math.floor(m/60)+':'+String(m%60).padStart(2,'0')};
 function hinweise(g){const d=h('dialog',{},h('h2',{},'Was die Tiere verraten haben'),
   g.level===3?h('p',{},`Bei „Schwer“ müsst ihr euch die Hinweise merken. Bisher waren es ${g.anzahl}.`):g.hinweise.length?g.hinweise.map(x=>h('p',{},RD.satz(x))):h('p',{},'Noch nichts. Bringt den Tieren ihr Lieblingsfutter.'),knopf('Schließen',()=>d.close()));
@@ -180,7 +192,7 @@ function bild(V,ui){
     if(merk[i].m!==m){merk[i].m=m;merk[i].innerHTML=m}});
   // Meldung
   const md=$('meld');if(md.dataset.n!==String(g.meld.n)||!alt){md.dataset.n=g.meld.n;md.replaceChildren(svg(BILD[g.meld.art]||BILD.truhe),h('div',{},h('b',{},g.meld.kopf),h('p',{},g.meld.text)));
-    md.classList.remove('neu');void md.offsetWidth;md.classList.add('neu');if(ton(ui)&&(alt||g.nr===0))sprich(g.meld.kopf+' '+g.meld.text)}
+    md.classList.remove('neu');void md.offsetWidth;md.classList.add('neu');if(ton(ui)&&(alt||g.nr===0))sprich(g.meld)}
   // Würfel und Ansage
   let a,b=''; const ich=s.id===g.ich,dr=h('button',{type:'button',id:'w'}),wirf=darf&&g.stufe==='wurf',tun=[];
   if(g.stufe==='ende'){a=g.sieg?'Ihr habt gewonnen!':'Mitternacht. Ihr habt verloren.';b=V.host===g.ich?'':'Eine neue Runde startet das Gerät, das eröffnet hat.'}
@@ -207,9 +219,10 @@ function bild(V,ui){
   const host=V.host===ui.ich,akt=[];
   if(g.stufe==='ende'){if(host)akt.push(knopf('Noch einmal spielen',()=>ui.zug({a:'neu'}),'go'))}
   else if(host&&ui.rolle==='host'&&s.id&&!s.ersatz&&!da(s)) akt.push(knopf('Computer spielt für '+s.name,()=>ui.zug({a:'ersatz'}),'go'));
-  akt.push(knopf('Hinweise'+(g.anzahl?` (${g.anzahl})`:''),()=>hinweise(g)),knopf(ton(ui)?'Ton ist an':'Ton ist aus',()=>{laut=!ton(ui);Merk.set('ringdieb-ton',laut);if(laut)sprich(g.meld.text);else try{speechSynthesis.cancel()}catch{}ui.neu()}),knopf('Regeln',ui.regeln),
+  akt.push(knopf('Hinweise'+(g.anzahl?` (${g.anzahl})`:''),()=>hinweise(g)),knopf(ton(ui)?'Ton ist an':'Ton ist aus',()=>{laut=!ton(ui);Merk.set('ringdieb-ton',laut);laut?sprich(g.meld):still();ui.neu()}),knopf('Regeln',ui.regeln),
     g.stufe==='ende'?knopf('Verlassen',ui.ende):knopf(ui.rolle==='lokal'?'Menü':'Verlassen',ui.raus));
   $('akt').replaceChildren(...akt);
+  document.getElementById('meld').onclick=()=>sprich(g.meld); // Antippen liest noch einmal vor
   alt={nr:g.nr,wnr:g.wnr};
 }
 Huelle(S);
