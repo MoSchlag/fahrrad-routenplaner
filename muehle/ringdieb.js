@@ -175,6 +175,7 @@ LEUTE.forEach((l,i)=>{SPRUCH['ring-'+i]=['katze',`Der Ring ist gefunden! Er lag 
   SPRUCH['leer-'+i]=['katze',`Die Truhe ist leer. ${l.name} hat den Ring nicht.`];SPRUCH['aus-'+i]=['zauberer',`Die Zeit ist um! Der Ring war bei ${l.name}.`]});
 TIER.forEach((_,o)=>{const r='tier'+o;DEN.forEach((x,f)=>SPRUCH[`will-${o}-${f}`]=[r,`Ich möchte gern ${x} fressen, bitte.`]);SAGT.forEach((x,m)=>x.forEach((_,v)=>SPRUCH[`danke-${o}-${m}${v}`]=[r,'Vielen Dank! '+satz([m,v])]));
   SPRUCH['gesehen-'+o]=[r,'Ich habe etwas gesehen!'];SPRUCH['freund-'+o]=[r,'Ich helfe euch gern!'];SPRUCH['leider-'+o]=[r,'Mehr weiß ich leider nicht.']});
+SPRUCH['sucht-5-3'][1]='Im Turm findet ihr die Nüsse!'; SPRUCH['sucht-7-3'][1]='Geht zum Turm und sucht dort die Pilze!'; // so deutlicher zu verstehen
 const api={RAUM,IM,TIER,KUECHE,HEIM,FERN,RUNDE,WEG,TUER,TUERN,ZAUBER,FUTTER,DEN,LEUTE,WO,SAGT,ENDE,PLATZ,SPRUCH,satz,weite,ziele,passt,offen,wer,neu,wuerfeln,ziehen,taten,tun,tausch,waehle,tat,sicht};
 if(typeof module!=='undefined'&&module.exports) module.exports=api; else root.RD=api;
 })(typeof self!=='undefined'?self:this);
