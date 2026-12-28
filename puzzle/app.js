@@ -5,7 +5,7 @@ const $=id=>document.getElementById(id);
 const wert=n=>document.querySelector(`[name=${n}]:checked`).value;
 let hinweisUhr;
 function hinweis(t){$('hinweis').textContent=t; $('hinweis').classList.add('an'); clearTimeout(hinweisUhr); hinweisUhr=setTimeout(()=>$('hinweis').classList.remove('an'),4500)}
-function zeige(id){for(const s of ['start','neu','spiel']) $(s).hidden=s!==id; $('hand').hidden=id!=='spiel'; scrollTo(0,0)}
+function zeige(id){for(const s of ['start','neu','spiel']) $(s).hidden=s!==id; $('hand').hidden=id!=='spiel'; document.documentElement.classList.toggle('fest',id==='spiel'); scrollTo(0,0)}
 const dauer=ms=>{const m=Math.round(ms/60000); return m<1?'unter einer Minute':m<60?m+(m===1?' Minute':' Minuten'):`${m/60|0} Std. ${m%60} Min.`};
 function frage(titel,text,ja,tun){$('fragetitel').textContent=titel;$('fragetext').textContent=text;$('ja').textContent=ja;$('ja').onclick=()=>{$('frage').close();tun()};$('frage').showModal()}
 document.querySelectorAll('.zu').forEach(b=>b.onclick=()=>b.closest('dialog').close());
@@ -134,9 +134,10 @@ $('vorlage').onclick=()=>$('vorlage').classList.toggle('gross');
 $('nurrand').onclick=()=>$('nurrand').setAttribute('aria-pressed',Spiel.rand());
 $('plus').onclick=()=>Spiel.zoom(1.35); $('minus').onclick=()=>Spiel.zoom(1/1.35); $('ganz').onclick=()=>Spiel.ganz();
 $('ganz2').onclick=()=>{$('menue').close();Spiel.ganz()};
-$('mehr').onclick=()=>{const p=Spiel.puzzle; if(!p) return; $('blass').checked=!!p.blass; $('tonan').checked=!p.stumm; $('menue').showModal()};
+$('mehr').onclick=()=>{const p=Spiel.puzzle; if(!p) return; $('blass').checked=!!p.blass; $('tonan').checked=!p.stumm; $('einfinger').checked=!!p.einfinger; $('menue').showModal()};
 $('blass').onchange=e=>{Spiel.puzzle.blass=e.target.checked; Spiel.neu(); Spiel.sichern()};
 $('tonan').onchange=e=>{Spiel.puzzle.stumm=!e.target.checked; Spiel.sichern()};
+$('einfinger').onchange=e=>{Spiel.puzzle.einfinger=e.target.checked; Spiel.sichern()};
 $('sammeln').onclick=()=>{$('menue').close(); const n=Spiel.einsammeln(); hinweis(n?`${n} ${n===1?'Teil liegt':'Teile liegen'} wieder im Kasten.`:'Auf dem Tisch liegen keine einzelnen Teile.')};
 $('vonvorn').onclick=()=>{$('menue').close(); frage('Von vorn beginnen?','Alle gelegten Teile kommen zurück in den Kasten.','Von vorn',Spiel.vonVorn)};
 

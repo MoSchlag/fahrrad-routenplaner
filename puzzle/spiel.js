@@ -117,10 +117,10 @@ function masse(){
 }
 const passend=()=>Math.min((B-32)/p.w,(H-32)/p.h);
 function ganz(){z=passend(); cx=p.w/2-B/2/z; cy=p.h/2-H/2/z; neu()}
+// Passt das Puzzle in eine Richtung ganz auf den Tisch, liegt es dort fest in der Mitte
 function grenzen(){
-  const m=p.w*.35,n=p.h*.35;
-  cx=Math.max(-m-Math.max(0,B/z-p.w)/2,Math.min(p.w+m-Math.min(B/z,p.w)+0,cx));
-  cy=Math.max(-n-Math.max(0,H/z-p.h)/2,Math.min(p.h+n-Math.min(H/z,p.h)+0,cy));
+  const f=(c,sicht,l)=>sicht>=l*.999?(l-sicht)/2:Math.max(-l*.12,Math.min(l*1.12-sicht,c));
+  cx=f(cx,B/z,p.w); cy=f(cy,H/z,p.h);
 }
 function zoom(f,X=ox+B/2,Y=oy+H/2){
   const [a,b]=welt(X,Y); z=Math.max(passend()*.6,Math.min(Math.max(1.5,passend()*2),z*f));
@@ -160,8 +160,10 @@ function zielFach(e){
 }
 function schieben(){                            // am Rand des Tischs wandert die Ansicht mit
   if(!zug||!offen) return;
-  const R=34,X=zug.X-ox,Y=zug.Y-oy;
-  if(z>passend()*1.05&&X>0&&Y>0&&X<B&&Y<H){
+  const R=26,X=zug.X-ox,Y=zug.Y-oy,innen=X>R&&Y>R&&X<B-R&&Y<H-R,t=performance.now();
+  // erst, wenn das Teil schon im Feld war und dann eine Weile am Rand gehalten wird
+  if(innen){zug.innen=true;zug.rand=0} else if(zug.innen&&!zug.rand) zug.rand=t;
+  if(z>passend()*1.05&&X>0&&Y>0&&X<B&&Y<H&&zug.rand&&t-zug.rand>600){
     const vx=X<R?X-R:X>B-R?X-B+R:0,vy=Y<R?Y-R:Y>H-R?Y-H+R:0;
     if(vx||vy){const a=cx,b=cy; cx+=vx*.25/z; cy+=vy*.25/z; grenzen(); zug.g.x+=cx-a; zug.g.y+=cy-b; neu(); handZeichnen()}
   }
@@ -237,14 +239,15 @@ function klick(){
 }
 
 // ---------- Eingaben ----------
-const finger=new Map(); let start=null,geste=null;
+const finger=new Map(); let start=null,geste=null,gesagt=false;
 const tippweite=e=>e.pointerType==='touch'?9:4;
 tisch.addEventListener('pointerdown',e=>{
   if(e.button>0) return; e.preventDefault();
+  if(zug) return;                               // aufgelegter Handballen stört das Ziehen nicht
   try{tisch.setPointerCapture(e.pointerId)}catch{}
   finger.set(e.pointerId,[e.clientX,e.clientY]);
-  if(finger.size===2){if(zug) zugEnde(e,true); start=null; geste=null; return}
-  if(finger.size>2||zug) return;
+  if(finger.size===2){start=null; geste=null; return}
+  if(finger.size>2) return;
   start={X:e.clientX,Y:e.clientY,cx,cy,t:treffer(e.clientX,e.clientY,e.pointerType==='touch'),weg:false};
 });
 tisch.addEventListener('pointermove',e=>{
@@ -259,10 +262,14 @@ tisch.addEventListener('pointermove',e=>{
   if(!start) return;
   if(!start.weg&&Math.hypot(e.clientX-start.X,e.clientY-start.Y)<tippweite(e)) return;
   if(!start.weg&&start.t){const [g,i]=start.t; zugStart({clientX:start.X,clientY:start.Y,pointerId:e.pointerId},g,i,false); start=null; return zugWeiter(e)}
-  start.weg=true; cx=start.cx-(e.clientX-start.X)/z; cy=start.cy-(e.clientY-start.Y)/z; grenzen(); neu();
+  start.weg=true;
+  if(!p.einfinger){if(z>passend()*1.05&&!gesagt){gesagt=true;melder.hinweis(e.pointerType==='touch'?'Zum Verschieben des Feldes zwei Finger nehmen.':'Zum Verschieben des Feldes scrollen.')}return}
+  cx=start.cx-(e.clientX-start.X)/z; cy=start.cy-(e.clientY-start.Y)/z; grenzen(); neu();
 });
 function los(e){
-  if(!finger.delete(e.pointerId)) return; geste=null;
+  if(!finger.delete(e.pointerId)) return;
+  if(geste&&z<passend()*1.08) ganz();             // fast ganz herausgezoomt: sauber einpassen
+  geste=null;
   if(zug&&zug.id===e.pointerId) zugEnde(e,e.type==='pointercancel');
   else if(start&&!start.weg&&start.t&&p.drehen&&e.type==='pointerup'){const [g,i]=start.t; drehen(g,i); einrasten(g); neu(); merken()}
   start=null;
@@ -309,7 +316,7 @@ addEventListener('keydown',e=>{
     drehen(zug.g,zug.i); const [wx,wy]=welt(zug.X,zug.Y); zug.dx=zug.g.x-wx; zug.dy=zug.g.y-wy; handZeichnen();
   }
 });
-new ResizeObserver(()=>{if(!offen) return; const [a,b]=[cx+B/2/z,cy+H/2/z],war=z/passend(); masse(); z=passend()*war; cx=a-B/2/z; cy=b-H/2/z; neu(); kastenNeu(); zaehlen()}).observe(feld);
+new ResizeObserver(()=>{if(!offen) return; const [a,b]=[cx+B/2/z,cy+H/2/z],war=z/passend(); masse(); z=passend()*war; cx=a-B/2/z; cy=b-H/2/z; grenzen(); neu(); kastenNeu(); zaehlen()}).observe(feld);
 
 // ---------- Spielstand ----------
 const jetzt=()=>{const t=performance.now(); if(uhr&&!document.hidden) p.zeit+=Math.min(t-uhr,120e3); uhr=t};
