@@ -14,6 +14,10 @@ Es gibt keinen eigenen Server: Routen von BRouter, Suche über Nominatim, Orte �
 
 Im Ordner `muehle/` liegt eine eigenständige Spielesammlung: Mühle, Dame, Halma, Stadt, Land, Fluss, Rauswerfen und Der Ringdieb (gemeinsame Diebessuche im Schloss), allein oder zusammen an mehreren Geräten. Mehrere Geräte verbindet der öffentliche Vermittler von [PeerJS](https://peerjs.com) (MIT) über einen fünfstelligen Code, danach laufen die Züge direkt über WebRTC. Der QR-Code entsteht mit [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) (MIT). Die Stimmen in `muehle/ton/` sind mit [Piper](https://github.com/rhasspy/piper) aus den Stimmen „Thorsten“ und „Kerstin“ (beide CC0) erzeugt, die Sätze dazu stehen als `SPRUCH` in `ringdieb.js`.
 
+## Puzzle
+
+Im Ordner `puzzle/` liegt ein eigenständiges Puzzle für eigene Fotos mit 500, 252, 120 oder 48 Teilen. Kleine Fotos werden vorher auf dem Gerät hochgerechnet, mit [TensorFlow.js](https://www.tensorflow.org/js) (Apache 2.0) und dem Modell ESRGAN-slim von [UpscalerJS](https://github.com/thekevinscott/UpscalerJS) (MIT). Fotos und Spielstände bleiben im Browser. Weitergeben lassen sich das Bild, das Bild mit Puzzlelinien oder das ganze Puzzle als Datei, auf Wunsch mit Spielstand.
+
 ## Oberhausen-Karte
 
 Im Ordner `oberhausen/` liegt eine eigenständige Karte: drei Stadtbezirke, ihre Stadtteile mit Einwohnerzahlen (31.12.2023) sowie Emscher-Weg, HOAG-Trasse, Jacobi-Bahn und Grüner Pfad mit Richtungsangaben. Alle Daten stehen in `daten.js`, die Karte läuft ohne weitere Dienste. Geodaten © OpenStreetMap-Mitwirkende und Overture Maps (ODbL). Gestrichelte Stadtteilgrenzen sind nur ungefähr.

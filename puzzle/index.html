@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#fbfaf6">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Puzzle">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<title>Puzzle</title>
+<link rel="stylesheet" href="puzzle.css">
+</head>
+<body>
+
+<main id="start">
+  <header><h1>Puzzle</h1><p>Mach aus deinen Fotos ein Puzzle mit bis zu 500 Teilen.</p></header>
+  <div class="wahl">
+    <button id="fotoknopf" class="go gross">Eigenes Foto wählen</button>
+    <button id="beispiel" class="gross">Beispielbild „Bergsee“</button>
+    <button id="dateiknopf" class="gross">Erhaltenes Puzzle öffnen</button>
+  </div>
+  <input type="file" id="foto" accept="image/*" hidden>
+  <input type="file" id="datei" accept=".json,application/json" hidden>
+  <section id="meine" hidden><h2>Deine Puzzles</h2><div id="liste"></div></section>
+  <p class="klein">Deine Fotos und Spielstände bleiben auf diesem Gerät. Tipp für iPad und iPhone: In Safari auf „Teilen“ und „Zum Home-Bildschirm“ tippen. Dann bleibt alles dauerhaft gespeichert, und es geht auch ohne Internet.</p>
+</main>
+
+<main id="neu" hidden>
+  <header class="leiste"><button id="zurueck">Zurück</button><h2>Neues Puzzle</h2></header>
+  <div class="neuinhalt">
+    <div id="ausschnitt"><canvas id="vorschau" aria-label="Ausschnitt des Fotos, zum Verschieben ziehen"></canvas></div>
+    <form id="einstellung">
+      <label>Name<input id="name" maxlength="40" autocomplete="off"></label>
+      <fieldset><legend>Wie viele Teile?</legend><div class="karten" id="teilewahl">
+        <label><input type="radio" name="teile" value="500"><b>500</b><small>iPad und Mac</small></label>
+        <label><input type="radio" name="teile" value="252"><b>252</b><small>iPad und Mac</small></label>
+        <label><input type="radio" name="teile" value="120"><b>120</b><small>auch iPhone</small></label>
+        <label><input type="radio" name="teile" value="48"><b>48</b><small>kurze Runde</small></label>
+      </div></fieldset>
+      <fieldset><legend>Ausschnitt</legend><div class="karten drei">
+        <label><input type="radio" name="format" value="ganz" checked><span>Ganzes Foto</span></label>
+        <label><input type="radio" name="format" value="1.25"><span>5 : 4</span></label>
+        <label><input type="radio" name="format" value="1"><span>Quadrat</span></label>
+      </div>
+      <label class="regler">Vergrößern<input type="range" id="lupe" min="1" max="4" step="0.01" value="1"></label></fieldset>
+      <label class="schalter"><input type="checkbox" id="drehbar"><span>Teile liegen verdreht (schwerer)<small>Antippen dreht ein Teil.</small></span></label>
+      <p id="groesse" class="klein"></p>
+      <button class="go gross">Puzzle erstellen</button>
+    </form>
+  </div>
+</main>
+
+<main id="spiel" hidden>
+  <header class="leiste">
+    <button id="heim"><span class="lang">Alle </span>Puzzles</button><b id="titel"></b><span id="stand"></span><i></i>
+    <button id="vorlageknopf" aria-pressed="false">Vorlage</button>
+    <button id="nurrand" aria-pressed="false"><span class="lang">Nur </span>Rand</button>
+    <button id="minus" class="breit" aria-label="Verkleinern">−</button>
+    <button id="plus" class="breit" aria-label="Vergrößern">+</button>
+    <button id="ganz" class="breit">Ganz</button>
+    <button id="mehr">Mehr</button>
+  </header>
+  <div id="flaeche"><canvas id="tisch" aria-label="Puzzletisch"></canvas>
+    <button id="vorlage" hidden aria-label="Vorlage größer oder kleiner"><canvas id="vorlagebild"></canvas><span id="vorlagerahmen"></span></button></div>
+  <aside>
+    <div id="faecher"><button>Lose <small></small></button><button>Fach 1 <small></small></button><button>Fach 2 <small></small></button></div>
+    <div id="kasten"><canvas id="kastenbild" aria-label="Lose Teile"></canvas><div id="kastenlaenge"></div></div>
+    <p id="leer" hidden></p>
+  </aside>
+</main>
+<canvas id="hand" hidden></canvas>
+
+<dialog id="arbeit"><h2>Foto wird hochgerechnet</h2><p id="arbeittext"></p><progress id="balken" max="1" value="0"></progress><button id="abbrechen">Abbrechen</button></dialog>
+
+<dialog id="menue"><h2>Mehr</h2>
+  <button id="weitergeben" class="go">Weitergeben</button>
+  <label class="schalter"><input type="checkbox" id="blass"><span>Bild blass im Rahmen zeigen</span></label>
+  <label class="schalter"><input type="checkbox" id="tonan"><span>Klickgeräusch</span></label>
+  <button id="sammeln">Einzelne Teile zurück in den Kasten</button>
+  <button id="ganz2">Ganzes Puzzle zeigen</button>
+  <button id="vonvorn">Von vorn beginnen</button>
+  <button class="zu">Schließen</button></dialog>
+
+<dialog id="teilen"><h2>Weitergeben</h2>
+  <div class="karten eins">
+    <label><input type="radio" name="was" value="bild" checked><b>Hochgerechnetes Bild</b><small>als Foto in voller Größe</small></label>
+    <label><input type="radio" name="was" value="schnitt"><b>Bild mit Puzzlelinien</b><small>sieht aus wie das fertige Puzzle</small></label>
+    <label><input type="radio" name="was" value="puzzle"><b>Puzzle zum Nachspielen</b><small>Datei für andere oder für dein zweites Gerät. Dort „Erhaltenes Puzzle öffnen“ wählen.</small></label>
+  </div>
+  <label class="schalter" id="mitstandzeile" hidden><input type="checkbox" id="mitstand"><span>Mit meinem Spielstand</span></label>
+  <p id="teilinfo" class="klein" role="status"></p>
+  <button id="senden" class="go">Teilen</button><button id="laden">Als Datei sichern</button><button class="zu">Schließen</button></dialog>
+
+<dialog id="frage"><h2 id="fragetitel"></h2><p id="fragetext"></p><button id="ja" class="go"></button><button class="zu">Abbrechen</button></dialog>
+
+<dialog id="geschafft"><h2>Geschafft!</h2><p id="geschaffttext"></p><button id="g-teilen" class="go">Weitergeben</button><button id="g-neu">Alle Puzzles</button><button class="zu">Puzzle ansehen</button></dialog>
+
+<div id="hinweis" role="status"></div>
+<script src="foto.js"></script>
+<script src="teile.js"></script>
+<script src="speicher.js"></script>
+<script src="spiel.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
