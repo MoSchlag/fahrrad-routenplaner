@@ -322,13 +322,17 @@ addEventListener('keydown',e=>{
 new ResizeObserver(()=>{if(!offen) return; const [a,b]=[cx+B/2/z,cy+H/2/z],war=z/passend(); masse(); z=passend()*war; cx=a-B/2/z; cy=b-H/2/z; grenzen(); neu(); kastenNeu(); zaehlen()}).observe(feld);
 
 // ---------- Spielstand ----------
+let gemeldet=0;
 const jetzt=()=>{const t=performance.now(); if(uhr&&!document.hidden) p.zeit+=Math.min(t-uhr,120e3); uhr=t};
 function stand(){return {lage:[...lage],dreh:[...dreh],folge:[...folge],gruppen:gruppen.map(g=>({x:g.x,y:g.y,r:g.r,teile:[...g.teile]}))}}
 function merken(){clearTimeout(spaeter); spaeter=setTimeout(sichern,400)}
 async function sichern(){
   clearTimeout(spaeter); if(!p) return; jetzt();
   p.stand=stand(); p.gelegt=lage.filter(l=>l===FEST).length; p.zuletzt=Date.now();
-  try{await Speicher.sichern(p)}catch(e){console.warn(e);melder.hinweis('Der Spielstand konnte nicht gespeichert werden. Ist der Speicher voll?')}
+  try{await Speicher.sichern(p)}catch(e){
+    console.warn(e); if(Date.now()-gemeldet<60e3) return; gemeldet=Date.now();
+    melder.hinweis(e.name==='QuotaExceededError'?'Der Spielstand passt nicht mehr in den Speicher. Lösche ein altes Puzzle.':`Der Spielstand konnte nicht gespeichert werden (${e.name}: ${e.message}).`);
+  }
 }
 addEventListener('pagehide',()=>{if(offen) sichern()});
 document.addEventListener('visibilitychange',()=>{if(!offen) return; if(document.hidden){const t=performance.now(); p.zeit+=Math.min(t-uhr,120e3); uhr=t; sichern()} else uhr=performance.now()});
