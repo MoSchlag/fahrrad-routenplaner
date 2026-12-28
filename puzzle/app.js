@@ -130,7 +130,22 @@ Spiel.melder.hinweis=hinweis;
 Spiel.melder.fertig=p=>{$('geschaffttext').textContent=`Du hast „${p.name}“ mit ${p.teile} Teilen gelegt. Reine Spielzeit: ${dauer(p.zeit)}.`; $('geschafft').showModal()};
 function vorlage(an){$('vorlage').hidden=!an;$('vorlage').classList.remove('gross');$('vorlageknopf').setAttribute('aria-pressed',an)}
 $('vorlageknopf').onclick=()=>vorlage($('vorlage').hidden);
-$('vorlage').onclick=()=>$('vorlage').classList.toggle('gross');
+// Vorlage: ziehen verschiebt, antippen vergrößert. x und y: Anteil des freien Platzes, 0 bis 1
+{
+  const v=$('vorlage'); let griff=null,gezogen=false;
+  const setze=(x,y)=>{v.style.setProperty('--x',x);v.style.setProperty('--y',y)};
+  try{const [x,y]=JSON.parse(localStorage.getItem('puzzle-vorlage')); if(x>=0&&x<=1&&y>=0&&y<=1) setze(x,y)}catch{}
+  v.onpointerdown=e=>{if(griff||e.button>0) return; const r=v.getBoundingClientRect(); griff={id:e.pointerId,X:e.clientX,Y:e.clientY,l:r.left,o:r.top}; gezogen=false; v.setPointerCapture(e.pointerId)};
+  v.onpointermove=e=>{
+    if(!griff||griff.id!==e.pointerId) return; const dx=e.clientX-griff.X,dy=e.clientY-griff.Y;
+    if(!gezogen&&Math.hypot(dx,dy)<7) return; gezogen=true;
+    const f=$('flaeche').getBoundingClientRect(),r=v.getBoundingClientRect(),teil=(a,frei)=>frei>1?Math.max(0,Math.min(1,a/frei)):0;
+    griff.x=teil(griff.l+dx-f.left-10,f.width-20-r.width); griff.y=teil(griff.o+dy-f.top-10,f.height-20-r.height); setze(griff.x,griff.y);
+  };
+  v.onpointerup=v.onpointercancel=e=>{if(!griff||griff.id!==e.pointerId) return; if(gezogen) try{localStorage.setItem('puzzle-vorlage',JSON.stringify([griff.x,griff.y]))}catch{}
+    if(!gezogen&&e.type==='pointerup') v.classList.toggle('gross'); griff=null};
+  v.onclick=e=>{if(e.detail===0) v.classList.toggle('gross')};   // Tastatur; Finger und Maus siehe pointerup
+}
 $('nurrand').onclick=()=>$('nurrand').setAttribute('aria-pressed',Spiel.rand());
 $('plus').onclick=()=>Spiel.zoom(1.35); $('minus').onclick=()=>Spiel.zoom(1/1.35); $('ganz').onclick=()=>Spiel.ganz();
 $('ganz2').onclick=()=>{$('menue').close();Spiel.ganz()};

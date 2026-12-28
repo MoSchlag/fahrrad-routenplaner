@@ -119,7 +119,7 @@ const passend=()=>Math.min((B-32)/p.w,(H-32)/p.h);
 function ganz(){z=passend(); cx=p.w/2-B/2/z; cy=p.h/2-H/2/z; neu()}
 // Passt das Puzzle in eine Richtung ganz auf den Tisch, liegt es dort fest in der Mitte
 function grenzen(){
-  const f=(c,sicht,l)=>sicht>=l*.999?(l-sicht)/2:Math.max(-l*.12,Math.min(l*1.12-sicht,c));
+  const f=(c,sicht,l)=>sicht>=l*.999?(l-sicht)/2:Math.max(-14/z,Math.min(l+14/z-sicht,c));
   cx=f(cx,B/z,p.w); cy=f(cy,H/z,p.h);
 }
 function zoom(f,X=ox+B/2,Y=oy+H/2){
@@ -283,8 +283,11 @@ tisch.addEventListener('wheel',e=>{
 },{passive:false});
 // Safari am Mac meldet das Spreizen auf dem Trackpad nur so
 let gz=1;
-addEventListener('gesturestart',e=>{e.preventDefault();gz=1});
-addEventListener('gesturechange',e=>{e.preventDefault(); if(offen&&!finger.size&&!zug) zoom(e.scale/gz,e.clientX,e.clientY); gz=e.scale});
+// Im Spiel zoomt nie die ganze Seite, nur das Puzzlefeld
+addEventListener('gesturestart',e=>{if(offen) e.preventDefault();gz=1},{passive:false});
+document.addEventListener('touchmove',e=>{if(offen&&e.touches.length>1&&e.cancelable) e.preventDefault()},{passive:false});
+addEventListener('wheel',e=>{if(offen&&e.ctrlKey) e.preventDefault()},{passive:false});
+addEventListener('gesturechange',e=>{if(!offen) return; e.preventDefault(); if(!finger.size&&!zug&&e.target===tisch) zoom(e.scale/gz,e.clientX,e.clientY); gz=e.scale},{passive:false});
 
 let kStart=null;
 kc.addEventListener('pointerdown',e=>{
@@ -355,7 +358,7 @@ async function oeffnen(puzzle,blob){
   ({lage,dreh,folge}=structuredClone(p.stand)); gruppen=structuredClone(p.stand.gruppen);
   fach=0; nurRand=false; zug=null; offen=true; uhr=performance.now();
   $('nurrand').setAttribute('aria-pressed',false); $('titel').textContent=p.name;
-  const v=$('vorlagebild'),f=Math.min(1,900/Math.max(p.w,p.h)); v.width=p.w*f; v.height=p.h*f; Foto.stift(v).drawImage(bild,0,0,v.width,v.height);
+  const v=$('vorlagebild'),f=Math.min(1,900/Math.max(p.w,p.h)); v.width=p.w*f; v.height=p.h*f; $('vorlage').style.setProperty('--a',p.w/p.h); Foto.stift(v).drawImage(bild,0,0,v.width,v.height);
   const f0=[]; lage.forEach((l,i)=>l===FEST&&f0.push(i)); if(f0.length) festlegen(f0);
   masse(); kasten.scrollTo(0,0); ganz();
   if(innerWidth<600&&f0.length<p.teile){z=passend()*2; cx=-18/z; cy=-18/z; grenzen()}

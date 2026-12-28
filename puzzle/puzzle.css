@@ -2,7 +2,8 @@
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 html,body{height:100%;margin:0}
 body{font:17px/1.45 system-ui,-apple-system,sans-serif;color:var(--ink);background:var(--bg);-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:manipulation}
-html.fest,html.fest body{overflow:hidden;overscroll-behavior:none}
+html.fest,html.fest body{overflow:hidden;overscroll-behavior:none;touch-action:none}
+html.fest button,html.fest aside,html.fest .leiste{touch-action:none}html.fest dialog,html.fest dialog button{touch-action:pan-y}
 [hidden]{display:none!important}
 h1{font-size:44px;line-height:1.05;margin:0}h2{font-size:22px;margin:0}p{margin:0}small{color:var(--mute)}
 button{font:inherit;font-weight:600;color:inherit;background:var(--karte);border:1.5px solid var(--line);border-radius:12px;min-height:44px;padding:8px 14px;cursor:pointer}
@@ -48,7 +49,7 @@ fieldset{border:0;padding:0;margin:0}legend{font-weight:600;padding:0;margin-bot
 
 #spiel{position:fixed;inset:0;overflow:hidden;display:grid;grid-template:auto minmax(0,1fr)/minmax(0,1fr) calc(312px + env(safe-area-inset-right));background:radial-gradient(circle at 40% 40%,#48615a,#2b3d38)}
 #spiel .leiste{grid-column:1/-1}
-#flaeche{position:relative;overflow:hidden}
+#flaeche{position:relative;overflow:hidden;container-type:size}
 #tisch{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
 #hand{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:5}
 aside{position:relative;background:var(--tief);display:flex;flex-direction:column;padding-right:env(safe-area-inset-right);overflow:hidden}
@@ -60,8 +61,8 @@ aside{position:relative;background:var(--tief);display:flex;flex-direction:colum
 #kasten::-webkit-scrollbar{display:none}
 #kasten>*{grid-area:1/1}#kastenbild{position:sticky;left:0;top:0;touch-action:pan-y;cursor:grab}#kastenlaenge{pointer-events:none}
 #leer{position:absolute;left:20px;right:20px;top:90px;color:#cfdcd6;text-align:center;pointer-events:none}
-#vorlage{position:absolute;right:12px;top:12px;padding:0;width:min(30%,260px);border:3px solid #fff;border-radius:6px;overflow:hidden;box-shadow:0 6px 18px #0006;min-height:0;line-height:0}
-#vorlage.gross{width:min(74%,900px)}#vorlagebild{width:100%;height:auto}
+#vorlage{--x:1;--y:0;position:absolute;left:calc(10px + var(--x)*(100% - 20px));top:calc(10px + var(--y)*(100% - 20px));transform:translate(calc(var(--x)*-100%),calc(var(--y)*-100%));cursor:move;padding:0;width:min(30%,260px);border:3px solid #fff;border-radius:6px;overflow:hidden;box-shadow:0 6px 18px #0006;min-height:0;line-height:0}
+#vorlage.gross{width:min(74%,900px,84cqh*var(--a,1))}#vorlagebild{width:100%;height:auto}
 #vorlagerahmen{position:absolute;border:2px solid #e8483f}
 
 dialog{border:0;border-radius:20px;padding:24px;width:min(440px,calc(100vw - 32px));max-height:calc(100dvh - 32px);overflow:auto;background:var(--bg);color:inherit;box-shadow:0 20px 60px #0007}
@@ -80,6 +81,6 @@ dialog[open]{display:grid;gap:12px}dialog::backdrop{background:#14201caa}
   .leiste{gap:5px;padding-left:8px;padding-right:8px}.leiste>button{padding:6px 9px;font-size:15px}
   #titel,.lang{display:none}#stand{font-size:15px;margin-left:3px}
   #spiel{grid-template-rows:auto minmax(0,1fr) calc(164px + env(safe-area-inset-bottom))}
-  #vorlage{width:112px;right:8px;top:8px}#vorlage.gross{width:calc(100% - 16px)}
+  #vorlage{width:112px}#vorlage.gross{width:min(100% - 20px,84cqh*var(--a,1))}
 }
 @media(max-height:500px) and (orientation:landscape){#spiel{grid-template:auto minmax(0,1fr)/minmax(0,1fr) calc(210px + env(safe-area-inset-right))}#kasten{overflow:hidden auto}#kastenbild{touch-action:pan-y}.neuinhalt{grid-template:auto/1fr 1fr}#faecher button{font-size:13px}}
