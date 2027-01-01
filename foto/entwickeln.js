@@ -168,8 +168,8 @@ export class Werkbank{
   }
   weissabgleich(s){
     let t=s.IncrementalTemperature/100,n=s.IncrementalTint/100,w=[1,1,1];
-    if(this.roh){t=n=0;if(s.Temperature){const licht=T=>{const [x,y]=planck(T),X=x/y,Z=(1-x-y)/y;return [3.2406*X-1.5372-.4986*Z,-.9689*X+1.8758+.0415*Z,.0557*X-.204+1.057*Z].map(v=>Math.max(v,.02))};
-      const a=licht(this.weiss.T),b=licht(s.Temperature);w=a.map((v,i)=>v/b[i]);n=((s.Tint||0)-this.weiss.tint)/100}}
+    if(this.roh){if(s.Temperature){const licht=T=>{const [x,y]=planck(T),X=x/y,Z=(1-x-y)/y;return [3.2406*X-1.5372-.4986*Z,-.9689*X+1.8758+.0415*Z,.0557*X-.204+1.057*Z].map(v=>Math.max(v,.02))};
+      const a=licht(this.weiss.T),b=licht(s.Temperature);w=a.map((v,i)=>v/b[i]);n+=((s.Tint||0)-this.weiss.tint)/100}}
     w=[w[0]*2**(t*.45),w[1]*2**(-n*.35),w[2]*2**(-t*.45)];const y=w[0]*.2126+w[1]*.7152+w[2]*.0722;return w.map(v=>v/y);
   }
   maskenbild(m){ // Maske als Graustufen in Originallage

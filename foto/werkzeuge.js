@@ -1,6 +1,7 @@
 // Entwickeln-Ansicht: Bühne mit Zoom, Regler, Zuschnitt, Masken, Retusche und Ebenen.
 import {FARBEN,ZAHLEN,neu,MASKENREGLER} from './xmp.js';
 import {Werkbank,geometrie,punkt,umkehr,kurve,ohneBearbeitung,legeEbenen,ebenenmass,MISCHEN,MAXMASKEN,MAXFLECKEN} from './entwickeln.js';
+import {STILE,mitStil,istStil} from './stile.js';
 const $=q=>document.querySelector(q), el=(t,a={},...k)=>{const e=document.createElement(t);for(const n in a) n in e&&n!=='style'&&n!=='list'?e[n]=a[n]:e.setAttribute(n,a[n]);e.append(...k);return e};
 const klemm=(v,a,b)=>Math.max(a,Math.min(b,v)), kopie=x=>JSON.parse(JSON.stringify(x));
 const NAMEN={Red:'Rot',Orange:'Orange',Yellow:'Gelb',Green:'Grün',Aqua:'Türkis',Blue:'Blau',Purple:'Lila',Magenta:'Magenta'};
@@ -179,7 +180,8 @@ export class Labor{
   }
   p_licht(){
     const L=['Exposure2012','Contrast2012','Highlights2012','Shadows2012','Whites2012','Blacks2012'];
-    return [this.reihe(this.knopf('Automatisch',()=>{if(!this.bereit) return;Object.assign(this.s,this.w.auto());this.fest();this.panel()}),this.knopf('Über-/Unterbelichtung zeigen',()=>{this.warn=!this.warn;this.panel()},{an:!!this.warn})),
+    return [this.kopf('Stile'),this.reihe(...Object.keys(STILE).map(n=>this.knopf(n,()=>this.ersetze(mitStil(this.s,n)),{an:istStil(this.s,n)}))),
+      this.reihe(this.knopf('Automatisch',()=>{if(!this.bereit) return;Object.assign(this.s,this.w.auto());this.fest();this.panel()}),this.knopf('Über-/Unterbelichtung zeigen',()=>{this.warn=!this.warn;this.panel()},{an:!!this.warn})),
       this.kopf('Licht',this.nullen(...L)),this.reg('Exposure2012',-5,5,.01),...L.slice(1).map(k=>this.reg(k)),
       this.kopf('Präsenz',this.nullen('Texture','Clarity2012','Dehaze')),this.reg('Texture'),this.reg('Clarity2012'),this.reg('Dehaze'),
       this.kopf('Gradationskurve',()=>{this.s.kurven=neu().kurven;this.nullen('ParametricShadows','ParametricDarks','ParametricLights','ParametricHighlights')()}),

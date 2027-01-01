@@ -2,6 +2,7 @@ import {lies,schreibe,neu,ZAHLEN} from './xmp.js';
 import {RAW,istFoto,infos,vorschau,bitmap,rohdaten,exifBlock} from './datei.js';
 import {Werkbank,geometrie,legeEbenen} from './entwickeln.js';
 import {Labor,$,el,kopie} from './werkzeuge.js';
+import {STILE,mitStil} from './stile.js';
 import * as sp from './speicher.js';
 import {zip,sichere} from './paket.js';
 import {Abgleich,neuerCode,rein,gueltig,schoen} from './abgleich.js';
@@ -107,6 +108,7 @@ function sammel(){$('#sammel').hidden=!waehlen;$('#sammel b').textContent=`${aus
 $('#sammel').onclick=e=>{const s=e.target.dataset.s,f=[...auswahl].map(k=>fotos.get(k)).filter(Boolean);
   if(s==='alle'){for(const x of liste) auswahl.add(x.key);zeige()}
   if(s==='einfuegen'){if(!ablage) return melde('Öffne zuerst ein Foto und tippe dort auf „Einstellungen kopieren“.');for(const x of f) fuegeEin(x);zeige();melde(`In ${f.length} Fotos eingefügt.`)}
+  if(s==='stil') dialog('Stil anwenden',d=>d.append(el('p',{textContent:`Licht, Farbe und Schärfe von ${f.length===1?'einem Foto':f.length+' Fotos'} werden auf den Stil eingestellt, auch wenn sie schon in Lightroom oder hier bearbeitet sind. Zuschnitt, Masken, Retusche und Ebenen bleiben.`}),stapel(...Object.keys(STILE).map(n=>[n,()=>{for(const x of f){x.settings=mitStil(x.settings,n);geaendert(x)}zeige();melde(`Stil „${n}“ auf ${f.length===1?'ein Foto':f.length+' Fotos'} angewendet.`)}]))));
   if(s==='sterne') dialog('Bewerten',d=>d.append(stapel(...[5,4,3,2,1,0].map(n=>[n?'★'.repeat(n):'Keine Sterne',()=>{for(const x of f){x.sterne=n;geaendert(x)}zeige()}]))));
   if(s==='woerter') dialog('Stichwörter hinzufügen',d=>{const i=el('input',{type:'text',className:'voll',placeholder:'Urlaub, Familie, 2024'});d.append(i,stapel(['Hinzufügen',()=>{const w=i.value.split(',').map(t=>t.trim()).filter(Boolean);for(const x of f){x.woerter=[...new Set([...x.woerter,...w])];geaendert(x)}zeige()},'go']))});
   if(s==='export') exportDialog(f);if(s==='xmp') xmpSichern(f);

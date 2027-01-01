@@ -15,6 +15,12 @@ Diese Datei hält fest, was besprochen und gebaut wurde. Sie ist öffentlich, de
 - Eigene Retusche, Masken und Texte stehen dort zusätzlich unter `fw:Arbeit`; Lightroom zeigt sie nicht an.
 - Eine eigene Bearbeitung in der App geht vor einer später geänderten Lightroom-Datei (Hinweis unter „Info“).
 
+## Stile (`stile.js`)
+- „Tageslicht“ (natürlich, schonend zur Haut) und „Editorial“ (mehr Kontrast, kühlere Schatten, leichte Vignette), abgestimmt an einer Innenaufnahme mit wenig Licht.
+- Zu finden unter „Licht“ und in der Bibliothek über „Auswählen“, „Stil anwenden“.
+- Die Aufhellung eines Paares per Maske gehört nicht zum Stil, weil sie vom Foto abhängt.
+- Bei RAW wirkt die Farbkorrektur des Stils zusätzlich zur Kelvin-Einstellung; in die .xmp für Lightroom kommt dieser Teil nicht mit.
+
 ## Abgleich zwischen Geräten (`abgleich.js`)
 - Gewünscht: automatisch zwischen Mac und iPad. Einmal mit einem 12-stelligen Code koppeln, danach verbinden sich die Geräte von selbst.
 - Direkt über WebRTC, zusätzlich mit einem Schlüssel aus dem Code verschlüsselt. Übertragen werden Bearbeitungen, Bewertungen, Stichwörter, Ebenenbilder und kleine Vorschauen, nie Originale.
