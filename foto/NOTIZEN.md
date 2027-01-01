@@ -53,8 +53,10 @@ Diese Datei hält fest, was besprochen und gebaut wurde. Sie ist öffentlich, de
 - Wird nicht mit „Einstellungen kopieren“ oder Stilen übertragen.
 
 ## Hinter dem Motiv und Rahmen (`rahmen.js`)
-- Gewünscht: Text oder Bild liegt halb hinter dem Motiv (Name hinter dem Kopf des Hundes). Jede Ebene hat dafür „Hinter das Motiv“. Das Motiv wird einmal je Foto freigestellt (`motiv`) und lässt sich durch Tippen und Malen verbessern.
+- Gewünscht: Text oder Bild liegt halb hinter dem Motiv (Name hinter dem Kopf des Hundes). Jede Ebene hat dafür „Hinter das Motiv“. Welches Motiv vorn steht, tippt man selbst an, und nur dieses wird freigestellt (`motiv`), ausdrücklich so gewünscht: der Hund ohne die dunklen Beine dahinter. Dafür prüft die App, was angetippt ist (Hund, Mensch …), und lässt anderes weg. Verbessern geht durch Tippen und Malen.
 - Gewünscht: Ränder wie bei alten Fotos, die Ecken lassen sich anheben. Vier Arten (altes Foto, gerissen, Sofortbild, weißer Rand), Ecken per Ziehen oder Regler, dazu Alter, Wellen, Schieflage, Text auf dem Rand und Untergrund.
+- Reißnadeln sind wählbar (keine, eine, zwei, vier) mit Farbe, Ausgangswert ist ohne. Die weißen Winkel in den Ecken sind nur Anfasser und nicht im fertigen Bild.
+- Eingefügte Bilder (Ebenen) bekommen dieselben Ränder einzeln, mit Schatten auf dem Foto.
 - Der Rahmen kommt ganz zum Schluss um das fertige Bild. Zu sehen ist er im Reiter „Rahmen“, in der Übersicht, im Fotobuch, in der Diashow und im Export, nicht in den anderen Reitern. Die gewählte Exportgröße gilt einschließlich Rahmen.
 - „Einstellungen kopieren“ nimmt den Rahmen mit, Stile lassen ihn in Ruhe. Lightroom zeigt beides nicht.
 

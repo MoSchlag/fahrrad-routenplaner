@@ -6,7 +6,28 @@ const tipper=einmal(async()=>{const {m,f}=await teile();return m.InteractiveSegm
 const finder=einmal(async()=>{const {m,f}=await teile();return m.ImageSegmenter.createFromOptions(f,{baseOptions:{modelAssetPath:ORT+'deeplab.tflite',delegate:'CPU'},runningMode:'IMAGE',outputCategoryMask:false,outputConfidenceMasks:true})});
 
 // c: aufrechtes Bild als Canvas. Ergebnis: Float32Array 0..1 in dessen Größe
-export async function tippe(c,x,y){const t=await tipper(),r=t.segment(c,{keypoint:{x,y}}),m=Float32Array.from(r.confidenceMasks[0].getAsFloat32Array());r.close();return verfeinere(c,m)}
+const roh=(t,c,x,y)=>{const r=t.segment(c,{keypoint:{x,y}}),m=Float32Array.from(r.confidenceMasks[0].getAsFloat32Array());r.close();return m};
+export async function tippe(c,x,y){
+  const t=await tipper(),{width:w,height:h}=c;let m=roh(t,c,x,y);
+  // kleine Motive noch einmal vergrößert ansehen, das gibt genauere Kanten
+  let l=w,r=0,o=h,u=0,n=0;for(let i=0;i<m.length;i++) if(m[i]>.5){const X=i%w,Y=i/w|0;l=Math.min(l,X);r=Math.max(r,X);o=Math.min(o,Y);u=Math.max(u,Y);n++}
+  const rx=(r-l)*.2+12,ry=(u-o)*.2+12;l=Math.max(0,Math.floor(l-rx));o=Math.max(0,Math.floor(o-ry));r=Math.min(w,Math.ceil(r+rx));u=Math.min(h,Math.ceil(u+ry));const b=r-l,H=u-o;
+  if(n>200&&b*H<w*h*.5&&x*w>=l&&x*w<r&&y*h>=o&&y*h<u){const z=Math.min(3,768/Math.max(b,H)),k=document.createElement('canvas');k.width=Math.round(b*z);k.height=Math.round(H*z);const g=k.getContext('2d');g.imageSmoothingQuality='high';g.drawImage(c,l,o,b,H,0,0,k.width,k.height);
+    const f=roh(t,k,(x*w-l)/b,(y*h-o)/H),neu=new Float32Array(m.length);let beide=0,eins=0;for(let Y=o;Y<u;Y++)for(let X=l;X<r;X++){const v=f[Math.min(k.height-1,Math.floor((Y-o+.5)*z))*k.width+Math.min(k.width-1,Math.floor((X-l+.5)*z))],i=Y*w+X;neu[i]=v;if(v>.5||m[i]>.5) eins++;if(v>.5&&m[i]>.5) beide++}if(beide>eins*.55) m=neu}
+  try{m=await nurDas(c,m,x,y)}catch(e){console.warn('Erkennung der Art nicht verfügbar',e)}
+  return verfeinere(c,m);
+}
+// Was ist da angetippt? Gehört ein Teil der Auswahl deutlich zu etwas anderem (Mensch hinter dem Hund), fällt er weg.
+async function nurDas(c,m,x,y){
+  const t=await finder(),{width:w,height:h}=c,e=t.segment(c),K=e.confidenceMasks.map(k=>k.getAsFloat32Array()),n=m.length;
+  const art=new Float32Array(K.length);for(let i=0;i<n;i+=3) if(m[i]>.5) for(let k=1;k<K.length;k++) art[k]+=K[k][i];
+  const px=Math.min(h-1,Math.floor(y*h))*w+Math.min(w-1,Math.floor(x*w));let bei=0;for(let k=1;k<K.length;k++) if(K[k][px]>(bei?K[bei][px]:.35)) bei=k;
+  if(!bei){e.close();return m}
+  const fremd=new Float32Array(n);let da=0,ganz=0;for(let i=0;i<n;i++){let a=0;for(let k=1;k<K.length;k++) if(k!==bei&&K[k][i]>a) a=K[k][i];fremd[i]=a>K[bei][i]?a:0;if(m[i]>.5){ganz++;if(K[bei][i]>.3) da++}}
+  const nah=box(K[bei],w,h,Math.round(Math.max(w,h)*.022));e.close();
+  // Tiere und Dinge dürfen nicht weit über die erkannte Fläche hinausreichen, etwa in dunkle Hosenbeine
+  const eng=bei!==15&&da>ganz*.3;return m.map((v,i)=>{let f=1-Math.max(0,Math.min(1,(fremd[i]-.45)/.25));if(eng) f*=Math.max(0,Math.min(1,(nah[i]-.06)/.14));return v*f});
+}
 export async function motiv(c){
   const t=await finder(),r=t.segment(c),h=r.confidenceMasks[0].getAsFloat32Array(),{width:w,height:hh}=c,f=8,W=Math.floor(w/f),H=Math.floor(hh/f),v=new Float32Array(W*H);
   for(let y=0;y<H;y++)for(let x=0;x<W;x++) v[y*W+x]=h[(y*f+4)*w+x*f+4]<.5?1:0;r.close();

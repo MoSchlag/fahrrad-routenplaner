@@ -7,7 +7,20 @@ export const RAHMEN={
   glatt:['Weißer Rand',{breite:5,alter:0,welle:0,schief:0,luft:0,ecken:[0,0,0,0],grund:'farbe'}],
 };
 export const GRUND={holz:'Holztisch',papier:'Altes Papier',farbe:'Eine Farbe',leer:'Durchsichtig (nur PNG)'};
-export const neuerRahmen=art=>({art,...structuredClone(RAHMEN[art][1]),farbe:'#ffffff',text:'',saat:1});
+export const neuerRahmen=art=>({art,...structuredClone(RAHMEN[art][1]),farbe:'#ffffff',text:'',saat:1,nadel:'',nadelfarbe:'#d32f2f'});
+// für ein eingefügtes Bild: ohne Untergrund, nur der Schatten fällt auf das Foto
+export const bildRahmen=art=>({...neuerRahmen(art),grund:'leer',schief:0,luft:9});
+export const NADELN={'':'Ohne Nadel',mitte:'Eine oben in der Mitte',zwei:'Zwei oben in den Ecken',vier:'Vier, in jeder Ecke'};
+// Ort auf dem Abzug (Einheiten ab Mitte), mit angehobener Ecke und Schieflage
+export function ecke(r,m,n,ein){const t=r.ecken[n]/100,e=t*(.13+.33*t)*.36+ein,x=(n%2?1:-1)*(m.dw/2-e*.7071),y=(n<2?-1:1)*(m.dh/2-e*.7071);return drehe(r,x,y)}
+const drehe=(r,x,y)=>{const a=r.schief*Math.PI/180;return [x*Math.cos(a)-y*Math.sin(a),x*Math.sin(a)+y*Math.cos(a)]};
+function nadeln(y,r,m,k,W,H){
+  const gr=.021,rand=Math.max(.028,Math.min(m.b*.5,.045)),orte=r.nadel==='mitte'?[drehe(r,0,-m.dh/2+rand)]:(r.nadel==='zwei'?[0,1]:[0,1,2,3]).map(n=>ecke(r,m,n,rand*1.5));
+  for(const [a,b] of orte){const X=W/2+a*k,Y=H/2+b*k,R=gr*k,kreis=(x,z,q,f)=>{y.beginPath();y.arc(x,z,q,0,7);y.fillStyle=f;y.fill()};
+    const s=y.createRadialGradient(X+R*.75,Y+R*.95,0,X+R*.75,Y+R*.95,R*1.5);s.addColorStop(0,'rgba(0,0,0,.55)');s.addColorStop(.5,'rgba(0,0,0,.35)');s.addColorStop(1,'rgba(0,0,0,0)');kreis(X+R*.75,Y+R*.95,R*1.5,s);
+    const ton=(f,t)=>{const c=farbe(r.nadelfarbe||'#d32f2f').map(v=>Math.round(255*(t>0?v+(1-v)*t:v*(1+t))));return `rgb(${c})`},g=(x,z,q,A,B)=>{const v=y.createRadialGradient(x-q*.4,z-q*.45,q*.05,x,z,q*1.05);v.addColorStop(0,ton(0,A));v.addColorStop(.55,ton(0,0));v.addColorStop(1,ton(0,B));return v};
+    kreis(X,Y,R,g(X,Y,R,.25,-.5));kreis(X-R*.1,Y-R*.14,R*.62,g(X-R*.1,Y-R*.14,R*.62,.55,-.3));kreis(X-R*.32,Y-R*.4,R*.15,'rgba(255,255,255,.85)')}
+}
 // Abzug und Gesamtbild in Einheiten der kurzen Fotoseite
 export function mass(r,B,H){
   const k=Math.min(B,H),b=r.breite/100,w=B/k,h=H/k,u=r.art==='sofort'?Math.max(b*3.4,.06):r.text?Math.max(b,.11):b,dw=w+2*b,dh=h+b+u,a=Math.abs(r.schief)*Math.PI/180,l=r.luft/100+(r.welle||Math.max(...r.ecken)?.015:0);
@@ -85,5 +98,5 @@ export function rahme(foto,r,{leer}={}){
   g.uniform2f(u('uAbzug'),m.dw,m.dh);g.uniform2f(u('uGanz'),m.W,m.H);g.uniform4fv(u('uEcken'),r.ecken.map(e=>e/100));g.uniform1f(u('uAlter'),r.alter/100);g.uniform1f(u('uWelle'),r.welle/100);g.uniform1f(u('uSchief'),r.schief*Math.PI/180);g.uniform1f(u('uSaat'),r.saat||1);g.uniform1f(u('uPx'),k);
   g.uniform1i(u('uArt'),{glatt:0,alt:1,riss:2,sofort:3}[r.art]||0);g.uniform1i(u('uGrund'),{farbe:0,holz:1,papier:2,leer:leer?3:0}[r.grund]??0);g.uniform3fv(u('uFarbe'),r.grund==='leer'?[1,1,1]:farbe(r.farbe||'#ffffff'));
   const K=2048;for(let b=0;b<H;b+=K)for(let a=0;a<W;a+=K){const w=Math.min(K,W-a),h=Math.min(K,H-b);if(c.width!==w||c.height!==h){c.width=w;c.height=h}g.viewport(0,0,w,h);g.uniform4f(u('uTeil'),a/W,b/H,w/W,h/H);g.drawArrays(g.TRIANGLE_STRIP,0,4);y.drawImage(c,a,b)}
-  g.deleteTexture(t);return aus;
+  g.deleteTexture(t);if(r.nadel) nadeln(y,r,m,k,W,H);return aus;
 }

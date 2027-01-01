@@ -3,6 +3,7 @@ import {FARBEN,ZAHLEN,neu} from './xmp.js';
 import {planck} from './datei.js';
 import {entpacke} from './auswahl.js';
 import {form} from './linien.js';
+import {rahme,mass} from './rahmen.js';
 export const MAXMASKEN=8, MAXFLECKEN=24;
 const VS=`#version 300 es
 in vec2 p;out vec2 v;void main(){v=vec2(p.x,1.-p.y);gl_Position=vec4(p*2.-1.,0,1);}`;
@@ -257,6 +258,13 @@ export const ohneBearbeitung=s=>({...neu(),crop:s.crop,form:s.form});
 
 // Ebenen (Text und Bilder) über das entwickelte Foto legen. B/H: Ausgabegröße in Pixeln des Zielfelds
 export const MISCHEN={'source-over':'Normal',multiply:'Multiplizieren',screen:'Negativ multiplizieren',overlay:'Ineinanderkopieren','soft-light':'Weiches Licht','hard-light':'Hartes Licht',darken:'Abdunkeln',lighten:'Aufhellen','color-dodge':'Farbig abwedeln','color-burn':'Farbig nachbelichten',luminosity:'Luminanz',color:'Farbe'};
+// eingefügtes Bild mit Rand; die letzten fertigen bleiben liegen, damit Verschieben flüssig ist
+const fertige=new Map();
+function gerahmt(b,e,w){
+  const px=Math.min(b.width,2**Math.ceil(Math.log2(Math.max(64,w)))),k=JSON.stringify([e.id,px,!!e.spiegel,e.rahmen]);let c=fertige.get(k);if(c){fertige.delete(k);fertige.set(k,c);return c}
+  const q=document.createElement('canvas');q.width=Math.round(px);q.height=Math.max(1,Math.round(px*b.height/b.width));const x=q.getContext('2d');x.imageSmoothingQuality='high';if(e.spiegel){x.translate(q.width,0);x.scale(-1,1)}x.drawImage(b,0,0,q.width,q.height);
+  c=rahme(q,e.rahmen,{leer:true});fertige.set(k,c);if(fertige.size>8) fertige.delete(fertige.keys().next().value);return c;
+}
 export const hatHinter=s=>!!s.motiv&&s.ebenen.some(e=>e.hinter&&!e.aus);
 // teil: 'hinten' nur Ebenen hinter dem Motiv, 'vorn' nur die davor
 export function legeEbenen(x,s,bilder,B,H,teil){
@@ -265,11 +273,11 @@ export function legeEbenen(x,s,bilder,B,H,teil){
     if(e.art==='text'){const g=e.gr*B;x.font=`${e.fett?700:400} ${g}px ${e.schrift||'system-ui'}, sans-serif`;x.fillStyle=e.farbe||'#fff';x.textAlign='center';x.textBaseline='middle';const z=(e.text||'').split('\n');
       if(e.schatten){x.shadowColor='rgba(0,0,0,.6)';x.shadowBlur=g*.15;x.shadowOffsetY=g*.03}
       z.forEach((t,i)=>x.fillText(t,0,(i-(z.length-1)/2)*g*1.15))}
-    else{const b=bilder.get(e.id);if(b){const w=e.gr*B,h=w*b.height/b.width;x.scale(e.spiegel?-1:1,1);x.drawImage(b,-w/2,-h/2,w,h)}}
+    else{const b=bilder.get(e.id);if(b){const w=e.gr*B,h=w*b.height/b.width;if(e.rahmen){const m=mass(e.rahmen,w,h),g=gerahmt(b,e,w);x.drawImage(g,-m.W*m.k/2,-m.H*m.k/2,m.W*m.k,m.H*m.k)}else{x.scale(e.spiegel?-1:1,1);x.drawImage(b,-w/2,-h/2,w,h)}}}
     x.restore();
   }
 }
 export function ebenenmass(x,e,bilder,B){
   if(e.art==='text'){x.save();const g=e.gr*B;x.font=`${e.fett?700:400} ${g}px ${e.schrift||'system-ui'}, sans-serif`;const z=(e.text||' ').split('\n'),w=Math.max(...z.map(t=>x.measureText(t).width));x.restore();return [w+g*.3,z.length*g*1.15]}
-  const b=bilder.get(e.id),w=e.gr*B;return [w,b?w*b.height/b.width:w];
+  const b=bilder.get(e.id),w=e.gr*B,h=b?w*b.height/b.width:w;if(e.rahmen){const m=mass(e.rahmen,w,h);return [m.dw*m.k,m.dh*m.k]}return [w,h];
 }
