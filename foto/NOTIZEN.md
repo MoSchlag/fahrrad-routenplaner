@@ -132,6 +132,8 @@ Vereinbarte Reihenfolge der Ausbaupakete: Ordnen (fertig), Zeigen (fertig), bess
 - Reihenfolge gewünscht wie in Lightroom: Älteste zuerst, in Übersicht und Filmstreifen. Die Wahl wird gemerkt.
 - TIFF liest `tif.js` selbst, weil Chrome es nicht kann: 1 bis 32 Bit, LZW, ZIP, PackBits, JPEG, mit Umrechnung der Farbprofile (Adobe RGB, ProPhoto) nach sRGB. Gerechnet wird mit 8 Bit weiter.
 - HEIC liest Chrome über `vendor/heif` (libheif), Safari selbst. Das Profil Display P3 wird umgerechnet.
+- Kleine Bilder werden bei Lesefehlern dreimal versucht und nach dem Verbinden eines Ordners erneut angestoßen (`nochmal`). Gemeldet war: TIFs erschienen erst nach dem Anklicken.
+- TIFF mit ZIP: Chrome verwirft alles, wenn hinter den gepackten Daten noch Bytes stehen. `entzippe` nimmt deshalb, was kommt. Der Grund steht bei einem Fehler auf der Kachel.
 - PSD und PSB liest ebenfalls `tif.js`: gezeigt wird das Gesamtbild, das Photoshop mit „Kompatibilität maximieren“ ablegt. Fehlt es, bleibt nur die kleine Miniatur.
 - Canon-CR2: Sensordaten und Vorschau sehen in der Datei gleich aus. Deshalb prüft `jpegMass` jedes eingebaute Bild, sonst bleibt die Übersicht schwarz oder grau.
 - Beim Einlesen wird gesammelt gespeichert (`merkeSpaeter`).

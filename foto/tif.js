@@ -14,7 +14,7 @@ async function lies(f,max){
     if(t[256]&&!((t[254]?.[0]||0)&1)){T=t;break}T??=t;ort=gross?u64(b,n*z):b.getUint32(n*z,le)}
   if(!T?.[256]) throw new Error('kein Bild in der Datei');
   const W=T[256][0],H=T[257][0],bits=T[258]?.[0]||1,komp=T[259]?.[0]||1,foto=T[262]?.[0]??1,S=T[277]?.[0]||1,planar=T[284]?.[0]===2&&S>1,vor=T[317]?.[0]||1,fliess=T[339]?.[0]===3,kachel=!!T[322],tw=kachel?T[322][0]:W,th=kachel?T[323][0]:Math.min(H,T[278]?.[0]||H),orte=T[324]||T[273],len=T[325]||T[279]||[],farben=foto===2||foto===6||foto===8?3:foto===5?4:1;
-  if(![1,8,16,32].includes(bits)||W*H>4e8||!orte) throw new Error('dieses TIFF kann die App nicht lesen');if(![1,5,7,8,32773,32946].includes(komp)) throw new Error('diese Packung kann die App nicht lesen');if(bits===32&&!fliess&&komp!==7) throw new Error('dieses TIFF kann die App nicht lesen');
+  if(![1,8,16,32].includes(bits)||W*H>4e8||!orte) throw new Error(`${bits} Bit kann die App nicht lesen`);if(![1,5,7,8,32773,32946].includes(komp)) throw new Error(`Packung ${komp} kann die App nicht lesen`);if(bits===32&&!fliess&&komp!==7) throw new Error('32 Bit ohne Komma kann die App nicht lesen');
   const st=Math.max(1,Math.floor(Math.max(W,H)/max/2)),w=Math.ceil(W/st),h=Math.ceil(H/st),aus=new Uint8ClampedArray(w*h*4),farbe=komp===7?null:umrechner(T,foto,bits,fliess,S),by=bits/8,je=planar?1:S,zb=Math.ceil(tw*je*by),quer=Math.ceil(W/tw),hoch=Math.ceil(H/th),ebenen=planar?Math.min(S,farben):1;
   for(let r=0;r<hoch;r++)for(let q=0;q<quer;q++){
     const X0=q*tw,Y0=r*th,rows=kachel?th:Math.min(th,H-Y0),mw=Math.min(tw,W-X0),mh=Math.min(rows,H-Y0);
@@ -28,8 +28,18 @@ async function lies(f,max){
   }
   return {w,h,d:aus,W,H};
 }
+// Der Browser wirft alles weg, wenn hinter den Daten noch Bytes stehen. Dann kürzer versuchen und sich die Länge für den nächsten Streifen merken
+let anhang=0;
+async function strom(d,art,ziel){
+  const teile=[];let n=0;try{const s=new DecompressionStream(art),w=s.writable.getWriter(),r=s.readable.getReader();(async()=>{await w.write(d);await w.close()})().catch(()=>{});for(;;){const {done,value}=await r.read();if(done) break;teile.push(value);n+=value.length;if(ziel&&n>=ziel){r.cancel().catch(()=>{});break}}}catch{}
+  const a=new Uint8Array(n);let p=0;for(const t of teile){a.set(t,p);p+=t.length}return a;
+}
+async function entzippe(d,ziel){
+  let best=new Uint8Array(0);for(const k of [anhang,...Array.from({length:17},(_,i)=>i).filter(i=>i!==anhang)]){const a=await strom(k?d.subarray(0,d.length-k):d,'deflate',ziel);if(a.length>best.length) best=a;if(ziel?a.length>=ziel:a.length){anhang=k;return a}}
+  if(!best.length) best=await strom(d,'deflate-raw',ziel);if(!best.length) throw new Error('die gepackten Daten sind beschädigt');return best;
+}
 function entpacke(k,d,ziel){
-  if(k===8||k===32946) return new Response(new Blob([d]).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer().then(a=>new Uint8Array(a));
+  if(k===8||k===32946) return entzippe(d,ziel);
   const a=new Uint8Array(ziel);let n=0;
   if(k===32773){for(let i=0;i<d.length&&n<ziel;){const c=d[i++];if(c<128){for(let j=0;j<=c&&n<ziel;j++) a[n++]=d[i++]}else if(c>128){const v=d[i++];for(let j=0;j<257-c&&n<ziel;j++) a[n++]=v}}return a}
   // LZW: die Tabelle merkt sich Stellen in der Ausgabe statt ganzer Zeichenketten
@@ -68,7 +78,7 @@ function umrechner(T,foto,bits,fl,S){
       return (p,r)=>{const a=t[0]?t[0][p[0]]:k[0](Math.max(0,p[0])),b=t[1]?t[1][p[1]]:k[1](Math.max(0,p[1])),c=t[2]?t[2][p[2]]:k[2](Math.max(0,p[2]));r[0]=srgb(q[0][0]*a+q[0][1]*b+q[0][2]*c);r[1]=srgb(q[1][0]*a+q[1][1]*b+q[1][2]*c);r[2]=srgb(q[2][0]*a+q[2][1]*b+q[2][2]*c)}}
     const f=255/voll;return (p,r)=>{r[0]=p[0]*f;r[1]=p[1]*f;r[2]=p[2]*f}}
   if(foto===0||foto===1){const k=P?.grau,t=k?tab(k):null;return (p,r)=>{let v=fl?srgb(k?k(Math.max(0,p[0])):p[0]):t?srgb(t[p[0]]):p[0]/voll*255;if(foto===0) v=255-v;r[0]=r[1]=r[2]=v}}
-  throw new Error('diese Farben kann die App nicht lesen');
+  throw new Error(`Farbart ${foto} kann die App nicht lesen`);
 }
 // ---- HEIC vom iPhone: libheif entpackt, das Farbprofil (meist Display P3) wird hier umgerechnet
 let heif;

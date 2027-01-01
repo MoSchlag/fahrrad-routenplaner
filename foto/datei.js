@@ -42,6 +42,8 @@ async function tiff(l,basis,info){
       else if(tag===0x132&&art==='ifd0') info.geaendert??=ascii(await lade());
       else if(tag===0xc716) info.vorApp??=ascii(await lade()).trim(); // wer die Vorschau gerechnet hat; Kameras lassen das weg
       else if(tag===0xc620){const d=await z();if(d[0]>(info.rw||0)){info.rw=Math.round(d[0]);info.rh=Math.round(d[1])}}
+      else if(tag===0x8649&&art==='ifd0'){ // Photoshop legt hier seine kleine Vorschau ab
+        for(let p=ort,g=0;p+12<ort+len&&g<120;g++){const h=await l.bytes(p,8);if(h[0]!==0x38||h[1]!==0x42) break;const q=(h[6]+2)&~1,a=p+6+q,z=await l.bytes(a,4),n=((z[0]<<24|z[1]<<16|z[2]<<8|z[3])>>>0);if((h[4]<<8|h[5])===1036&&n>128){info.psMini=(await l.bytes(a+32,n-28)).slice().buffer;break}p=a+4+n+(n&1)}}
       else if(tag===0x131&&art==='ifd0') info.software??=ascii(await lade());
       else if(tag===0x2bc&&len>100) info.xmp??=new TextDecoder().decode(await lade(8e6));
       else if(tag===0x8769) offen.push([(await z())[0],'exif']);
@@ -137,9 +139,9 @@ export async function infos(f){
       const m=gut[gut.length-1]?.x;if(m&&m[1]<60000){const b=await l.bytes(...m);if(b.length===m[1]) info.mini=b.slice().buffer}}
     // kleines Vorschaubild aus dem Kopf der Datei, meist 160 Punkte breit; kostet keinen weiteren Zugriff
     if(k[0]===0xff&&k[1]===0xd8){const m=info.bilder.find(x=>x[1]>900&&x[1]<60000);if(m){const b=await l.bytes(...m);if(b[0]===0xff&&b[1]===0xd8&&b.length===m[1]) info.mini=b.slice().buffer}}
-    if(TIF.test(f.name)||HEIC.test(f.name)){info.w=info.tw;info.h=info.th;info.bilder=[]}
+    if(TIF.test(f.name)||HEIC.test(f.name)){info.w=info.tw;info.h=info.th;info.bilder=[];const m=info.psMini&&new Uint8Array(info.psMini);if(m?.[0]===0xff&&m[1]===0xd8) info.mini=info.psMini}
   }catch(e){console.warn('Aufnahmedaten nicht lesbar',f.name,e)}
-  delete info.tw;delete info.th;return info;
+  delete info.tw;delete info.th;delete info.psMini;return info;
 }
 export async function vorschau(f,info){
   if(!RAW.test(f.name)) return f;

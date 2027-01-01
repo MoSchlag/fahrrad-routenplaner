@@ -1,5 +1,5 @@
 import {lies,schreibe,neu,ZAHLEN,WIRKUNG} from './xmp.js';
-import {RAW,istFoto,infos,vorschau,bitmap,ungedreht,rohdaten,exifBlock} from './datei.js';
+import {TIF,RAW,istFoto,infos,vorschau,bitmap,ungedreht,rohdaten,exifBlock} from './datei.js';
 import {Werkbank,geometrie,legeEbenen,hatHinter,umkehr} from './entwickeln.js';
 import {fertige,gesamtfaktor,hatSchluss,brauchtMotiv} from './allerlei.js';
 import {Labor,$,el,kopie} from './werkzeuge.js';
@@ -59,7 +59,7 @@ function beiwerk(f){const o=teil(f.pfad||f.name)+'/';return xmpDateien.get((o+f.
 let rawNamen=null;const paarRaw=f=>{rawNamen??=new Set([...fotos.values()].filter(x=>x.raw).map(x=>ohne(x.pfad||x.name).toLowerCase()));return rawNamen.has(ohne(f.pfad||f.name).toLowerCase())};
 // erst sichtbare Fotos, dann der Rest im Hintergrund
 const schlange=[];let laeuft=0,zaehl=0;
-function pumpe(){while(laeuft<8&&schlange.length){laeuft++;lese(schlange.shift()).catch(e=>console.warn(e)).finally(()=>{laeuft--;if(!schlange.length&&!laeuft){rawNamen=null;zeige();hinweis()}else if(++zaehl%60===0) $('#anzahl').textContent=`liest ${schlange.length} …`;pumpe()})}}
+function pumpe(){while(laeuft<(baut?3:8)&&schlange.length){laeuft++;lese(schlange.shift()).catch(e=>console.warn(e)).finally(()=>{laeuft--;if(!schlange.length&&!laeuft){rawNamen=null;zeige();hinweis();nochmal()}else if(++zaehl%60===0) $('#anzahl').textContent=`liest ${schlange.length} …`;pumpe()})}}
 // DNG aus Lightroom: Die Vorschau darin ist schon fertig bearbeitet und zugeschnitten. lrs merkt sich, mit welchen Einstellungen
 const fassung=s=>{const t=Object.keys(neu()).map(k=>JSON.stringify(s[k]??null)).join('|');let h=5381;for(let i=0;i<t.length;i++) h=(h*33^t.charCodeAt(i))>>>0;return h};
 function merkeLr(f,text,x){
@@ -71,9 +71,9 @@ function merkeLr(f,text,x){
 }
 const ausLightroom=f=>!!f.info?.lrs&&!f.info.aufBild, fertigeVorschau=f=>ausLightroom(f)&&!f.info.lralt&&fassung(f.settings)===f.info.lrs;
 // früher eingelesene RAW: Angaben zur Vorschau nachholen. Was gerade angesehen wird, kommt sofort dran, der Rest im Hintergrund
-const veraltet=f=>f.raw&&da(f)&&f.gelesen&&f.info?.vs!==1,holt=new Map();
+const veraltet=f=>da(f)&&f.gelesen&&(f.raw?!(f.info?.vs>=1):TIF.test(f.name)&&f.info?.vs!==2),holt=new Map();
 function nachlesen(f){
-  if(!holt.has(f.key)) holt.set(f.key,(async()=>{const i=await infos(await datei(f)),x=i.xmp&&lies(i.xmp),vorher=f.info.lrs;Object.assign(f.info,{w:i.w||0,h:i.h||0,vw:i.vw||0,vh:i.vh||0,vorApp:i.vorApp,software:i.software,vs:1});merkeLr(f,i.xmp,x);const k=fotos.get(f.key);if(k){merkeSpaeter(k,i.mini);if(f.info.lrs!==vorher||!k.url){k.ohneBild=false;k.alt=true;erneuere(k);ansicht.frisch(k)}}})().finally(()=>holt.delete(f.key)));
+  if(!holt.has(f.key)) holt.set(f.key,(async()=>{const i=await infos(await datei(f)),x=i.xmp&&lies(i.xmp),vorher=f.info.lrs;Object.assign(f.info,{w:i.w||0,h:i.h||0,vw:i.vw||0,vh:i.vh||0,vorApp:i.vorApp,software:i.software,vs:2});merkeLr(f,i.xmp,x);const k=fotos.get(f.key);if(k){merkeSpaeter(k,i.mini);if(f.info.lrs!==vorher||!k.url){k.ohneBild=false;k.alt=true;erneuere(k);ansicht.frisch(k)}}})().finally(()=>holt.delete(f.key)));
   return holt.get(f.key);
 }
 async function lese(f){
@@ -82,7 +82,7 @@ async function lese(f){
     // früher wurden Einstellungen in exportierten JPEG ein zweites Mal angewendet
     if(!f.raw&&f.ausLr&&da(f)&&!f.info?.ap){const x=lies((await infos(await datei(f))).xmp||''),gl=o=>JSON.stringify(Object.keys(neu()).map(k=>o[k]??null));f.info={...f.info,ap:1};if(x?.schon&&gl(x.schon)===gl(f.settings)){f.settings=neu();f.hat=f.ausLr=false;f.fehlt=[];f.alt=true;erneuere(f)}merkeSpaeter(f)}return}
   const d=f.gelesen?null:await datei(f),i=d?await infos(d):null;
-  if(i){const {bilder,xmp,drehOrt,exifOrt,mini,...k}=i;f.info={...k,vs:1};f.drehung=i.drehung>=1&&i.drehung<=8?i.drehung:1;f.datum=i.datum||'';}
+  if(i){const {bilder,xmp,drehOrt,exifOrt,mini,...k}=i;f.info={...k,vs:2};f.drehung=i.drehung>=1&&i.drehung<=8?i.drehung:1;f.datum=i.datum||'';}
   const text=b&&!(f.eigen&&!neuer)?await b.file.text():null;
   for(const t of [i?.xmp,text]){const x=t&&lies(t);if(!x) continue;
     if(f.eigen&&f.hat&&!confirmNeu(f)) break;
@@ -107,7 +107,7 @@ async function verbinde(fragen){
   for(const o of [...ordnerAlle]) try{let p=await o.queryPermission({mode:'read'});if(p!=='granted'&&fragen) p=await o.requestPermission({mode:'read'});p==='granted'?gut.push(o):verbindung.offen=true}catch(e){console.warn(o.name,e);verbindung.offen=true}
   if(!gut.length){hinweis();return 0}verbindung.laeuft=true;verbindung.fehlt=[];hinweis();
   for(const o of gut) try{await ladeOrdner(o,!fragen);n++}catch(e){console.warn(o.name,e);verbindung.fehlt.push(o.name)}
-  verbindung.laeuft=false;hinweis();if(offen&&da(offen)&&/kleine Vorschau/.test($('#lage').textContent)) oeffne(offen);return n;
+  verbindung.laeuft=false;hinweis();nochmal();if(offen&&da(offen)&&/kleine Vorschau/.test($('#lage').textContent)) oeffne(offen);return n;
 }
 const warteXmp=[];
 async function ladeOrdner(h,leise){
@@ -145,17 +145,21 @@ function wache(root){endwaechter?.disconnect();waechter?.disconnect();
   endwaechter=new IntersectionObserver(e=>{if(e[0].isIntersecting&&gezeigt<liste.length){mehr();endwaechter.unobserve($('#ende'));endwaechter.observe($('#ende'))}},{root,rootMargin:'1200px'});endwaechter.observe($('#ende'));
   waechter=new IntersectionObserver(es=>{for(const e of es){const f=fotos.get(e.target.dataset.k);if(!f) continue;f.sichtbar=e.isIntersecting;if(f.sichtbar){const i=schlange.indexOf(f);if(i>0){schlange.splice(i,1);schlange.unshift(f)}bildchen(f)}}},{root,rootMargin:'300px'})}
 wache(null);
-function kachel(f){const b=el('button',{className:'foto','data-k':f.key,title:f.name});b.append(f.url?el('img',{src:f.url,alt:'',draggable:false}):el('span',{className:'ph',textContent:f.ohneBild?'Keine Vorschau':''}),el('small',{},el('i'),el('span',{textContent:f.name}),f.lokal&&!f.nas?el('em',{textContent:f.post?'wartet':'nur hier',title:f.post?'Wird gesendet, sobald das andere Gerät erreichbar ist':'Nur in der Werkstatt gespeichert, noch nicht auf dem NAS'}):'',el('b',{textContent:'★'.repeat(f.sterne)})));klassen(f,b);waechter.observe(b);return b}
+function kachel(f){const b=el('button',{className:'foto','data-k':f.key,title:f.name});b.append(f.url?el('img',{src:f.url,alt:'',draggable:false}):el('span',{className:'ph',textContent:f.ohneBild?keineVorschau(f):''}),el('small',{},el('i'),el('span',{textContent:f.name}),f.lokal&&!f.nas?el('em',{textContent:f.post?'wartet':'nur hier',title:f.post?'Wird gesendet, sobald das andere Gerät erreichbar ist':'Nur in der Werkstatt gespeichert, noch nicht auf dem NAS'}):'',el('b',{textContent:'★'.repeat(f.sterne)})));klassen(f,b);waechter.observe(b);return b}
 const klassen=(f,b)=>{const fa=FARBMARKEN.find(x=>x[0]===farbmarke(f)),i=b.querySelector('small i');i.hidden=!fa;if(fa) i.style.setProperty('--f',fa[2]);b.classList.toggle('gut',f.flagge>0);b.classList.toggle('weg',f.flagge<0);b.classList.toggle('hat',!!f.hat);b.classList.toggle('an',auswahl.has(f.key));b.classList.toggle('aktiv',ansicht.an&&ansicht.aktiv===f);b.setAttribute('aria-label',`${f.name}${f.sterne?`, ${f.sterne} Sterne`:''}${f.hat?', bearbeitet':''}${farbmarke(f)?', '+farbwort(farbmarke(f)):''}${auswahl.has(f.key)?', ausgewählt':''}`)};
 function erneuere(f){if(f.k?.isConnected){klassen(f,f.k);f.k.querySelector('small b').textContent='★'.repeat(f.sterne)}if(f.sichtbar&&f.k?.isConnected||f.imStreifen) bildchen(f)}
 // Vorschaubilder: mehrere zugleich, nur was gerade zu sehen ist; erst das grobe Bild aus dem Dateikopf, dann das feine
 const wunsch=new Set();let baut=0;
+// Was sichtbar ist und noch kein Bild hat, erneut anstoßen: nach dem Verbinden eines Ordners oder wenn die Leitung zum NAS wieder frei ist
+function nochmal(){for(const f of liste) if((f.sichtbar||f.imStreifen)&&da(f)&&(!f.url||f.grob)){f.ohneBild=false;f.versuch=0;bildchen(f)}}
+const UNLESBAR=/kann die App nicht|beschädigt|kein Bild|kein TIFF|ohne Gesamtbild/;
+const keineVorschau=f=>'Keine Vorschau'+(f.warum?': '+f.warum:'');
 function bildchen(f){if(f.url&&!f.alt&&!f.grob||f.inArbeit||f.ohneBild) return;wunsch.add(f);baue()}
 function baue(){
   while(baut<4&&wunsch.size){
     let w=null;for(const f of wunsch){if(!f.sichtbar&&!f.imStreifen){wunsch.delete(f);continue}if(!w||!f.url&&w.url) w=f;if(!w.url) break}if(!w) return;
     const f=w;wunsch.delete(f);baut++;f.inArbeit=true;
-    machBildchen(f).catch(e=>{console.warn(f.name,e);if(da(f)&&!f.grob) f.ohneBild=true;f.grob=false;const p=f.k?.querySelector('.ph');if(p&&da(f)) p.textContent='Keine Vorschau'}).finally(()=>{baut--;f.inArbeit=false;if((f.alt||f.grob)&&(f.sichtbar||f.imStreifen)) bildchen(f);baue()});
+    machBildchen(f).catch(e=>{console.warn(f.name,e);if(da(f)&&!f.grob){f.versuch=(f.versuch||0)+1;if(f.versuch<3&&!UNLESBAR.test(e?.message||'')){setTimeout(()=>{if(f.sichtbar||f.imStreifen) bildchen(f)},1500*f.versuch);return}f.ohneBild=true;f.warum=!TIF.test(f.name)?'':UNLESBAR.test(e?.message||'')?e.message:'Datei ließ sich gerade nicht lesen'}f.grob=false;const p=f.k?.querySelector('.ph');if(p&&da(f)) p.textContent=keineVorschau(f)}).finally(()=>{baut--;f.inArbeit=false;if((f.alt||f.grob)&&(f.sichtbar||f.imStreifen)) bildchen(f);baue()});
   }
 }
 // RAW ohne jede Bearbeitung als gewöhnliches Bild, nicht gedreht
@@ -167,7 +171,9 @@ async function basis(f,max){
   try{const c=await rohbild(await datei(f),max<=640?640:max);if(max<=640){const j=await new Promise(r=>c.toBlob(r,'image/jpeg',.88));await sp.setze('bilder',k,await j.arrayBuffer()).catch(()=>{})}return c}catch(e){console.warn(f.name,e);return null}
 }
 // solange ein bearbeitetes DNG noch nicht nachgelesen ist, lieber die Vorschau zeigen, wie sie ist
-const bringt=async(f,q,roh,max)=>!roh&&(ausLightroom(f)||f.info?.vs!==1&&!f.eigen&&/\.dng$/i.test(f.name))?schlicht(f,q,max):entwickelt(f,q,max);
+const bringt=async(f,q,roh,max)=>!roh&&(ausLightroom(f)||!(f.info?.vs>=1)&&!f.eigen&&/\.dng$/i.test(f.name))?schlicht(f,q,max):entwickelt(f,q,max);
+// großes Bild liegt schon vor: daraus die kleine Grundlage für die Übersicht ablegen
+async function merkeGrundlage(f,q){const z=Math.min(1,640/Math.max(q.width,q.height)),c=el('canvas',{width:Math.max(1,Math.round(q.width*z)),height:Math.max(1,Math.round(q.height*z))}),x=c.getContext('2d');x.imageSmoothingQuality='high';x.drawImage(q,0,0,c.width,c.height);const j=await new Promise(r=>c.toBlob(r,'image/jpeg',.85));await sp.setze('bilder',f.key,await j.arrayBuffer());f.ohneBild=false;f.versuch=0;bildchen(f)}
 async function grundlage(f){
   const g=await sp.hole('bilder',f.key);if(g) return new Blob([g],{type:'image/jpeg'});if(!da(f)) return null;
   const d=await datei(f),n=f.info||{};let q=null;
@@ -370,7 +376,7 @@ let wz={...WZ,an:false};const wzDa=()=>!!(wz.bild||wz.text.trim()),wzLogo=async(
 // kleine fertige Bilder für Buch und Vorschau; die letzten bleiben im Speicher
 const kleine=new Map();
 function kleinbild(k){const f=fotos.get(k);if(!f) return Promise.reject(new Error('unbekannt'));const s=JSON.stringify([f.settings,f.drehung]);let e=kleine.get(k);if(!e||e.s!==s){e={s,p:grundlage(f).then(async g=>{if(!g) throw new Error('keine Vorschau');const ro=await basis(f,640);return bringt(f,ro||await createImageBitmap(g),ro,640)})};e.p.catch(()=>kleine.delete(k));kleine.set(k,e);if(kleine.size>300) kleine.delete(kleine.keys().next().value)}return e.p}
-async function grossbild(f,max){let q;if(veraltet(f)) await nachlesen(f).catch(e=>console.warn(f.name,e));const ro=await basis(f,max);if(ro) return entwickelt(f,ro,max);if(da(f)){const D=await datei(f),v=await vorschau(D,await infos(D));if(v){const b=await bitmap(v,undefined,max);if(f.info) f.info.nurMini=!!b.nurMini;q=begrenze(b,max)}}if(!q){const g=await grundlage(f);if(!g) throw new Error('kein Bild');q=await createImageBitmap(g)}return bringt(f,q,null,max)}
+async function grossbild(f,max){let q;if(veraltet(f)) await nachlesen(f).catch(e=>console.warn(f.name,e));const ro=await basis(f,max);if(ro) return entwickelt(f,ro,max);if(da(f)){const D=await datei(f),v=await vorschau(D,await infos(D));if(v){const b=await bitmap(v,undefined,max);if(f.info) f.info.nurMini=!!b.nurMini;q=begrenze(b,max);const k=fotos.get(f.key);if(k&&!k.url&&!k.raw&&!b.nurMini) merkeGrundlage(k,q).catch(()=>{})}}if(!q){const g=await grundlage(f);if(!g) throw new Error('kein Bild');q=await createImageBitmap(g)}return bringt(f,q,null,max)}
 async function wasserzeichen(danach,f){
   const muster=f?await kleinbild(f.key).catch(()=>null):null;let logo=await wzLogo();
   dialog('Wasserzeichen',d=>{
