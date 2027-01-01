@@ -60,6 +60,12 @@ Diese Datei hält fest, was besprochen und gebaut wurde. Sie ist öffentlich, de
 - Der Rahmen kommt ganz zum Schluss um das fertige Bild. Zu sehen ist er im Reiter „Rahmen“, in der Übersicht, im Fotobuch, in der Diashow und im Export, nicht in den anderen Reitern. Die gewählte Exportgröße gilt einschließlich Rahmen.
 - „Einstellungen kopieren“ nimmt den Rahmen mit, Stile lassen ihn in Ruhe. Lightroom zeigt beides nicht.
 
+## Allerlei (`allerlei.js`)
+- Gewünscht: ein Reiter für Spielereien mit dem fertigen Foto, das Puzzle ist der erste, weitere sollen folgen.
+- Puzzle: 6 bis 500 Teile, einzelne herausziehen und daneben ablegen, drehen, zufällig verteilen. Nah am Platz rasten sie wieder ein. Rundherum kommt einstellbarer Platz dazu, als Untergrund Farbe, altes Papier oder Holz.
+- Reihenfolge am Schluss: Foto mit Ebenen, dann Puzzle, dann Rahmen (`fertige`). Zu sehen ist das Puzzle in „Allerlei“, „Rahmen“, Übersicht, Buch, Diashow und Export.
+- Eine andere Teilezahl legt alle Teile zurück. „Einstellungen kopieren“ und Stile nehmen das Puzzle nicht mit.
+
 ## Werkstattordner (`werkstatt.js`)
 - Gewünscht: Fotos vom iPhone auswählen, auf dem iPad immer greifbar haben und von dort in einen NAS-Ordner kopieren.
 - Eine Web-App darf auf dem iPad keinen Ordner in „Dateien“ anlegen. Die Kopien liegen deshalb im Speicher der App (IndexedDB, `original`), angezeigt als Ordner „001 Fotowerkstatt“. „nur hier“ heißt: noch nicht auf dem NAS.

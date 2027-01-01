@@ -33,7 +33,7 @@ const VS=`#version 300 es
 in vec2 p;out vec2 v;void main(){v=vec2(p.x,1.-p.y);gl_Position=vec4(p*2.-1.,0,1);}`;
 const FS=`#version 300 es
 precision highp float;in vec2 v;out vec4 o;
-uniform sampler2D uDruck;uniform vec2 uAbzug,uGanz;uniform vec4 uTeil,uEcken;uniform float uAlter,uWelle,uSchief,uSaat,uPx;uniform int uArt,uGrund;uniform vec3 uFarbe;
+uniform sampler2D uDruck;uniform vec2 uAbzug,uGanz;uniform vec4 uTeil,uEcken;uniform float uAlter,uWelle,uSchief,uSaat,uPx;uniform int uArt,uGrund;uniform bool uNur;uniform vec3 uFarbe;
 float hash(vec2 p){p=fract(p*vec2(123.34,456.21)+uSaat*.137);p+=dot(p,p+45.32);return fract(p.x*p.y);}
 float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);}
 float fbm(vec2 p){float s=0.,a=.5;for(int i=0;i<5;i++){s+=a*n2(p);p=p*2.03+17.1;a*=.5;}return s;}
@@ -53,7 +53,7 @@ vec4 grund(vec2 q){
   vec3 c=mix(vec3(.24,.145,.085),vec3(.47,.31,.19),m)*(.86+.28*l)*(.84+.3*hash(vec2(b,3.)));c*=smoothstep(0.,.022,f)*smoothstep(1.,.985,f)*.75+.25;return vec4(c,1);}
  float m=fbm(q*3.),l=fbm(q*70.);return vec4(mix(vec3(.80,.71,.55),vec3(.91,.85,.72),m)*(.93+.12*l),1);}
 void main(){
- vec2 q=(uTeil.xy+v*uTeil.zw-.5)*uGanz;float C=cos(uSchief),S=sin(uSchief);vec2 qd=vec2(C*q.x+S*q.y,-S*q.x+C*q.y);
+ vec2 q=(uTeil.xy+v*uTeil.zw-.5)*uGanz;if(uNur){o=grund(q);return;}float C=cos(uSchief),S=sin(uSchief);vec2 qd=vec2(C*q.x+S*q.y,-S*q.x+C*q.y);
  vec2 p=zurueck(qd);float d=kante(p),px=1./uPx;vec3 g=biege(p);vec4 bg=grund(q);const vec2 L=vec2(-.6,-.8);
  // Schatten: Licht von links oben, je höher das Papier, desto weiter und weicher
  float hoch=max(0.,g.z);vec2 ps=zurueck(qd+L*(.010+hoch*.55));float hs=max(0.,biege(ps).z),weich=.012+hs*.35,sch=(1.-smoothstep(-weich,weich,kante(ps)))*.55/(1.+hs*3.);
@@ -87,6 +87,12 @@ class Werk{
 }
 let werk;
 const farbe=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255);
+// nur den Untergrund malen; k: Bildpunkte je Einheit, r: {grund,farbe,saat}
+export function untergrund(x,W,H,k,r){
+  if(r.grund==='farbe'||r.grund==='leer'){x.fillStyle=r.grund==='leer'?'#ffffff':r.farbe;x.fillRect(0,0,W,H);return}
+  if(werk?.g.isContextLost()) werk=null;werk??=new Werk();const {g,p,c}=werk,u=n=>g.getUniformLocation(p,n);g.uniform1i(u('uNur'),1);g.uniform2f(u('uGanz'),W/k,H/k);g.uniform1f(u('uSaat'),r.saat||1);g.uniform1i(u('uGrund'),r.grund==='holz'?1:2);
+  const K=2048;for(let b=0;b<H;b+=K)for(let a=0;a<W;a+=K){const w=Math.min(K,W-a),h=Math.min(K,H-b);if(c.width!==w||c.height!==h){c.width=w;c.height=h}g.viewport(0,0,w,h);g.uniform4f(u('uTeil'),a/W,b/H,w/W,h/H);g.drawArrays(g.TRIANGLE_STRIP,0,4);x.drawImage(c,a,b)}
+}
 // foto: Canvas mit dem fertigen Foto. Ergebnis: neues Canvas mit Rand und Untergrund. leer: Durchsichtigkeit behalten
 export function rahme(foto,r,{leer}={}){
   if(werk?.g.isContextLost()) werk=null;werk??=new Werk();const {g,p,c}=werk,m=mass(r,foto.width,foto.height);
@@ -97,6 +103,6 @@ export function rahme(foto,r,{leer}={}){
   const W=Math.max(2,Math.round(m.W*k)),H=Math.max(2,Math.round(m.H*k)),aus=document.createElement('canvas');aus.width=W;aus.height=H;const y=aus.getContext('2d');if(!y) throw new Error('zu groß für dieses Gerät, bitte kleinere Größe wählen');
   g.uniform2f(u('uAbzug'),m.dw,m.dh);g.uniform2f(u('uGanz'),m.W,m.H);g.uniform4fv(u('uEcken'),r.ecken.map(e=>e/100));g.uniform1f(u('uAlter'),r.alter/100);g.uniform1f(u('uWelle'),r.welle/100);g.uniform1f(u('uSchief'),r.schief*Math.PI/180);g.uniform1f(u('uSaat'),r.saat||1);g.uniform1f(u('uPx'),k);
   g.uniform1i(u('uArt'),{glatt:0,alt:1,riss:2,sofort:3}[r.art]||0);g.uniform1i(u('uGrund'),{farbe:0,holz:1,papier:2,leer:leer?3:0}[r.grund]??0);g.uniform3fv(u('uFarbe'),r.grund==='leer'?[1,1,1]:farbe(r.farbe||'#ffffff'));
-  const K=2048;for(let b=0;b<H;b+=K)for(let a=0;a<W;a+=K){const w=Math.min(K,W-a),h=Math.min(K,H-b);if(c.width!==w||c.height!==h){c.width=w;c.height=h}g.viewport(0,0,w,h);g.uniform4f(u('uTeil'),a/W,b/H,w/W,h/H);g.drawArrays(g.TRIANGLE_STRIP,0,4);y.drawImage(c,a,b)}
+  g.uniform1i(u('uNur'),0);const K=2048;for(let b=0;b<H;b+=K)for(let a=0;a<W;a+=K){const w=Math.min(K,W-a),h=Math.min(K,H-b);if(c.width!==w||c.height!==h){c.width=w;c.height=h}g.viewport(0,0,w,h);g.uniform4f(u('uTeil'),a/W,b/H,w/W,h/H);g.drawArrays(g.TRIANGLE_STRIP,0,4);y.drawImage(c,a,b)}
   g.deleteTexture(t);if(r.nadel) nadeln(y,r,m,k,W,H);return aus;
 }

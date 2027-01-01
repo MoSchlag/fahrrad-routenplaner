@@ -5,6 +5,7 @@ import {mitStil,istStil} from './ordnung.js';
 import {tippe,motiv,himmel,packe,entpacke} from './auswahl.js';
 import {form,neueForm,ohneForm,schrumpfe,groesster,strecken,aufrichten} from './linien.js';
 import {RAHMEN,GRUND,NADELN,neuerRahmen,bildRahmen,ecke,mass,rahme} from './rahmen.js';
+import {neuesPuzzle,puzzlemass,puzzle,treffer,streue,teile as puzzleteile} from './allerlei.js';
 const $=q=>document.querySelector(q), el=(t,a={},...k)=>{const e=document.createElement(t);for(const n in a) n in e&&n!=='style'&&n!=='list'?e[n]=a[n]:e.setAttribute(n,a[n]);e.append(...k);return e};
 const klemm=(v,a,b)=>Math.max(a,Math.min(b,v)), kopie=x=>JSON.parse(JSON.stringify(x));
 const NAMEN={Red:'Rot',Orange:'Orange',Yellow:'Gelb',Green:'Grün',Aqua:'Türkis',Blue:'Blau',Purple:'Lila',Magenta:'Magenta'};
@@ -16,7 +17,7 @@ export class Labor{
   constructor(rufe){
     this.rufe=rufe;this.w=new Werkbank();this.w.neuLaden=()=>this.rufe.neuLaden();this.c=$('#bild');this.x=this.c.getContext('2d');this.reiter='licht';this.bilder=new Map();this.zoom=1;this.m=[.5,.5];
     this.wahl={maske:-1,fleck:-1,ebene:-1};this.pinsel={r:.05,weich:.6,weg:false};this.kimodus='dazu';this.fleckart={r:.02,art:'reparatur'};this.verh='frei';this.farbreiter='Hue';this.kanal='rgb';
-    for(const [k,t] of [['licht','Licht'],['farbe','Farbe'],['detail','Details'],['schnitt','Zuschnitt'],['masken','Masken'],['retusche','Retusche'],['ebenen','Ebenen'],['rahmen','Rahmen'],['info','Info']]) $('#reiter').append(el('button',{textContent:t,onclick:()=>{this.reiter=k;this.einpassen();this.panel()}},));
+    for(const [k,t] of [['licht','Licht'],['farbe','Farbe'],['detail','Details'],['schnitt','Zuschnitt'],['masken','Masken'],['retusche','Retusche'],['ebenen','Ebenen'],['rahmen','Rahmen'],['allerlei','Allerlei'],['info','Info']]) $('#reiter').append(el('button',{textContent:t,onclick:()=>{this.reiter=k;this.einpassen();this.panel()}},));
     new ResizeObserver(()=>this.mal()).observe($('#buehne'));this.zeiger();
     $('#undo').onclick=()=>this.zurueck(-1);$('#redo').onclick=()=>this.zurueck(1);
     const v=$('#vergleich');v.onpointerdown=e=>{v.setPointerCapture(e.pointerId);this.vorher=true;this.mal()};v.onpointerup=v.onpointercancel=()=>{this.vorher=false;this.mal()};
@@ -24,7 +25,7 @@ export class Labor{
     $('#zoomleiste').onclick=e=>{const z=e.target.dataset.z;if(z==='ein') this.einpassen();else if(z){this.zoom=this.einsZuEins();this.mal()}};
   }
   get s(){return this.foto.settings}
-  oeffne(foto){this.foto=foto;this.motivAn=false;this.motivFuer=null;this.wahl={maske:-1,fleck:-1,ebene:-1};this.folge=[JSON.stringify(foto.settings)];this.stand=0;this.bereit=false;this.einpassen();this.panel();this.x.clearRect(0,0,this.c.width,this.c.height)}
+  oeffne(foto){this.foto=foto;this.motivAn=false;this.motivFuer=null;this.teil=-1;this.schiebt=false;this.wahl={maske:-1,fleck:-1,ebene:-1};this.folge=[JSON.stringify(foto.settings)];this.stand=0;this.bereit=false;this.einpassen();this.panel();this.x.clearRect(0,0,this.c.width,this.c.height)}
   lade(q){this.w.lade(q);this.bereit=true;if(this.reiter!=='info') this.panel();this.mal()}
   einpassen(){this.zoom=1;this.m=[.5,.5];this.mal()}
   fest(){const j=JSON.stringify(this.s);if(j===this.folge[this.stand]) return;this.folge=this.folge.slice(Math.max(0,this.stand-60),this.stand+1);this.folge.push(j);this.stand=this.folge.length-1;this.knoepfe();this.rufe.geaendert(this.foto)}
@@ -48,6 +49,7 @@ export class Labor{
   jetzt(){
     if(!this.bereit||$('#labor').hidden) return;
     if(this.reiter==='rahmen'&&!this.vorher) return this.rahmenbild();
+    if(this.reiter==='allerlei'&&!this.vorher) return this.puzzlebild();
     const m=this.mass(),G=this.G=this.geo(),k=this.passt(G,m)*this.zoom,sb=m.b/(G.w*k),sh=m.h/(G.h*k);
     this.m=[sb>=1?.5:klemm(this.m[0],sb/2,1-sb/2),sh>=1?.5:klemm(this.m[1],sh/2,1-sh/2)];
     const V=this.V={x:this.m[0]-sb/2,y:this.m[1]-sh/2,w:sb,h:sh,...{b:m.b,h2:m.h,d:m.d}};
@@ -61,9 +63,20 @@ export class Labor{
     clearTimeout(this.hz);this.hz=setTimeout(()=>this.histogramm(),60);
     if(!this.vorher) this.hilfen();
   }
+  fotofertig(G,z){ // Foto mit Ebenen, z: Bildpunkte je Originalpunkt
+    const b=Math.max(2,Math.round(G.w*z)),h=Math.max(2,Math.round(G.h*z)),o=this.zwischen??=document.createElement('canvas');o.width=b;o.height=h;const y=o.getContext('2d'),male=frei=>{this.w.zeichne(this.s,{breite:b,hoehe:h,geo:G,frei});y.drawImage(this.w.c,0,0)};
+    male(0);if(hatHinter(this.s)){legeEbenen(y,this.s,this.bilder,b,h,'hinten');male(1)}legeEbenen(y,this.s,this.bilder,b,h,'vorn');return o;
+  }
+  puzzlebild(){
+    const m=this.mass(),G=this.G=geometrie(this.s.crop,this.w.w,this.w.h,this.foto.drehung),P=this.s.puzzle,p=puzzlemass(P,G.w,G.h),z=Math.min((m.b-24*m.d)/p.W,(m.h-24*m.d)/p.H);
+    // beim Schieben eines Teils bleibt das Foto gleich und wird nicht neu gerechnet
+    const o=this.schiebt&&this.zwischen?this.zwischen:this.fotofertig(G,z),e=P?puzzle(o,P,{leer:true,gewaehlt:this.teil??-1}):o;
+    if(this.c.width!==m.b||this.c.height!==m.h){this.c.width=m.b;this.c.height=m.h}const x=this.x,X=Math.round((m.b-e.width)/2),Y=Math.round((m.h-e.height)/2);x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,m.b,m.h);x.drawImage(e,X,Y);this.V={x:0,y:0,w:1,h:1,b:m.b,h2:m.h,d:m.d};this.B=m.b;this.H=m.h;this.griffe=[];this.pz={X,Y,B:o.width,H:o.height,W:e.width,G:e.height};
+    clearTimeout(this.hz);this.hz=setTimeout(()=>this.histogramm(),60);
+  }
   rahmenbild(){ // fertiges Bild mit Rand, eingepasst
-    const m=this.mass(),G=this.G=geometrie(this.s.crop,this.w.w,this.w.h,this.foto.drehung),R=this.s.rahmen,f=R?mass(R,G.w,G.h):null,W=f?f.W*f.k:G.w,H=f?f.H*f.k:G.h,z=Math.min((m.b-24*m.d)/W,(m.h-24*m.d)/H),b=Math.max(2,Math.round(G.w*z)),h=Math.max(2,Math.round(G.h*z));
-    const o=this.zwischen??=document.createElement('canvas');o.width=b;o.height=h;const y=o.getContext('2d'),male=frei=>{this.w.zeichne(this.s,{breite:b,hoehe:h,geo:G,frei});y.drawImage(this.w.c,0,0)};male(0);if(hatHinter(this.s)){legeEbenen(y,this.s,this.bilder,b,h,'hinten');male(1)}legeEbenen(y,this.s,this.bilder,b,h,'vorn');
+    const m=this.mass(),G=this.G=geometrie(this.s.crop,this.w.w,this.w.h,this.foto.drehung),R=this.s.rahmen,p=puzzlemass(this.s.puzzle,G.w,G.h),f=R?mass(R,p.W,p.H):null,W=f?f.W*f.k:p.W,H=f?f.H*f.k:p.H,z=Math.min((m.b-24*m.d)/W,(m.h-24*m.d)/H);
+    let o=this.fotofertig(G,z);if(this.s.puzzle) o=puzzle(o,this.s.puzzle,{leer:!R});
     let e=o;if(R) try{e=rahme(o,R,{leer:true})}catch(x){if(!this.rahmenfehler) this.rufe.fehler('Der Rahmen klappt auf diesem Gerät nicht.',x);this.rahmenfehler=true}
     if(this.c.width!==m.b||this.c.height!==m.h){this.c.width=m.b;this.c.height=m.h}const x=this.x,X=(m.b-e.width)/2,Y=(m.h-e.height)/2;x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,m.b,m.h);x.drawImage(e,X,Y);this.V={x:0,y:0,w:1,h:1,b:m.b,h2:m.h,d:m.d};this.B=m.b;this.H=m.h;this.griffe=[];
     clearTimeout(this.hz);this.hz=setTimeout(()=>this.histogramm(),60);if(!R) return;
@@ -76,7 +89,7 @@ export class Labor{
   get F(){return form(this.s.form,this.w.w,this.w.h)}
   ausQuelle(x,y){return this.anzeige(punkt(umkehr(this.G.m),...this.F.her(x,y)))}
   histogramm(){
-    if(!this.G) return;const c=$('#histogramm');if(!c.offsetParent) return;const t=this.ht??=document.createElement('canvas');t.width=200;t.height=150;const y=t.getContext('2d',{willReadFrequently:true});y.clearRect(0,0,200,150);y.drawImage(this.hinten||this.reiter==='rahmen'?this.c:this.w.c,0,0,200,150);
+    if(!this.G) return;const c=$('#histogramm');if(!c.offsetParent) return;const t=this.ht??=document.createElement('canvas');t.width=200;t.height=150;const y=t.getContext('2d',{willReadFrequently:true});y.clearRect(0,0,200,150);y.drawImage(this.hinten||this.reiter==='rahmen'||this.reiter==='allerlei'?this.c:this.w.c,0,0,200,150);
     const d=y.getImageData(0,0,200,150).data,h=[0,1,2].map(()=>new Float32Array(128));for(let i=0;i<d.length;i+=4) if(d[i+3]>250) for(let k=0;k<3;k++) h[k][d[i+k]>>1]++;
     const g=c.getContext('2d');g.globalCompositeOperation='source-over';g.clearRect(0,0,256,70);g.globalCompositeOperation='lighter';const mx=Math.max(1,...h.map(a=>[...a].slice(2,126).sort((p,q)=>q-p)[3]));
     h.forEach((a,k)=>{g.fillStyle=['#a33','#383','#35a'][k];g.beginPath();g.moveTo(0,70);a.forEach((v,i)=>g.lineTo(i*2+1,70-Math.min(1,v/mx)*64));g.lineTo(256,70);g.fill()});
@@ -110,7 +123,7 @@ export class Labor{
     const px=e=>{const r=c.getBoundingClientRect();return [(e.clientX-r.left)/r.width*c.width,(e.clientY-r.top)/r.height*c.height]};
     c.addEventListener('pointerdown',e=>{if(!this.bereit||!this.V) return;e.preventDefault();document.activeElement?.blur?.();c.setPointerCapture(e.pointerId);finger.set(e.pointerId,[e.clientX,e.clientY]);
       if(finger.size===2){if(zug?.abbruch) zug.abbruch();zug=null;alt=this.zwei(finger);return} if(finger.size>2) return;
-      const jetzt=performance.now();if(jetzt-tip<300&&!['masken','retusche','ebenen','schnitt','rahmen'].includes(this.reiter)){const a=this.aufBild(e);this.zoom=this.zoom>1.01?1:Math.max(2,this.einsZuEins());this.m=a;this.mal();tip=0;return}tip=jetzt;
+      const jetzt=performance.now();if(jetzt-tip<300&&!['masken','retusche','ebenen','schnitt','rahmen','allerlei'].includes(this.reiter)){const a=this.aufBild(e);this.zoom=this.zoom>1.01?1:Math.max(2,this.einsZuEins());this.m=a;this.mal();tip=0;return}tip=jetzt;
       zug=this.greif(e,px(e))});
     c.addEventListener('pointermove',e=>{this.zeigt=px(e);if(finger.has(e.pointerId)) finger.set(e.pointerId,[e.clientX,e.clientY]);
       if(finger.size===2&&alt){const n=this.zwei(finger),r=c.getBoundingClientRect(),z=this.zoom;const vorher=[this.V.x+(alt.x-r.left)/r.width*this.V.w,this.V.y+(alt.y-r.top)/r.height*this.V.h];
@@ -129,6 +142,11 @@ export class Labor{
     const q=e=>this.F.hin(...punkt(this.G.m,...this.aufBild(e)));
     if(this.reiter==='schnitt'){const r0=this.schnittRect(),innen=a0[0]>r0.x&&a0[0]<r0.x+r0.w&&a0[1]>r0.y&&a0[1]<r0.y+r0.h;if(!g&&!innen) return null;
       return {abbruch,zieh:e=>{const a=this.aufBild(e),dx=a[0]-a0[0],dy=a[1]-a0[1];if(g) this.zieheEcke(r0,g.was,dx,dy);else{for(const [x,y] of [[dx,dy],[dx,0],[0,dy]]) if(this.setzeSchnitt({...r0,x:r0.x+x,y:r0.y+y})) break}}}}
+    if(this.reiter==='allerlei'){const P=s.puzzle,q=this.pz;if(!P||!q) return null;const t=treffer(P,q.B,q.H,p[0]-q.X,p[1]-q.Y);if(!t){if(this.teil>=0){this.teil=-1;this.panel()}return null}
+      const T=puzzleteile(P,q.B,q.H),heim=T.l[t.i];let l=t.lose>=0?P.lose[t.lose]:null,weit=false;const x0=l?l.x:heim.x/q.B,y0=l?l.y:heim.y/q.H,M=puzzlemass(P,q.B,q.H);this.schiebt=true;
+      const fertig=()=>{this.schiebt=false};return {abbruch:()=>{fertig();abbruch()},zieh:(_,n)=>{const dx=n[0]-p[0],dy=n[1]-p[1];if(!weit&&Math.hypot(dx,dy)<7*this.V.d) return;weit=true;if(l) P.lose.splice(P.lose.indexOf(l),1);else l={i:t.i,x:x0,y:y0,w:0};P.lose.push(l);this.teil=t.i;
+          const halb=Math.max(T.w,T.h)*.72,ux=Math.max(0,M.m-halb)/q.B,uy=Math.max(0,M.m-halb)/q.H;l.x=klemm(x0+dx/q.B,-ux,1+ux);l.y=klemm(y0+dy/q.H,-uy,1+uy)},
+        ende:()=>{fertig();if(weit&&Math.hypot(l.x*q.B-heim.x,l.y*q.H-heim.y)<Math.min(T.w,T.h)*.28){P.lose.splice(P.lose.indexOf(l),1);this.teil=-1}else if(!weit) this.teil=l?(this.teil===t.i?-1:t.i):-1;this.panel()}}}
     if(this.reiter==='rahmen'){const R=s.rahmen;if(!R||!g) return null;const n=g.was,e0=R.ecken[n],i=n%2?1:-1,j=n<2?-1:1;return {abbruch,zieh:(_,q)=>{R.ecken[n]=Math.round(klemm(e0+((p[0]-q[0])*i+(p[1]-q[1])*j)*.7071/this.rk*330,0,100))},ende:()=>this.panel()}}
     if(this.reiter==='masken'||this.reiter==='ebenen'&&this.motivAn){const M=this.reiter==='masken'?s.masken[this.wahl.maske]:s.motiv||{art:'ki',neu:true};
       if(M&&(this.pipette||M.art==='ki'&&!this.malt(M))){let weit=false;const pan=this.schwenk(e);return {zieh:n=>{if(Math.hypot(n.clientX-e.clientX,n.clientY-e.clientY)>9) weit=true;if(weit) pan?.zieh(n)},ende:()=>{if(!weit) this.pipette?this.nimmFarbe(M,q0):this.tippeAn(M,q0)}}}
@@ -228,7 +246,7 @@ export class Labor{
   reihe(...k){return el('div',{className:'knoepfe'},...k)}
   waehl(opt,wert,f,name){const s=el('select',{'aria-label':name});for(const [v,t] of opt) s.append(el('option',{value:v,textContent:t}));s.value=wert;s.onchange=()=>f(s.value);return s}
   panel(){
-    const p=$('#regler'),y=this.altReiter===this.reiter?p.scrollTop:0;this.altReiter=this.reiter;this.winkelAb=null;this.formAb=undefined;[...$('#reiter').children].forEach((b,i)=>b.setAttribute('aria-pressed',['licht','farbe','detail','schnitt','masken','retusche','ebenen','rahmen','info'][i]===this.reiter));
+    const p=$('#regler'),y=this.altReiter===this.reiter?p.scrollTop:0;this.altReiter=this.reiter;this.winkelAb=null;this.formAb=undefined;[...$('#reiter').children].forEach((b,i)=>b.setAttribute('aria-pressed',['licht','farbe','detail','schnitt','masken','retusche','ebenen','rahmen','allerlei','info'][i]===this.reiter));
     this.knoepfe();p.replaceChildren(...this['p_'+this.reiter]().filter(Boolean));p.scrollTop=y;this.mal();
   }
   p_licht(){
@@ -327,6 +345,20 @@ export class Labor{
     if(this.s.motiv){r.push(this.kopf('Freigestelltes Motiv'),this.reihe(this.knopf('Anderes Motiv antippen',()=>this.waehleMotiv(),{an:!!(this.motivAn&&this.kimodus==='nur')}),...fertig,this.knopf('Motiv verbessern',()=>{const an=this.motivAn&&this.kimodus!=='nur';this.motivAn=!an;if(this.kimodus==='nur') this.kimodus='dazu';this.panel()},{an:!!(this.motivAn&&this.kimodus!=='nur')})));
       if(this.motivAn&&this.kimodus!=='nur'){r.push(el('p',{className:'klein',textContent:'Rot ist, was vorn bleibt. Mit „Weg tippen“ nimmst du Störendes heraus, Reste gehen mit „Radieren“. Zum Verschieben der Ebenen danach wieder ausschalten.'}),this.reihe(...[['dazu','Dazu tippen'],['weg','Weg tippen'],['malen','Malen'],['radieren','Radieren']].map(([k,t])=>this.knopf(t,()=>{this.kimodus=k;this.panel()},{an:this.kimodus===k}))));
         if(this.malt(this.s.motiv)) r.push(this.schieber('Pinselgröße',this.pinsel.r*100,.5,30,.1,5,v=>this.pinsel.r=v/100),this.schieber('Weiche Kante',this.pinsel.weich*100,0,100,1,60,v=>this.pinsel.weich=v/100))}}
+    return r;
+  }
+  p_allerlei(){
+    const P=this.s.puzzle,r=[this.kopf('Puzzle',P?()=>{this.s.puzzle=null;this.teil=-1}:null)];
+    if(!P) return [...r,el('p',{className:'klein',textContent:'Zerlegt das Foto in Puzzleteile. Einzelne kannst du herausnehmen und daneben ablegen, das Bild bekommt dafür rundherum Platz.'}),this.reihe(this.knopf('Puzzle machen',()=>{this.s.puzzle=neuesPuzzle();this.teil=-1;this.fest();this.panel()}))];
+    const G=this.bereit?geometrie(this.s.crop,this.w.w,this.w.h,this.foto.drehung):null,T=G?puzzleteile(P,G.w,G.h):null,l=P.lose.find(t=>t.i===this.teil);
+    const zahl=el('p',{className:'klein',textContent:T?`${T.l.length} Teile (${T.c} × ${T.r})${P.lose.length?`, ${P.lose.length} herausgenommen`:''}.`:''});
+    r.push(el('p',{className:'klein',textContent:'Zieh ein Teil im Bild heraus und leg es ab, wo du willst. Nah an seinem Platz rastet es wieder ein.'}),
+      this.schieber('Anzahl der Teile',P.teile,6,500,1,48,v=>{if(v===P.teile) return;P.teile=Math.round(v);P.lose=[];this.teil=-1;if(G){const t=puzzleteile(P,G.w,G.h);zahl.textContent=`${t.l.length} Teile (${t.c} × ${t.r}).`}},{fertig:()=>this.panel()}),zahl);
+    if(l) r.push(this.kopf('Gewähltes Teil'),this.schieber('Drehung',l.w||0,-180,180,1,0,v=>l.w=v),this.reihe(this.knopf('Zurücklegen',()=>{P.lose.splice(P.lose.indexOf(l),1);this.teil=-1;this.fest();this.panel()})));
+    r.push(this.kopf('Teile herausnehmen'),this.reihe(...[1,5,10].map(n=>this.knopf(n===1?'Eins zufällig':`${n} zufällig`,()=>{if(!G) return;streue(P,G.w,G.h,n);this.teil=-1;this.fest();this.panel()})),...(P.lose.length?[this.knopf('Alle zurücklegen',()=>{P.lose=[];this.teil=-1;this.fest();this.panel()})]:[])),
+      this.kopf('Aussehen'),this.schieber('Platz rundherum',P.rand,0,100,1,25,v=>P.rand=v),this.schieber('Kanten der Teile',P.fuge,0,100,1,50,v=>P.fuge=v));
+    const f=el('input',{type:'color',value:P.farbe,'aria-label':'Farbe des Untergrunds'});f.oninput=()=>{P.farbe=f.value;this.mal()};f.onchange=()=>this.fest();
+    r.push(this.reihe(this.waehl(Object.entries(GRUND),P.grund,x=>{P.grund=x;this.fest();this.panel()},'Untergrund'),...(P.grund==='farbe'?[f]:[])),this.reihe(this.knopf('Teile anders schneiden',()=>{P.saat=P.saat%97+1;this.fest();this.mal()})));
     return r;
   }
   rahmenregler(R,ebene){ // gleiche Regler für das ganze Foto und für eingefügte Bilder
