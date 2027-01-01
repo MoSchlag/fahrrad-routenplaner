@@ -101,6 +101,8 @@ export async function infos(f){
       const x=s.indexOf('<x:xmpmeta'); if(x>0) info.xmp=new TextDecoder().decode(b.subarray(x));
       // CMT2 ist ein eigenes Verzeichnis mit den Aufnahmedaten
     }
+    // kleines Vorschaubild aus dem Kopf der Datei, meist 160 Punkte breit; kostet keinen weiteren Zugriff
+    if(k[0]===0xff&&k[1]===0xd8){const m=info.bilder.find(x=>x[1]>900&&x[1]<60000);if(m){const b=await l.bytes(...m);if(b[0]===0xff&&b[1]===0xd8&&b.length===m[1]) info.mini=b.slice().buffer}}
   }catch(e){console.warn('Aufnahmedaten nicht lesbar',f.name,e)}
   return info;
 }

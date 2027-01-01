@@ -1,6 +1,6 @@
 import {lies,schreibe,neu,ZAHLEN,WIRKUNG} from './xmp.js';
-import {RAW,istFoto,infos,vorschau,bitmap,rohdaten,exifBlock} from './datei.js';
-import {Werkbank,geometrie,legeEbenen,hatHinter} from './entwickeln.js';
+import {RAW,istFoto,infos,vorschau,bitmap,ungedreht,rohdaten,exifBlock} from './datei.js';
+import {Werkbank,geometrie,legeEbenen,hatHinter,umkehr} from './entwickeln.js';
 import {fertige,gesamtfaktor,hatSchluss,brauchtMotiv} from './allerlei.js';
 import {Labor,$,el,kopie} from './werkzeuge.js';
 import {STILE} from './stile.js';
@@ -23,6 +23,9 @@ const satz=f=>Object.fromEntries(FELDER.map(k=>[k,f[k]]));
 const merke=f=>sp.setze('fotos',f.key,satz(f)).catch(e=>fehler('Speichern klappt nicht.',e));
 // ez: Zeitpunkt der letzten eigenen Bearbeitung, danach richtet sich der Abgleich
 const stempel=f=>f.eigen?f.ez||f.zeit||1:0;
+// beim Einlesen vieler Fotos gesammelt schreiben
+const stapelF=new Map(),stapelM=new Map();let stapelUhr=0;
+function merkeSpaeter(f,mini){stapelF.set(f.key,f);if(mini) stapelM.set('mini|'+f.key,mini);stapelUhr||=setTimeout(async()=>{stapelUhr=0;const a=[...stapelF.values()].filter(f=>fotos.get(f.key)===f).map(f=>[f.key,satz(f)]),b=[...stapelM];stapelF.clear();stapelM.clear();try{await sp.viele('fotos',a);if(b.length) await sp.viele('bilder',b)}catch(e){fehler('Speichern klappt nicht.',e)}},300)}
 function geaendert(f){f.zeit=Date.now();f.ez=Math.max(f.zeit,stempel(f)+1);f.eigen=true;f.hat=veraendert(f.settings);clearTimeout(f.mz);f.mz=setTimeout(()=>{merke(f);abgleich.fotos([paket(f)])},250);f.alt=true;if($('#labor').hidden) erneuere(f)}
 
 // ---- Fotos aufnehmen
@@ -52,18 +55,18 @@ function beiwerk(f){const o=teil(f.pfad||f.name)+'/';return xmpDateien.get((o+f.
 let rawNamen=null;const paarRaw=f=>{rawNamen??=new Set([...fotos.values()].filter(x=>x.raw).map(x=>ohne(x.pfad||x.name).toLowerCase()));return rawNamen.has(ohne(f.pfad||f.name).toLowerCase())};
 // erst sichtbare Fotos, dann der Rest im Hintergrund
 const schlange=[];let laeuft=0,zaehl=0;
-function pumpe(){while(laeuft<3&&schlange.length){laeuft++;lese(schlange.shift()).catch(e=>console.warn(e)).finally(()=>{laeuft--;if(!schlange.length&&!laeuft){rawNamen=null;zeige()}else if(++zaehl%60===0) $('#anzahl').textContent=`liest ${schlange.length} …`;pumpe()})}}
+function pumpe(){while(laeuft<8&&schlange.length){laeuft++;lese(schlange.shift()).catch(e=>console.warn(e)).finally(()=>{laeuft--;if(!schlange.length&&!laeuft){rawNamen=null;zeige()}else if(++zaehl%60===0) $('#anzahl').textContent=`liest ${schlange.length} …`;pumpe()})}}
 async function lese(f){
   const b=beiwerk(f),neuer=b&&b.file.lastModified>(f.zeit||0);if(f.gelesen&&!neuer) return;
   const d=f.gelesen?null:await datei(f),i=d?await infos(d):null;
-  if(i){const {bilder,xmp,drehOrt,exifOrt,...k}=i;f.info=k;f.drehung=i.drehung>=1&&i.drehung<=8?i.drehung:1;f.datum=i.datum||'';}
+  if(i){const {bilder,xmp,drehOrt,exifOrt,mini,...k}=i;f.info=k;f.drehung=i.drehung>=1&&i.drehung<=8?i.drehung:1;f.datum=i.datum||'';}
   const text=b&&!(f.eigen&&!neuer)?await b.file.text():null;
   for(const t of [i?.xmp,text]){const x=t&&lies(t);if(!x) continue;
     if(f.eigen&&f.hat&&!confirmNeu(f)) break;
     if(t===text||x.hat||!f.hat){f.settings=x.settings;f.hat=x.hat;f.fehlt=x.fehlt;f.ausLr=x.hat} if(x.sterne!==null){f.sterne=Math.max(0,x.sterne);f.flagge=x.sterne===-1?-1:f.flagge}
     f.farbe=x.farbe||f.farbe;if(x.woerter.length) f.woerter=x.woerter;if(x.drehung>=1&&x.drehung<=8) f.drehung=x.drehung;if(x.datum&&!f.datum) f.datum=x.datum.replace(/-/g,':').replace('T',' ').slice(0,19)}
   if(!f.datum&&d) f.datum=new Date(d.lastModified-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,19).replace(/-/g,':').replace('T',' ');
-  f.gelesen=true;f.zeit=Math.max(f.zeit||0,b?b.file.lastModified:1);f.alt=true;if(f.lokal&&!f.dir&&!f.ausOrdner) f.file=null;await merke(f);erneuere(f);
+  f.gelesen=true;f.zeit=Math.max(f.zeit||0,b?b.file.lastModified:1);f.alt=true;if(f.lokal&&!f.dir&&!f.ausOrdner) f.file=null;merkeSpaeter(f,i?.mini);erneuere(f);
 }
 // eigene Bearbeitung geht vor einer später geänderten Lightroom-Datei, der Hinweis steht unter „Info“
 function confirmNeu(f){f.neuerXmp=true;return false}
@@ -72,9 +75,12 @@ async function ausOrdner(h,pfad='',aus=[]){
   melde(`${aus.length} Dateien gefunden …`);for(const k of kinder) await ausOrdner(k,pfad+k.name+'/',aus);return aus;
 }
 async function merkeOrdner(h){const l=[h];for(const o of ordnerAlle) if(!await o.isSameEntry(h).catch(()=>false)) l.push(o);ordnerAlle=l.slice(0,6);sp.setze('sonst','ordnerAlle',ordnerAlle).catch(()=>{})}
+const warteXmp=[];
 async function ladeOrdner(h){
-  const l=await ausOrdner(h,h.name+'/');for(let i=0;i<l.length;i+=24) await Promise.all(l.slice(i,i+24).map(async e=>{try{e.file=await e.h.getFile()}catch{}}));
-  for(const e of l) e.wurzel=h;nimm(l.filter(e=>e.file));await merkeOrdner(h);hinweis();
+  // in Portionen aufnehmen, dann erscheinen die ersten Bilder sofort; Zusatzdateien und RAW zuerst, damit die Zuordnung stimmt
+  const l=await ausOrdner(h,h.name+'/'),rang=e=>/\.xmp$/i.test(e.h.name)?0:RAW.test(e.h.name)?1:2;l.sort((a,b)=>rang(a)-rang(b));let da0=0;
+  for(let i=0;i<l.length;i+=250){const t=l.slice(i,i+250);await Promise.all(t.map(async e=>{try{e.file=await e.h.getFile();e.wurzel=h}catch{}}));const g=t.filter(e=>e.file);if(g.some(e=>istFoto(e.file.name))||i+250>=l.length&&!da0){nimm([...warteXmp,...g]);warteXmp.length=0;da0+=g.length}else warteXmp.push(...g);if(l.length>250) melde(`${Math.min(l.length,i+250)} von ${l.length} Dateien …`)}
+  await merkeOrdner(h);hinweis();
 }
 $('#ordnerknopf').onclick=async()=>{
   if(!window.showDirectoryPicker){$('#ordnerwahl').click();return}
@@ -103,22 +109,40 @@ const waechter=new IntersectionObserver(es=>{for(const e of es){const f=fotos.ge
 function kachel(f){const b=el('button',{className:'foto','data-k':f.key,title:f.name});b.append(f.url?el('img',{src:f.url,alt:'',draggable:false}):el('span',{className:'ph',textContent:f.ohneBild?'Keine Vorschau':''}),el('small',{},el('i'),el('span',{textContent:f.name}),f.lokal&&!f.nas?el('em',{textContent:f.post?'wartet':'nur hier',title:f.post?'Wird gesendet, sobald das andere Gerät erreichbar ist':'Nur in der Werkstatt gespeichert, noch nicht auf dem NAS'}):'',el('b',{textContent:'★'.repeat(f.sterne)})));klassen(f,b);waechter.observe(b);return b}
 const klassen=(f,b)=>{const fa=FARBMARKEN.find(x=>x[0]===farbmarke(f)),i=b.querySelector('small i');i.hidden=!fa;if(fa) i.style.setProperty('--f',fa[2]);b.classList.toggle('gut',f.flagge>0);b.classList.toggle('weg',f.flagge<0);b.classList.toggle('hat',!!f.hat);b.classList.toggle('an',auswahl.has(f.key));b.setAttribute('aria-label',`${f.name}${f.sterne?`, ${f.sterne} Sterne`:''}${f.hat?', bearbeitet':''}${farbmarke(f)?', '+farbwort(farbmarke(f)):''}${auswahl.has(f.key)?', ausgewählt':''}`)};
 function erneuere(f){if(f.k?.isConnected){klassen(f,f.k);f.k.querySelector('small b').textContent='★'.repeat(f.sterne);if(f.sichtbar) bildchen(f)}}
-// Vorschaubild: ungedrehte Grundlage aus dem Speicher, Einstellungen frisch gerechnet
-let bildkette=Promise.resolve();
-function bildchen(f){if(f.url&&!f.alt||f.inArbeit||f.ohneBild) return;f.inArbeit=true;bildkette=bildkette.then(async()=>{try{if(f.sichtbar||f.erzwinge) await machBildchen(f)}catch(e){console.warn(f.name,e);if(da(f)) f.ohneBild=true;const p=f.k?.querySelector('.ph');if(p&&da(f)) p.textContent='Keine Vorschau'}finally{f.inArbeit=false}})}
+// Vorschaubilder: mehrere zugleich, nur was gerade zu sehen ist; erst das grobe Bild aus dem Dateikopf, dann das feine
+const wunsch=new Set();let baut=0;
+function bildchen(f){if(f.url&&!f.alt&&!f.grob||f.inArbeit||f.ohneBild) return;wunsch.add(f);baue()}
+function baue(){
+  while(baut<4&&wunsch.size){
+    let w=null;for(const f of wunsch){if(!f.sichtbar){wunsch.delete(f);continue}if(!w||!f.url&&w.url) w=f;if(!w.url) break}if(!w) return;
+    const f=w;wunsch.delete(f);baut++;f.inArbeit=true;
+    machBildchen(f).catch(e=>{console.warn(f.name,e);if(da(f)&&!f.grob) f.ohneBild=true;f.grob=false;const p=f.k?.querySelector('.ph');if(p&&da(f)) p.textContent='Keine Vorschau'}).finally(()=>{baut--;f.inArbeit=false;if((f.alt||f.grob)&&f.sichtbar) bildchen(f);baue()});
+  }
+}
 async function grundlage(f){
   const g=await sp.hole('bilder',f.key);if(g) return new Blob([g],{type:'image/jpeg'});if(!da(f)) return null;
-  const d=await datei(f),b=await vorschau(d,await infos(d));if(!b) throw new Error('keine Vorschau');const q=await bitmap(b),z=Math.min(1,640/Math.max(q.width,q.height)),c=el('canvas',{width:Math.max(1,Math.round(q.width*z)),height:Math.max(1,Math.round(q.height*z))}),x=c.getContext('2d');x.imageSmoothingQuality='high';x.drawImage(q,0,0,c.width,c.height);q.close?.();
+  const d=await datei(f),n=f.info||{};let q=null;
+  // JPEG gleich beim Lesen verkleinern, das spart Zeit und Speicher
+  if(/\.jpe?g$/i.test(f.name)&&n.w&&n.h) try{const z=Math.min(1,640/Math.max(n.w,n.h)),b=n.drehung>1?await ungedreht(d):d;q=await createImageBitmap(b,{resizeWidth:Math.max(1,Math.round(n.w*z)),resizeHeight:Math.max(1,Math.round(n.h*z)),resizeQuality:'high'});if(Math.abs(q.width/q.height-n.w/n.h)>.03*n.w/n.h){q.close();q=null}}catch{q=null}
+  if(!q){const b=await vorschau(d,RAW.test(f.name)?await infos(d):null);if(!b) throw new Error('keine Vorschau');q=await bitmap(b)}
+  const z=Math.min(1,640/Math.max(q.width,q.height)),c=el('canvas',{width:Math.max(1,Math.round(q.width*z)),height:Math.max(1,Math.round(q.height*z))}),x=c.getContext('2d');x.imageSmoothingQuality='high';x.drawImage(q,0,0,c.width,c.height);q.close?.();
   const j=await new Promise(r=>c.toBlob(r,'image/jpeg',.85));await sp.setze('bilder',f.key,await j.arrayBuffer()).catch(()=>{});return j;
 }
+// grobes Bild aus dem Dateikopf, schwarze Balken abgeschnitten
+async function mini(f){const a=await sp.hole('bilder','mini|'+f.key).catch(()=>null)||stapelM.get('mini|'+f.key);if(!a) return null;const q=await createImageBitmap(new Blob([a],{type:'image/jpeg'})),n=f.info||{},v=n.w&&n.h?n.w/n.h:q.width/q.height,b=Math.min(q.width,q.height*v),h=Math.min(q.height,q.width/v);if(b>q.width*.985&&h>q.height*.985) return q;const c=el('canvas',{width:Math.round(b),height:Math.round(h)});c.getContext('2d').drawImage(q,(q.width-b)/2,(q.height-h)/2,b,h,0,0,c.width,c.height);q.close();return c}
+// unbearbeitete Fotos nur drehen, das geht ohne Entwicklung
+function schlicht(f,q,max){const G=geometrie(null,q.width,q.height,f.drehung),z=Math.min(1,max/Math.max(G.w,G.h)),c=el('canvas',{width:Math.max(1,Math.round(G.w*z)),height:Math.max(1,Math.round(G.h*z))}),x=c.getContext('2d');x.imageSmoothingQuality='high';x.scale(c.width,c.height);const [a,b,,d,e,,u,v]=umkehr(G.m);x.transform(a,b,d,e,u,v);x.drawImage(q,0,0,1,1);q.close?.();return c}
 // Foto mit seinen Einstellungen fertig gerechnet, höchstens max Pixel lang
 async function entwickelt(f,q,max){
   const S=f.settings,ebenen=await ebenenbilder(f);klein??=new Werkbank();klein.lade(q);const G=geometrie(S.crop,q.width,q.height,f.drehung);max/=gesamtfaktor(S,G.w,G.h);const z=Math.min(1,max/Math.max(G.w,G.h)),b=Math.max(1,Math.round(G.w*z)),h=Math.max(1,Math.round(G.h*z));
   klein.zeichne(f.settings,{breite:b,hoehe:h,dreh:f.drehung});const c=el('canvas',{width:b,height:h}),x=c.getContext('2d');x.drawImage(klein.c,0,0);if(hatHinter(S)){legeEbenen(x,S,ebenen,b,h,'hinten');klein.zeichne(S,{breite:b,hoehe:h,dreh:f.drehung,frei:1});x.drawImage(klein.c,0,0)}legeEbenen(x,S,ebenen,b,h,'vorn');let motiv;if(brauchtMotiv(S)){klein.zeichne(S,{breite:b,hoehe:h,dreh:f.drehung,frei:1});motiv=el('canvas',{width:b,height:h});motiv.getContext('2d').drawImage(klein.c,0,0)}q.close?.();return fertige(c,S,{bilder:ebenen,motiv});
 }
 async function machBildchen(f){
-  const g=await grundlage(f);if(!g){abgleich.will([['bilder',f.key]]);return}const c=await entwickelt(f,await createImageBitmap(g),440);
-  const j=await new Promise(r=>c.toBlob(r,'image/jpeg',.85));if(f.url) URL.revokeObjectURL(f.url);f.url=URL.createObjectURL(j);f.alt=false;const a=f.k?.querySelector('img,.ph');a?.replaceWith(el('img',{src:f.url,alt:'',draggable:false}));
+  const fertig=await sp.hole('bilder',f.key)||null,erst=!fertig&&!f.url;let q=null;f.alt=false;
+  if(erst||!fertig&&!da(f)) q=await mini(f);const grob=!!q;
+  if(!q){const g=fertig?new Blob([fertig],{type:'image/jpeg'}):await grundlage(f);if(!g){abgleich.will([['bilder',f.key]]);f.grob=false;return}q=await createImageBitmap(g)}
+  const c=f.hat||veraendert(f.settings)?await entwickelt(f,q,440):schlicht(f,q,440),j=await new Promise(r=>c.toBlob(r,'image/jpeg',.85));if(f.url) URL.revokeObjectURL(f.url);f.url=URL.createObjectURL(j);f.grob=grob&&da(f);if(grob&&!da(f)) abgleich.will([['bilder',f.key]]);
+  const a=f.k?.querySelector('img,.ph');a?.replaceWith(el('img',{src:f.url,alt:'',draggable:false}));
 }
 $('#raster').onclick=e=>{const b=e.target.closest('.foto');if(!b) return;const f=fotos.get(b.dataset.k);
   if(waehlen||e.metaKey||e.ctrlKey||e.shiftKey){if(!waehlen) setzeWaehlen(true);if(e.shiftKey&&anker){const i=liste.indexOf(anker),j=liste.indexOf(f);for(const x of liste.slice(Math.min(i,j),Math.max(i,j)+1)) auswahl.add(x.key)}else auswahl.has(f.key)?auswahl.delete(f.key):auswahl.add(f.key);anker=f;for(const x of liste) if(x.k?.isConnected) klassen(x,x.k);sammel()}
@@ -136,7 +160,7 @@ $('#sammel').onclick=e=>{const s=e.target.dataset.s,f=[...auswahl].map(k=>fotos.
   if(s==='sterne') dialog('Bewerten',d=>d.append(stapel(...[5,4,3,2,1,0].map(n=>[n?'★'.repeat(n):'Keine Sterne',()=>{for(const x of f){x.sterne=n;geaendert(x)}zeige()}]))));
   if(s==='woerter') dialog('Stichwörter hinzufügen',d=>{const i=el('input',{type:'text',className:'voll',placeholder:'Urlaub, Familie, 2024'});d.append(i,stapel(['Hinzufügen',()=>{const w=i.value.split(',').map(t=>t.trim()).filter(Boolean);for(const x of f){x.woerter=[...new Set([...x.woerter,...w])];geaendert(x)}zeige()},'go']))});
   if(s==='export') exportDialog(f);if(s==='xmp') xmpSichern(f);if(s==='kopieren') werkstatt.menue(f);
-  if(s==='raus') dialog('Aus der Liste nehmen?',d=>d.append(el('p',{textContent:`${f.length===1?'Ein Foto verschwindet':f.length+' Fotos verschwinden'} aus dieser App, zusammen mit den hier gemachten Einstellungen.${f.some(x=>!x.lokal)?' Dateien in Ordnern und auf dem NAS bleiben, wo sie sind.':''}`}),f.some(x=>x.lokal)?el('p',{className:'warn',textContent:(n=>n?`Achtung: ${n===1?'Ein Foto liegt':n+' Fotos liegen'} nach Kenntnis der App nur in der Werkstatt. ${n===1?'Es wird':'Sie werden'} dabei gelöscht.`:'Die Kopien in der Werkstatt werden dabei gelöscht.')(f.filter(x=>x.lokal&&!x.nas).length)}):'',stapel(['Aus der Liste nehmen',async()=>{for(const x of f){clearTimeout(x.mz);fotos.delete(x.key);entfernt.set(x.key,Date.now());await sp.weg('fotos',x.key);await sp.weg('bilder',x.key);if(x.lokal) await sp.weg('original',x.lokal)}merkeEntfernt();setzeWaehlen(false);ordnerliste();zeige()}])))};
+  if(s==='raus') dialog('Aus der Liste nehmen?',d=>d.append(el('p',{textContent:`${f.length===1?'Ein Foto verschwindet':f.length+' Fotos verschwinden'} aus dieser App, zusammen mit den hier gemachten Einstellungen.${f.some(x=>!x.lokal)?' Dateien in Ordnern und auf dem NAS bleiben, wo sie sind.':''}`}),f.some(x=>x.lokal)?el('p',{className:'warn',textContent:(n=>n?`Achtung: ${n===1?'Ein Foto liegt':n+' Fotos liegen'} nach Kenntnis der App nur in der Werkstatt. ${n===1?'Es wird':'Sie werden'} dabei gelöscht.`:'Die Kopien in der Werkstatt werden dabei gelöscht.')(f.filter(x=>x.lokal&&!x.nas).length)}):'',stapel(['Aus der Liste nehmen',async()=>{for(const x of f){clearTimeout(x.mz);fotos.delete(x.key);entfernt.set(x.key,Date.now());await sp.weg('fotos',x.key);await sp.weg('bilder',x.key);await sp.weg('bilder','mini|'+x.key);if(x.lokal) await sp.weg('original',x.lokal)}merkeEntfernt();setzeWaehlen(false);ordnerliste();zeige()}])))};
 $('#ffarbe').append(el('option',{value:'',textContent:'Alle Farben'}),...FARBMARKEN.map(([k,t])=>el('option',{value:k,textContent:t})));
 for(const q of ['#fsterne','#fstatus','#fordner','#sortieren','#ffarbe']) $(q).onchange=zeige;let su;$('#suche').oninput=()=>{clearTimeout(su);su=setTimeout(zeige,200)};
 

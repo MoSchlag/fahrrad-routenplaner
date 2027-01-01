@@ -119,3 +119,10 @@ Pinsel-, KI- und zusammengesetzte Masken, Bereichsreparatur, Objektivprofile, Pe
 4. Freistellen, Ebenenmasken, PSD öffnen.
 5. Objektivprofile (Verzeichnung, Randabschattung und Farbsäume automatisch nach Objektiv).
 Vereinbarte Reihenfolge der Ausbaupakete: Ordnen (fertig), Zeigen (fertig), bessere Masken (fertig), gerade Linien (fertig).
+
+## Große Ordner (gewünscht: mit 1400 Hochzeitsfotos flott)
+
+- Das grobe Vorschaubild kommt aus dem Kopf der Datei (gespeichert als `mini|…`), das feine folgt nur für Fotos, die gerade zu sehen sind. Bis zu 4 Vorschaubilder und 8 Dateien zugleich.
+- Unbearbeitete Fotos werden für die Übersicht nur gedreht, nicht entwickelt. JPEG werden gleich beim Öffnen verkleinert.
+- Ordner werden in Portionen zu 250 Dateien aufgenommen, `.xmp` und RAW immer zuerst, sonst stimmt die Zuordnung nicht.
+- Beim Einlesen wird gesammelt gespeichert (`merkeSpaeter`).
