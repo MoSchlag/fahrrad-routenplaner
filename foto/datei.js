@@ -1,6 +1,6 @@
 // Fotodateien lesen: Aufnahmedaten, eingebettetes XMP, Vorschaubild. Liest vom NAS nur die nötigen Stücke.
 export const RAW=/\.(dng|cr2|cr3|crw|nef|nrw|arw|srf|sr2|orf|rw2|raf|pef|srw|rwl|3fr|iiq|x3f|erf|mrw|kdc|dcr|gpr)$/i;
-export const BILD=/\.(jpe?g|png|webp|heic|heif|tiff?|avif)$/i;
+export const BILD=/\.(jpe?g|png|webp|heic|heif|tiff?|psd|psb|avif)$/i;
 export const istFoto=n=>!/^\._/.test(n)&&(RAW.test(n)||BILD.test(n));
 
 class Leser{
@@ -90,6 +90,12 @@ async function suche(l){
   }
   return bester;
 }
+// Photoshop: Aufnahmedaten und Lightroom-Angaben stehen in den „Bildressourcen“
+async function psd(l,info){
+  const v=async(o,n)=>new DataView((await l.bytes(o,n)).buffer),k=await v(0,30);let p=30+k.getUint32(26);const ende=p+4+(await v(p,4)).getUint32(0);p+=4;
+  for(let i=0;p+12<ende&&i<200;i++){const b=await v(p,8);if(b.getUint32(0)!==0x3842494d) break;const id=b.getUint16(4),n=b.getUint8(6)+1,a=p+6+n+(n&1),len=(await v(a,4)).getUint32(0);if(id===1058) await tiff(l,a+4,info);if(id===1060) info.xmp=new TextDecoder().decode(await l.bytes(a+4,len));p=a+4+len+(len&1)}
+  info.tw=k.getUint32(18);info.th=k.getUint32(14);info.drehung=1;
+}
 // Maße eines gewöhnlichen JPEG an dieser Stelle; null bei verlustfrei gepackten Sensordaten
 async function jpegMass(l,o){
   let b=await l.bytes(o,2),p=o+2;if(b[0]!==0xff||b[1]!==0xd8) return null;
@@ -102,6 +108,7 @@ export async function infos(f){
   const l=new Leser(f), info={bilder:[]}, k=await l.bytes(0,16), t=ascii(k);
   try{
     if(k[0]===0xff&&k[1]===0xd8) await jpeg(l,info);
+    else if(t.startsWith('8BPS')) await psd(l,info);
     else if(t.startsWith('FUJIFILM')){
       const d=await l.bytes(84,8),v=new DataView(d.buffer),o=v.getUint32(0),n=v.getUint32(4); info.bilder.push([o,n]);
       const sub={bilder:[]}; await jpeg(new Leser(f.slice(o,o+n)),sub); delete sub.w;delete sub.h;delete sub.exifOrt;delete sub.drehOrt; Object.assign(info,sub,{bilder:info.bilder});
@@ -133,13 +140,13 @@ export async function ungedreht(blob){
   const i=await infos(blob instanceof File?blob:new File([blob],'x.jpg')); if(!i.drehOrt||i.drehung===1) return blob;
   const {ort,le}=i.drehOrt; return new Blob([blob.slice(0,ort),new Uint8Array(le?[1,0]:[0,1]),blob.slice(ort+2)],{type:blob.type||'image/jpeg'});
 }
-export const TIF=/\.tiff?$/i;
-// TIFF über den eigenen Leser; höchstens zwei zugleich, die Dateien sind oft über 100 MB groß
+export const TIF=/\.(tiff?|psd|psb)$/i;
+// TIFF und Photoshop-Dateien über den eigenen Leser; höchstens zwei zugleich, die Dateien sind oft über 100 MB groß
 let tifLauf=0;const tifWarten=[];
 async function ausTif(f,max){
   if(tifLauf>=2) await new Promise(r=>tifWarten.push(r));tifLauf++;const w=new Worker(new URL('./tif.js',import.meta.url));
-  try{const r=await new Promise((ja,nein)=>{w.onmessage=e=>e.data.fehler?nein(new Error(e.data.fehler)):ja(e.data);w.onerror=e=>nein(new Error(e.message||'TIFF nicht lesbar'));w.postMessage({f,max})});
-    const c=document.createElement('canvas');c.width=r.w;c.height=r.h;c.getContext('2d').putImageData(new ImageData(r.d,r.w,r.h),0,0);return c}finally{w.terminate();tifLauf--;tifWarten.shift()?.()}
+  try{const r=await new Promise((ja,nein)=>{w.onmessage=e=>e.data.fehler?nein(new Error(e.data.fehler)):ja(e.data);w.onerror=e=>nein(new Error(e.message||'Datei nicht lesbar'));w.postMessage({f,max})});
+    const c=document.createElement('canvas');c.width=r.w;c.height=r.h;c.getContext('2d').putImageData(new ImageData(r.d,r.w,r.h),0,0);c.nurMini=!!r.nurMini;return c}finally{w.terminate();tifLauf--;tifWarten.shift()?.()}
 }
 export async function bitmap(blob,optionen,max){
   if(TIF.test(blob.name||'')) try{return await ausTif(blob,max)}catch(e){console.warn(blob.name,e);try{return await createImageBitmap(blob)}catch{throw e}}

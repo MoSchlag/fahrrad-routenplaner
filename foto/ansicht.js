@@ -120,7 +120,7 @@ export class Ansicht{
     try{const c=await this.hole(f);if(this.lm!==m) return;c.className='lbild';c.setAttribute('aria-label',f.name);L.querySelector('.lbild,span.klein')?.replaceWith(c);this.lege();this.text(f);this.spaet()}catch(e){console.warn(f.name,e);if(this.lm===m&&!f.url) L.querySelector('span.klein')?.replaceChildren('Dieses Foto lässt sich nicht anzeigen.')}
     if(this.lm===m){const l=this.r.liste(),n=l[l.indexOf(f)+1];if(n) setTimeout(()=>{if(this.lm===m) this.hole(n).catch(()=>{})},60)}
   }
-  text(f){if(!this.lt) return;const i=f.info||{};this.lt.replaceChildren(el('b',{textContent:f.name}),el('span',{textContent:(f.datum||'').replace(/^(\d+):(\d+):(\d+)/,'$3.$2.$1')}),el('span',{textContent:i.w&&i.h?`${f.drehung>4?i.h:i.w} × ${f.drehung>4?i.w:i.h}`:''}))}
+  text(f){if(!this.lt) return;const i=f.info||{};this.lt.replaceChildren(el('b',{textContent:f.name}),el('span',{textContent:(f.datum||'').replace(/^(\d+):(\d+):(\d+)/,'$3.$2.$1')}),el('span',{textContent:i.w&&i.h?`${f.drehung>4?i.h:i.w} × ${f.drehung>4?i.w:i.h}`:''}),i.nurMini?el('span',{textContent:'Nur Miniatur: in Photoshop ohne „Kompatibilität maximieren“ gespeichert'}):'')}
   // ---- Filmstreifen: nur die sichtbaren Bilder stehen im Dokument
   streifen(){
     if(!this.an) return;const s=$('#film'),l=this.r.liste(),rolle=$('#filmrolle');rolle.style.width=l.length*ZELLE+'px';const von=Math.max(0,Math.floor(s.scrollLeft/ZELLE)-3),bis=Math.min(l.length,Math.ceil((s.scrollLeft+(s.clientWidth||innerWidth))/ZELLE)+3),soll=new Set(l.slice(von,bis));

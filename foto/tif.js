@@ -1,7 +1,7 @@
 // Liest TIFF-Dateien, läuft als Worker. Chrome kann dieses Format nicht von sich aus.
 // Kann: 1, 8, 16 und 32 Bit, Grau, RGB, Palette, CMYK, Lab; ohne Packung, LZW, ZIP, PackBits und JPEG; Streifen und Kacheln; Farbprofile aus Lightroom und Photoshop.
 'use strict';
-onmessage=async e=>{try{const r=await lies(e.data.f,e.data.max||1e9);postMessage(r,[r.d.buffer])}catch(x){postMessage({fehler:x.message})}};
+onmessage=async e=>{try{const r=await ((await e.data.f.slice(0,4).text())==='8BPS'?psd:lies)(e.data.f,e.data.max||1e9);postMessage(r,[r.d.buffer])}catch(x){postMessage({fehler:x.message})}};
 const GR={1:1,2:1,3:2,4:4,5:8,6:1,7:1,8:2,9:4,10:8,11:4,12:8,13:4,16:8,17:8,18:8};
 const teil=async(f,a,n)=>new Uint8Array(await f.slice(a,a+n).arrayBuffer());
 async function lies(f,max){
@@ -69,6 +69,25 @@ function umrechner(T,foto,bits,fl,S){
     const f=255/voll;return (p,r)=>{r[0]=p[0]*f;r[1]=p[1]*f;r[2]=p[2]*f}}
   if(foto===0||foto===1){const k=P?.grau,t=k?tab(k):null;return (p,r)=>{let v=fl?srgb(k?k(Math.max(0,p[0])):p[0]):t?srgb(t[p[0]]):p[0]/voll*255;if(foto===0) v=255-v;r[0]=r[1]=r[2]=v}}
   throw new Error('diese Farben kann die App nicht lesen');
+}
+// ---- Photoshop: das fertige Gesamtbild hinter den Ebenen
+async function psd(f,max){
+  const k=new DataView((await teil(f,0,26)).buffer),gross=k.getUint16(4)===2,K=k.getUint16(12),H=k.getUint32(14),W=k.getUint32(18),bits=k.getUint16(22),art=k.getUint16(24),lang=async(o,n=4)=>{const v=new DataView((await teil(f,o,n)).buffer);return n===8?Number(v.getBigUint64(0)):v.getUint32(0)};
+  if(![1,8,16,32].includes(bits)||!W||!H||W*H>4e8) throw new Error('diese Photoshop-Datei kann die App nicht lesen');const T={};let p=26,n=await lang(p);if(art===2){const c=await teil(f,p+4,768);T[320]=Array.from(c,v=>v*257)}p+=4+n;
+  const rl=await lang(p),R=await teil(f,p+4,rl),rv=new DataView(R.buffer);let mini=null,echt=true;for(let o=0;o+12<=rl;){if(rv.getUint32(o)!==0x3842494d) break;const id=rv.getUint16(o+4),nl=R[o+6]+1,a=o+6+nl+(nl&1),l=rv.getUint32(a),d=R.subarray(a+4,a+4+l);if(id===1039) T[34675]=d.slice();if(id===1036) mini=d.slice(28);if(id===1057) echt=d[4]!==0;o=a+4+l+(l&1)}
+  p+=4+rl;p+=(gross?8:4)+await lang(p,gross?8:4);
+  if(!echt||p+2>=f.size){ // ohne „Kompatibilität maximieren“ gespeichert: nur die Miniatur ist da
+    if(!mini) throw new Error('ohne Gesamtbild gespeichert');const b=await createImageBitmap(new Blob([mini],{type:'image/jpeg'})),c=new OffscreenCanvas(b.width,b.height),x=c.getContext('2d');x.drawImage(b,0,0);return {w:b.width,h:b.height,d:x.getImageData(0,0,b.width,b.height).data,W,H,nurMini:true}}
+  const komp=new DataView((await teil(f,p,2)).buffer).getUint16(0);p+=2;if(komp>3) throw new Error('diese Packung kann die App nicht lesen');
+  const foto={0:0,1:1,2:3,3:2,4:5,7:1,8:1,9:8}[art];if(foto===undefined) throw new Error('diese Farben kann die App nicht lesen');const farben=Math.min(K,foto===2||foto===8?3:foto===5?4:1),zb=Math.ceil(W*bits/8),st=Math.max(1,Math.floor(Math.max(W,H)/max/2)),w=Math.ceil(W/st),h=Math.ceil(H/st),je=Math.max(1,Math.floor(8e6/zb)),E=[];
+  let len=null,zip=null;if(komp===1){const d=new DataView((await teil(f,p,K*H*(gross?4:2))).buffer);len=new Uint32Array(K*H);for(let i=0;i<len.length;i++) len[i]=gross?d.getUint32(i*4):d.getUint16(i*2);p+=K*H*(gross?4:2)}else if(komp>1) zip=await entpacke(8,await teil(f,p,f.size-p),0);
+  let ort=p;for(let c=0;c<farben;c++){const aus=bits===32?new Float32Array(w*h):bits===16?new Uint16Array(w*h):new Uint8Array(w*h);for(let y0=0;y0<H;y0+=je){const nr=Math.min(je,H-y0);let d;
+      if(len){let su=0;for(let y=y0;y<y0+nr;y++) su+=len[c*H+y];const q=await teil(f,ort,su);ort+=su;d=new Uint8Array(nr*zb);for(let y=0,o=0;y<nr;y++){const l=len[c*H+y0+y];if((y0+y)%st===0) d.set(entpacke(32773,q.subarray(o,o+l),zb),y*zb);o+=l}}
+      else if(zip) d=zip.slice((c*H+y0)*zb,(c*H+y0+nr)*zb);else d=await teil(f,p+(c*H+y0)*zb,nr*zb);
+      const v=werte(d,bits,bits===32,false,komp===3?(bits===32?3:2):1,W,nr,1);for(let y=Math.ceil(y0/st)*st;y<y0+nr;y+=st){const z=y/st*w,o=(y-y0)*W;for(let x=0;x<w;x++) aus[z+x]=bits===1?d[(y-y0)*zb+(x*st>>3)]>>(7-(x*st&7))&1:v[o+x*st]}}E.push(aus)}
+  const voll=2**bits-1,farbe=foto===8?null:umrechner(T,foto,bits,bits===32,K),px=[0,0,0,0],rgb=[0,0,0],aus=new Uint8ClampedArray(w*h*4),lab=foto===8?umrechner({},8,16,false,3):null;
+  for(let i=0,z=0;i<w*h;i++,z+=4){if(lab){px[0]=E[0][i]/voll*65535;for(let c=1;c<3;c++) px[c]=(Math.round((bits===16?E[c][i]/256:E[c][i])*256)-32768)&65535;lab(px,rgb)}else{for(let c=0;c<farben;c++) px[c]=foto===5?voll-E[c][i]:E[c][i];farbe(px,rgb)}aus[z]=rgb[0];aus[z+1]=rgb[1];aus[z+2]=rgb[2];aus[z+3]=255}
+  return {w,h,d:aus,W,H};
 }
 async function jpeg(f,T,ort,len,foto,X0,Y0,mw,mh,st,w,aus){ // JPEG-Kacheln: Tabellen davor setzen und den Browser lesen lassen
   const d=await teil(f,ort,len),t=T[347],teile=[new Uint8Array([0xff,0xd8])];if(foto===2) teile.push(new Uint8Array([0xff,0xee,0,14,65,100,111,98,101,0,100,0,0,0,0,0]));if(t) teile.push(t.subarray(2,t.length-2));teile.push(d.subarray(2));
