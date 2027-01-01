@@ -1,6 +1,6 @@
 // Fotodateien lesen: Aufnahmedaten, eingebettetes XMP, Vorschaubild. Liest vom NAS nur die nötigen Stücke.
 export const RAW=/\.(dng|cr2|cr3|crw|nef|nrw|arw|srf|sr2|orf|rw2|raf|pef|srw|rwl|3fr|iiq|x3f|erf|mrw|kdc|dcr|gpr)$/i;
-export const BILD=/\.(jpe?g|png|webp|heic|heif|tiff?|psd|psb|avif)$/i;
+export const BILD=/\.(jpe?g|png|webp|heic|heif|hif|tiff?|psd|psb|avif)$/i;
 export const istFoto=n=>!/^\._/.test(n)&&(RAW.test(n)||BILD.test(n));
 
 class Leser{
@@ -61,7 +61,7 @@ async function tiff(l,basis,info){
     if(ifd.ort2&&ifd.len2) info.bilder.push([basis+ifd.ort2,ifd.len2]);
     // 34892 und 7 mit Farbbild sind Vorschauen, mit Sensordaten (32803/34892) nicht
     if(ifd.ort&&ifd.len&&(ifd.komp===6||ifd.komp===7)&&ifd.photo!==32803&&ifd.photo!==34892) info.bilder.push([basis+ifd.ort,ifd.len]);
-    if(art==='ifd0'&&!info.tw){info.tw=ifd.w;info.th=ifd.h}
+    if(art==='ifd0'&&ifd.w&&!info.tw){info.tw=ifd.w;info.th=ifd.h}
     offen.push([u32(b,n*12),art==='ifd0'?'ifd1':'weiter']);
   }
 }
@@ -90,6 +90,17 @@ async function suche(l){
   }
   return bester;
 }
+// HEIC: Aufnahmedaten stehen als eigenes Stück in der Datei. Das Bild kommt schon gedreht aus dem Leser
+async function heif(l,info){
+  const b=await l.bytes(0,Math.min(l.f.size,2e5)),v=new DataView(b.buffer),name=o=>String.fromCharCode(b[o],b[o+1],b[o+2],b[o+3]);let meta=0,ende=0;for(let p=0;p+8<b.length;){const n=v.getUint32(p);if(name(p+4)==='meta'){meta=p+12;ende=Math.min(b.length,p+n);break}if(n<8) break;p+=n}if(!meta) return;
+  let exif=-1,ort=0,quer=false;const geh=(a,e)=>{for(let p=a;p+8<=e;){const n=v.getUint32(p),t=name(p+4);if(n<8||p+n>e) break;const o=p+8;
+    if(t==='iinf'){const k=b[o],m=k?v.getUint32(o+4):v.getUint16(o+4);let q=o+(k?8:6);for(let i=0;i<m&&q+8<p+n;i++){const g=v.getUint32(q),ver=b[q+8];if(ver>=2){const z=q+12,id=ver===2?v.getUint16(z):v.getUint32(z);if(name(z+(ver===2?4:6))==='Exif') exif=id}if(g<8) break;q+=g}}
+    else if(t==='iprp'||t==='ipco') geh(o,p+n);else if(t==='ispe'){const w=v.getUint32(o+4),h=v.getUint32(o+8);if(w*h>(info.tw||0)*(info.th||0)){info.tw=w;info.th=h}}else if(t==='irot') quer||=!!(b[o]&1);p+=n}};geh(meta,ende);
+  for(let p=meta;p+8<=ende;){const n=v.getUint32(p);if(n<8) break;if(name(p+4)==='iloc'&&exif>=0){const o=p+8,ver=b[o],os=b[o+4]>>4,ls=b[o+4]&15,bs=b[o+5]>>4,is=b[o+5]&15,z=(q,s)=>s===8?Number(v.getBigUint64(q)):s===4?v.getUint32(q):0;let q=o+6;const m=ver<2?v.getUint16(q):v.getUint32(q);q+=ver<2?2:4;
+      for(let i=0;i<m&&q<p+n;i++){const id=ver<2?v.getUint16(q):v.getUint32(q);q+=ver<2?2:4;if(ver) q+=2;q+=2;const basis=z(q,bs);q+=bs;const c=v.getUint16(q);q+=2;for(let j=0;j<c;j++){if(ver) q+=is;const a=z(q,os);q+=os+ls;if(id===exif&&j===0) ort=basis+a}}}p+=n}
+  if(ort){const d=await l.bytes(ort,4),vor=(d[0]<<24|d[1]<<16|d[2]<<8|d[3])>>>0;if(vor<64) await tiff(l,ort+4+vor,info)}
+  if(quer) [info.tw,info.th]=[info.th,info.tw];info.drehung=1;delete info.drehOrt;
+}
 // Photoshop: Aufnahmedaten und Lightroom-Angaben stehen in den „Bildressourcen“
 async function psd(l,info){
   const v=async(o,n)=>new DataView((await l.bytes(o,n)).buffer),k=await v(0,30);let p=30+k.getUint32(26);const ende=p+4+(await v(p,4)).getUint32(0);p+=4;
@@ -109,6 +120,7 @@ export async function infos(f){
   try{
     if(k[0]===0xff&&k[1]===0xd8) await jpeg(l,info);
     else if(t.startsWith('8BPS')) await psd(l,info);
+    else if(HEIC.test(f.name)) await heif(l,info);
     else if(t.startsWith('FUJIFILM')){
       const d=await l.bytes(84,8),v=new DataView(d.buffer),o=v.getUint32(0),n=v.getUint32(4); info.bilder.push([o,n]);
       const sub={bilder:[]}; await jpeg(new Leser(f.slice(o,o+n)),sub); delete sub.w;delete sub.h;delete sub.exifOrt;delete sub.drehOrt; Object.assign(info,sub,{bilder:info.bilder});
@@ -125,7 +137,7 @@ export async function infos(f){
       const m=gut[gut.length-1]?.x;if(m&&m[1]<60000){const b=await l.bytes(...m);if(b.length===m[1]) info.mini=b.slice().buffer}}
     // kleines Vorschaubild aus dem Kopf der Datei, meist 160 Punkte breit; kostet keinen weiteren Zugriff
     if(k[0]===0xff&&k[1]===0xd8){const m=info.bilder.find(x=>x[1]>900&&x[1]<60000);if(m){const b=await l.bytes(...m);if(b[0]===0xff&&b[1]===0xd8&&b.length===m[1]) info.mini=b.slice().buffer}}
-    if(TIF.test(f.name)){info.w=info.tw;info.h=info.th;info.bilder=[]}
+    if(TIF.test(f.name)||HEIC.test(f.name)){info.w=info.tw;info.h=info.th;info.bilder=[]}
   }catch(e){console.warn('Aufnahmedaten nicht lesbar',f.name,e)}
   delete info.tw;delete info.th;return info;
 }
@@ -140,6 +152,7 @@ export async function ungedreht(blob){
   const i=await infos(blob instanceof File?blob:new File([blob],'x.jpg')); if(!i.drehOrt||i.drehung===1) return blob;
   const {ort,le}=i.drehOrt; return new Blob([blob.slice(0,ort),new Uint8Array(le?[1,0]:[0,1]),blob.slice(ort+2)],{type:blob.type||'image/jpeg'});
 }
+export const HEIC=/\.(heic|heif|hif)$/i;
 export const TIF=/\.(tiff?|psd|psb)$/i;
 // TIFF und Photoshop-Dateien über den eigenen Leser; höchstens zwei zugleich, die Dateien sind oft über 100 MB groß
 let tifLauf=0;const tifWarten=[];
@@ -150,6 +163,7 @@ async function ausTif(f,max){
 }
 export async function bitmap(blob,optionen,max){
   if(TIF.test(blob.name||'')) try{return await ausTif(blob,max)}catch(e){console.warn(blob.name,e);try{return await createImageBitmap(blob)}catch{throw e}}
+  if(HEIC.test(blob.name||'')) try{return await createImageBitmap(blob)}catch{return ausTif(blob,max)} // Safari kann es selbst und schneller
   blob=await ungedreht(blob);
   try{return await createImageBitmap(blob,optionen)}
   catch{ // Safari kann HEIC/TIFF manchmal nur über ein Bildelement

@@ -131,6 +131,7 @@ Vereinbarte Reihenfolge der Ausbaupakete: Ordnen (fertig), Zeigen (fertig), bess
 - Was gerade angesehen wird, wird immer zuerst berichtigt (`nachlesen`), nie auf den Durchlauf im Hintergrund warten lassen. Ändert sich, was beim Einlesen gemerkt wird, die Zahl in `vs` erhöhen.
 - Reihenfolge gewünscht wie in Lightroom: Älteste zuerst, in Übersicht und Filmstreifen. Die Wahl wird gemerkt.
 - TIFF liest `tif.js` selbst, weil Chrome es nicht kann: 1 bis 32 Bit, LZW, ZIP, PackBits, JPEG, mit Umrechnung der Farbprofile (Adobe RGB, ProPhoto) nach sRGB. Gerechnet wird mit 8 Bit weiter.
+- HEIC liest Chrome über `vendor/heif` (libheif), Safari selbst. Das Profil Display P3 wird umgerechnet.
 - PSD und PSB liest ebenfalls `tif.js`: gezeigt wird das Gesamtbild, das Photoshop mit „Kompatibilität maximieren“ ablegt. Fehlt es, bleibt nur die kleine Miniatur.
 - Canon-CR2: Sensordaten und Vorschau sehen in der Datei gleich aus. Deshalb prüft `jpegMass` jedes eingebaute Bild, sonst bleibt die Übersicht schwarz oder grau.
 - Beim Einlesen wird gesammelt gespeichert (`merkeSpaeter`).
@@ -156,6 +157,7 @@ Vereinbarte Reihenfolge der Ausbaupakete: Ordnen (fertig), Zeigen (fertig), bess
 - Gewünscht: Panoramen zusammensetzen wie in Lightroom, auch mit HDR-Look. Zwei bis 30 Fotos auswählen, dann „Panorama“ oder „HDR“.
 - `naht.js` rechnet als Worker ohne fremde Bibliothek: Punkte suchen, zuordnen, Drehungen und Brennweite gemeinsam verfeinern, Horizont richten, Helligkeit angleichen, Nähte durch ähnliche Stellen, in mehreren Feinheiten überblenden.
 - HDR verschmilzt eine Belichtungsreihe direkt zu einem normalen Bild, ohne 32-Bit-Zwischendatei. Was sich zwischen den Fotos bewegt hat, kommt aus dem mittleren Foto.
+- Belichtungsreihen sind ausdrücklich wichtig. `reihen.js` erkennt sie an Uhrzeit, Kamera, Brennweite und Belichtung (3 bis 9 Fotos, Abstand ab einer halben Blende). Kopien derselben Aufnahme zählen einmal. Zu finden links im Katalog und unter „Mehr“, mehrere auf einmal möglich. „HDR“ bei einem einzelnen Foto nimmt dessen ganze Reihe.
 - „HDR-Look“ ist ein gewöhnlicher Stil und lässt sich wieder abschalten.
 - RAW geht mit der eingebauten Kamera-Vorschau ein. Das Ergebnis ist ein JPEG im App-Speicher (Ordner „Panoramen“ oder „HDR“) und kommt über „Kopieren & senden“ aufs NAS.
 - Grenze: Die Kamera muss sich auf der Stelle drehen. Seitliches Gehen und sehr nahe Dinge geben Versatz.

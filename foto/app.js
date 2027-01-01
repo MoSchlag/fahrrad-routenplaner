@@ -10,6 +10,7 @@ import {paare,gleicheLage} from './gross.js';
 import {Werkstatt,da,datei,STANDARD,sauber,ordnerVon} from './werkstatt.js';
 import {Ansicht} from './ansicht.js';
 import {Serie} from './serie.js';
+import {reihen} from './reihen.js';
 import * as sp from './speicher.js';
 import {zip,sichere} from './paket.js';
 import {Abgleich,ich,neuerCode,rein,gueltig,schoen} from './abgleich.js';
@@ -198,9 +199,10 @@ $('#raster').onclick=e=>{const b=e.target.closest('.foto');if(!b) return;const f
   else oeffne(f)};
 function setzeWaehlen(an){waehlen=an;$('#auswahlknopf').setAttribute('aria-pressed',an);$('#auswahlknopf').textContent=an?'Fertig':'Auswählen';if(!an){auswahl.clear();for(const x of liste) if(x.k) klassen(x,x.k)}sammel()}
 $('#auswahlknopf').onclick=()=>setzeWaehlen(!waehlen);
-function sammel(){$('#sammel').hidden=ansicht.an?!auswahl.size:!waehlen;$('#sammel b').textContent=`${auswahl.size} ausgewählt`;$$('#sammel button').forEach(b=>b.disabled=b.dataset.s==='vergleich'?auswahl.size<2||auswahl.size>4:/^(pano|hdr)$/.test(b.dataset.s)?auswahl.size<2:!auswahl.size&&b.dataset.s!=='alle');const sg=sammlung();$('#sammel [data-s=heraus]').hidden=!sg||!!sg.regel}
+function sammel(){$('#sammel').hidden=ansicht.an?!auswahl.size:!waehlen;$('#sammel b').textContent=`${auswahl.size} ausgewählt`;$$('#sammel button').forEach(b=>b.disabled=b.dataset.s==='vergleich'?auswahl.size<2||auswahl.size>4:b.dataset.s==='pano'?auswahl.size<2:!auswahl.size&&b.dataset.s!=='alle');const sg=sammlung();$('#sammel [data-s=heraus]').hidden=!sg||!!sg.regel}
 $('#sammel').onclick=e=>{const s=e.target.dataset.s,f=[...auswahl].map(k=>fotos.get(k)).filter(Boolean);
-  if(s==='pano'||s==='hdr') serie.frage(s,f);
+  if(s==='hdr'&&f.length===1){const g=alleReihen().find(g=>g.includes(f[0]));g?serie.frage('hdr',g):melde('Zu diesem Foto gibt es keine Belichtungsreihe. Wähle mehrere verschieden helle Fotos derselben Stelle aus.',6000)}
+  else if(s==='pano'||s==='hdr') serie.frage(s,f);
   if(s==='alle'){for(const x of liste) auswahl.add(x.key);zeige()}
   if(s==='einfuegen'){if(!ablage) return melde('Öffne zuerst ein Foto und tippe dort auf „Einstellungen kopieren“.');for(const x of f) fuegeEin(x);zeige();melde(`In ${f.length} Fotos eingefügt.`)}
   if(s==='stil') dialog('Stil anwenden',d=>d.append(el('p',{textContent:`Licht, Farbe und Schärfe von ${f.length===1?'einem Foto':f.length+' Fotos'} werden auf den Stil eingestellt, auch wenn sie schon in Lightroom oder hier bearbeitet sind. Zuschnitt, Masken, Retusche und Ebenen bleiben.`}),stapel(...alleStile().map(t=>[t.name,()=>{for(const x of f){x.settings=mitStil(x.settings,t.w);geaendert(x)}zeige();melde(`Stil „${t.name}“ auf ${f.length===1?'ein Foto':f.length+' Fotos'} angewendet.`)}]))));
@@ -272,7 +274,7 @@ async function oeffne(f){
     else if(!f.raw) throw new Error('keine Bilddaten');
     if(f.raw){lage('RAW wird entwickelt …');try{const r=await rohdaten(D,true);if(!aktuell()) return;labor.lade(r);lage('')}catch(e){console.warn(e);if(!v) throw e;if(!aktuell()) return;if(lr){const q=begrenze(await bitmap(v),4096);f.info={...f.info,aufBild:1};f.settings=neu();f.hat=false;labor.oeffne(f);labor.lade(q);q.close?.();return lage('Fertiges Bild aus Lightroom: Dieses RAW kann die App nicht entwickeln')}lage('Kamera-Vorschau: dieses RAW lässt sich nicht entwickeln')}}
     else lage('');
-  }catch(e){if(aktuell()){lage('');fehler(/\.hei[cf]$/i.test(f.name)?'HEIC-Fotos öffnet nur Safari.':'Das Foto lässt sich nicht öffnen.',/\.hei[cf]$/i.test(f.name)?null:e)}}
+  }catch(e){if(aktuell()){lage('');fehler('Das Foto lässt sich nicht öffnen.',e)}}
 }
 function schliesse(){$('#labor').hidden=true;$('#bibliothek').hidden=false;const f=offen;offen=null;oeffne.m=null;zeige();if(f) bildchen(f);if(!ansicht.an) scrollTo(0,oeffne.y||0);oeffne.y=undefined;hinweis();ansicht.modul()}
 $('#zurueck').onclick=schliesse;
@@ -356,6 +358,7 @@ async function xmpSichern(l){
 const zu64=b=>{let s='';for(let i=0;i<b.length;i+=32768) s+=String.fromCharCode(...b.subarray(i,i+32768));return btoa(s)};
 $('#abgleichknopf').onclick=()=>abgleichDialog();
 $('#mehrknopf').onclick=()=>dialog('Mehr',d=>d.append(el('p',{className:'klein',textContent:'Die Sicherungsdatei hebt alle Bearbeitungen auf, falls ein Gerät verloren geht oder der Browser seine Daten löscht.'}),stapel(
+  ['Belichtungsreihen finden',zeigReihen],
   ['Alle Bearbeitungen sichern',async()=>{const l=[...fotos.values()].filter(f=>f.eigen).map(f=>{const {info,lokal,nas,post,...s}=satz(f);return s});if(!l.length&&!Object.keys(ordnung.sammlungen).length&&!Object.keys(ordnung.stile).length) return melde('Es gibt noch keine eigenen Bearbeitungen.');const bilder={};for(const f of l) for(const e of bildIds({ebenen:[],...f.settings}).map(id=>({id}))) if(!bilder[e.id]){const a=await sp.hole('ebenen',e.id);if(a) bilder[e.id]=zu64(new Uint8Array(a))}sichere(new File([JSON.stringify({app:'fotowerkstatt',stand:2,fotos:l,bilder,ordnung})],`fotowerkstatt-${new Date().toISOString().slice(0,10)}.json`,{type:'application/json'}))}],
   ['Sicherung laden',async()=>{const d=await waehleDatei('.json,application/json');if(!d) return;try{const j=JSON.parse(await d.text());if(j.app!=='fotowerkstatt'||!Array.isArray(j.fotos)) throw new Error('Das ist keine Sicherung dieser App.');for(const id in j.bilder||{}) await sp.setze('ebenen',id,Uint8Array.from(atob(j.bilder[id]),c=>c.charCodeAt(0)).buffer);if(merge(ordnung,j.ordnung)) ordnungNeu(ordnung);let n=0;for(const s of j.fotos){if(!s?.key||!s.settings) continue;const f=fotos.get(s.key);if(f&&stempel(f)>=stempel(s)) continue;const z={...(f||{info:{}}),...s,settings:{...neu(),...s.settings},lokal:f?.lokal,nas:f?.nas,info:f?.info||{},pfad:f?.pfad||s.pfad,alt:true,gelesen:!!f?.gelesen||!!s.gelesen};fotos.set(s.key,z);await merke(z);n++}abgleich.neuVergleichen();ordnerliste();zeige();hinweis();melde(`${n} Bearbeitungen übernommen.`)}catch(e){fehler('Laden klappt nicht.',e)}}],
   ['Alle eigenen Bearbeitungen für Lightroom sichern',()=>{const l=[...fotos.values()].filter(f=>f.eigen&&da(f));l.length?xmpSichern(l):melde('Es gibt keine eigenen Bearbeitungen mit verbundenem Original.')}],
@@ -395,7 +398,7 @@ function diaDialog(l){dialog('Diashow',d=>{
 
 // ---- Große Ansicht
 const geheZu=k=>{$(`#reiter [data-r=${k}]`).click()};
-const ansicht=new Ansicht({fotos,auswahl,liste:()=>liste,offen:()=>offen,labor:()=>labor,zeige,oeffne,schliesse,bildchen,geaendert,grossbild,vergleiche,stile:()=>alleStile(),stilMerken:f=>stilMerken(f),verwalte:()=>verwalte(),exportiere:l=>exportDialog(l),buch:l=>zeigen(l),
+const ansicht=new Ansicht({fotos,auswahl,liste:()=>liste,offen:()=>offen,labor:()=>labor,zeige,oeffne,schliesse,bildchen,geaendert,grossbild,vergleiche,stile:()=>alleStile(),stilMerken:f=>stilMerken(f),verwalte:()=>verwalte(),reihen:()=>reihen(fotos.values()).length,zeigReihen,exportiere:l=>exportDialog(l),buch:l=>zeigen(l),
   dia:l=>l.length?diaDialog(l):melde('Hier ist noch kein Foto.'),sammlungen:()=>benannt(ordnung.sammlungen),inSammlung:(f,s)=>inSammlung(f,s),farbe:(f,k)=>setzeFarbe(f,k),
   zeichneWahl(){for(const x of liste.slice(0,gezeigt)) if(x.k?.isConnected) klassen(x,x.k);sammel()},bis(i){while(gezeigt<=i&&gezeigt<liste.length) mehr()},
   umgestellt(an){waehlen=false;auswahl.clear();$('#auswahlknopf').setAttribute('aria-pressed',false);$('#auswahlknopf').textContent='Auswählen';wache(an?$('#rolle'):null);if(bereit) zeige();ansicht.modul()},
@@ -506,9 +509,13 @@ const werkstatt=new Werkstatt({dialog,stapel,melde,fehler,merke,merkeOrdner,umbe
   geraete:()=>abgleich.geraete,an:(id,m)=>abgleich.an(id,m),neu(){fotoknopf();ordnerliste();if(!offen&&$('#gegenueber').hidden) zeige();hinweis()},
   async empfangen(key,name,gr,ordner){if(entfernt.delete(key)) merkeEntfernt();const f=fotos.get(key)||neuesFoto(name,gr);f.lokal=key;f.ohneBild=false;f.alt=true;if(!f.file) f.pfad=ordner+'/'+name;else if(f.ausOrdner) f.nas=f.pfad;await merke(f);if(!f.gelesen) await lese(f);clearTimeout(werkstatt.z);werkstatt.z=setTimeout(()=>{ordnerliste();if(!offen&&$('#gegenueber').hidden) zeige();hinweis()},300)}});
 // ---- Panorama und HDR
-const serie=new Serie({dialog,stapel,melde,fehler,da,neu,grossbild:(f,m)=>grossbild(f,m),async ablegen(name,blob,ordner,look){
+const alleReihen=()=>reihen(fotos.values());
+// gesucht wird in dem, was gerade zu sehen ist
+function zeigReihen(){const da0=new Set(liste),l=reihen(da0);if(l.some(g=>g.some(f=>!da(f)))) return melde('Bitte zuerst den Ordner mit den Originalen verbinden.');serie.reihen(l,async(f,p)=>{try{if(f.url){p.append(el('img',{src:f.url,alt:f.name}));return}const c=await kleinbild(f.key),k=el('canvas',{width:120,height:Math.max(1,Math.round(120*c.height/c.width))});k.getContext('2d').drawImage(c,0,0,k.width,k.height);p.append(k)}catch{}})}
+const serie=new Serie({dialog,stapel,melde,fehler,da,neu,grossbild:(f,m)=>grossbild(f,m),async ablegen(name,blob,ordner,look,leise){
   const key=name+'|'+blob.size;if(!await werkstatt.platz(blob.size)) throw new Error('Zu wenig Speicherplatz.');navigator.storage?.persist?.().catch(()=>{});await werkstatt.lege(key,name,await blob.arrayBuffer(),'image/jpeg');
-  if(entfernt.delete(key)) merkeEntfernt();const f=neuesFoto(name,blob.size);f.lokal=key;f.pfad=ordner+'/'+name;f.alt=true;await lese(f);if(look){f.settings=mitStil(f.settings,STILE['HDR-Look']);geaendert(f)}await merke(f);if(offen) return ordnerliste();
+  if(entfernt.delete(key)) merkeEntfernt();const f=neuesFoto(name,blob.size);f.lokal=key;f.pfad=ordner+'/'+name;f.alt=true;await lese(f);if(look){f.settings=mitStil(f.settings,ordner==='HDR'?{...STILE['HDR-Look'],Exposure2012:0,Highlights2012:-22,Shadows2012:12,Whites2012:12,Blacks2012:-16,Clarity2012:16,Dehaze:5,Vibrance:16}:STILE['HDR-Look']); // der Tonumfang ist beim HDR schon ausgeglichen
+geaendert(f)}await merke(f);if(offen||leise) return ordnerliste();
   ordnerliste();for(const q of ['#fordner','#fsammlung','#fstatus','#ffarbe','#suche']) $(q).value='';$('#fsammlung').alt='';$('#fsterne').value='0';if(waehlen) setzeWaehlen(false);zeige();hinweis();if(ansicht.an){ansicht.setze(f);ansicht.stelle('lupe')}else oeffne(f)}});
 // ---- Zielordner für gesendete Fotos: einmal einstellen, gilt bis zum nächsten Wechsel
 const fremdeOrdner=new Set();let ziel=STANDARD,eigeneZiele=[];

@@ -1,7 +1,7 @@
 // Liest TIFF-Dateien, läuft als Worker. Chrome kann dieses Format nicht von sich aus.
 // Kann: 1, 8, 16 und 32 Bit, Grau, RGB, Palette, CMYK, Lab; ohne Packung, LZW, ZIP, PackBits und JPEG; Streifen und Kacheln; Farbprofile aus Lightroom und Photoshop.
 'use strict';
-onmessage=async e=>{try{const r=await ((await e.data.f.slice(0,4).text())==='8BPS'?psd:lies)(e.data.f,e.data.max||1e9);postMessage(r,[r.d.buffer])}catch(x){postMessage({fehler:x.message})}};
+onmessage=async e=>{try{const k=await e.data.f.slice(0,12).text(),r=await (k.startsWith('8BPS')?psd:k.slice(4,8)==='ftyp'?heic:lies)(e.data.f,e.data.max||1e9);postMessage(r,[r.d.buffer])}catch(x){postMessage({fehler:x.message})}};
 const GR={1:1,2:1,3:2,4:4,5:8,6:1,7:1,8:2,9:4,10:8,11:4,12:8,13:4,16:8,17:8,18:8};
 const teil=async(f,a,n)=>new Uint8Array(await f.slice(a,a+n).arrayBuffer());
 async function lies(f,max){
@@ -69,6 +69,17 @@ function umrechner(T,foto,bits,fl,S){
     const f=255/voll;return (p,r)=>{r[0]=p[0]*f;r[1]=p[1]*f;r[2]=p[2]*f}}
   if(foto===0||foto===1){const k=P?.grau,t=k?tab(k):null;return (p,r)=>{let v=fl?srgb(k?k(Math.max(0,p[0])):p[0]):t?srgb(t[p[0]]):p[0]/voll*255;if(foto===0) v=255-v;r[0]=r[1]=r[2]=v}}
   throw new Error('diese Farben kann die App nicht lesen');
+}
+// ---- HEIC vom iPhone: libheif entpackt, das Farbprofil (meist Display P3) wird hier umgerechnet
+let heif;
+async function heic(f,max){
+  if(!heif){importScripts('./vendor/heif/libheif.js');heif=libheif({locateFile:()=>new URL('./vendor/heif/libheif.wasm',self.location).href});if(heif.then) heif=await heif;if(heif.ready) await heif.ready}
+  const a=new Uint8Array(await f.arrayBuffer()),l=new heif.HeifDecoder().decode(a);if(!l?.length) throw new Error('diese HEIC-Datei kann die App nicht lesen');const b=l.find(x=>x.is_primary?.())||l[0],W=b.get_width(),H=b.get_height();
+  const q=await new Promise((ja,nein)=>b.display({data:new Uint8ClampedArray(W*H*4),width:W,height:H},d=>d?ja(d.data):nein(new Error('diese HEIC-Datei kann die App nicht lesen'))));for(const x of l) x.free?.();
+  let icc=null;for(let i=0,n=Math.min(a.length-12,3e5);i<n;i++) if(a[i]===0x63&&a[i+1]===0x6f&&a[i+2]===0x6c&&a[i+3]===0x72&&a[i+4]===0x70&&a[i+5]===0x72&&a[i+6]===0x6f&&a[i+7]===0x66){const g=new DataView(a.buffer,i-4,4).getUint32(0);icc=a.slice(i+8,i-4+g);break}
+  const um=profil(icc)?.m?umrechner({34675:icc},2,8,false,3):null,st=Math.max(1,Math.floor(Math.max(W,H)/max/2)),w=Math.ceil(W/st),h=Math.ceil(H/st),aus=st===1&&!um?q:new Uint8ClampedArray(w*h*4),p=[0,0,0],r=[0,0,0];
+  if(aus!==q) for(let y=0,z=0;y<h;y++)for(let x=0;x<w;x++,z+=4){const i=(y*st*W+x*st)*4;if(um){p[0]=q[i];p[1]=q[i+1];p[2]=q[i+2];um(p,r);aus[z]=r[0];aus[z+1]=r[1];aus[z+2]=r[2]}else{aus[z]=q[i];aus[z+1]=q[i+1];aus[z+2]=q[i+2]}aus[z+3]=255}
+  return {w,h,d:aus,W,H};
 }
 // ---- Photoshop: das fertige Gesamtbild hinter den Ebenen
 async function psd(f,max){
