@@ -14,7 +14,7 @@ uniform mat3 uSicht,uGeo,uForm;uniform vec3 uWoelb;uniform bool uGeformt;uniform
 uniform vec3 uWB;uniform float uEV,uKon,uLi,uTi,uWe,uSw,uTex,uKla,uDun,uDyn,uSat;
 uniform float uSch,uSchR,uRau,uFRau;uniform vec4 uVig;uniform vec2 uKorn;
 uniform bool uSW;uniform vec3 uHSL[8];uniform float uGrau[8];uniform vec3 uTonS,uTonM,uTonL;
-uniform int uMZ;uniform vec3 uMA[8],uMB[8],uMC[8],uMF[8];uniform vec4 uMR[8];uniform bool uMBer;
+uniform sampler2D uMotiv;uniform int uFrei;uniform int uMZ;uniform vec3 uMA[8],uMB[8],uMC[8],uMF[8];uniform vec4 uMR[8];uniform bool uMBer;
 uniform int uFZ;uniform vec4 uFl[24],uFq[24];uniform vec3 uFg[24];
 vec2 fo;float fm;vec3 fg;
 const vec3 L=vec3(.2126,.7152,.0722);
@@ -38,7 +38,7 @@ float bereich(vec4 r,vec3 f,vec3 c){float w,y=dot(c,L);
 void main(){
  vec2 a=(uSicht*vec3(v,1)).xy;vec2 u=zurueck((uGeo*vec3(a,1)).xy);
  if(any(lessThan(a,vec2(0)))||any(greaterThan(a,vec2(1)))){o=vec4(0);return;}
- if(any(lessThan(u,vec2(-.0005)))||any(greaterThan(u,vec2(1.0005)))){o=vec4(1);return;}
+ if(any(lessThan(u,vec2(-.0005)))||any(greaterThan(u,vec2(1.0005)))){o=vec4(uFrei==1?0:1);return;}
  fm=0.;fo=vec2(0);fg=vec3(1);
  for(int i=0;i<uFZ;i++){float d=length((u-uFl[i].xy)*uGr/uGr.x)/uFl[i].z;if(d<1.){fm=(1.-smoothstep(1.-uFl[i].w,1.,d))*uFq[i].z;fo=uFq[i].xy;fg=uFg[i];}}
  vec2 px=1./uGr;vec3 c=q(u);float fein=exp2(-uLod);
@@ -92,7 +92,8 @@ void main(){
  c=clamp(c,0.,1.);
  if(uWarn){if(all(greaterThan(c,vec3(.996))))c=vec3(1,.1,.1);else if(all(lessThan(c,vec3(.004))))c=vec3(.15,.3,1);}
  if(uZeig>=0)c=mix(c,vec3(.95,.12,.1),zeig*.5);
- o=vec4(c+(hash(gl_FragCoord.xy)-.5)/255.,1);
+ float mo=uFrei>0?texture(uMotiv,u).r:1.;if(uFrei==2){c=mix(c,vec3(.95,.12,.1),mo*.5);mo=1.;}
+ o=vec4(c+(hash(gl_FragCoord.xy)-.5)/255.,mo);
 }`;
 
 const mal=(a,b)=>{const r=[];for(let i=0;i<3;i++)for(let j=0;j<3;j++) r[j*3+i]=a[i]*b[j*3]+a[i+3]*b[j*3+1]+a[i+6]*b[j*3+2];return r};
@@ -136,7 +137,7 @@ export class Werkbank{
     for(const [t,s] of [[g.VERTEX_SHADER,VS],[g.FRAGMENT_SHADER,FS]]){const x=g.createShader(t);g.shaderSource(x,s);g.compileShader(x);if(!g.getShaderParameter(x,g.COMPILE_STATUS)&&!g.isContextLost()) throw new Error(g.getShaderInfoLog(x));g.attachShader(p,x)}
     g.bindAttribLocation(p,0,'p');g.linkProgram(p); if(!g.getProgramParameter(p,g.LINK_STATUS)&&!g.isContextLost()) throw new Error(g.getProgramInfoLog(p)); g.useProgram(p);
     g.bindBuffer(g.ARRAY_BUFFER,g.createBuffer());g.bufferData(g.ARRAY_BUFFER,new Float32Array([0,0,1,0,0,1,1,1]),g.STATIC_DRAW);g.enableVertexAttribArray(0);g.vertexAttribPointer(0,2,g.FLOAT,false,0,0);
-    this.ort={};this.t={};this.maskenstand=this.kurvenstand='';this.max=g.getParameter(g.MAX_TEXTURE_SIZE);
+    this.ort={};this.t={};this.maskenstand=this.kurvenstand=this.motivstand='';this.max=g.getParameter(g.MAX_TEXTURE_SIZE);
   }
   u(n){return this.ort[n]??=this.g.getUniformLocation(this.p,n)}
   tex(name,i,ziel=this.g.TEXTURE_2D){const g=this.g;g.activeTexture(g.TEXTURE0+i);if(this.t[name]) g.deleteTexture(this.t[name]);const t=this.t[name]=g.createTexture();g.bindTexture(ziel,t);
@@ -150,7 +151,7 @@ export class Werkbank{
     if(roh) g.texImage2D(g.TEXTURE_2D,0,g.RGB10_A2,w,h,0,g.RGBA,g.UNSIGNED_INT_2_10_10_10_REV,q.daten);
     else g.texImage2D(g.TEXTURE_2D,0,g.SRGB8_ALPHA8,g.RGBA,g.UNSIGNED_BYTE,q);
     g.texParameteri(g.TEXTURE_2D,g.TEXTURE_MIN_FILTER,g.LINEAR_MIPMAP_LINEAR);g.generateMipmap(g.TEXTURE_2D);
-    this.karten(q); this.maskenstand='';
+    this.karten(q); this.maskenstand=this.motivstand='';
   }
   karten(q){
     const g=this.g, f=Math.min(1,512/Math.max(this.w,this.h)), w=Math.max(2,Math.round(this.w*f)), h=Math.max(2,Math.round(this.h*f)), n=w*h, F=new Float32Array(n*3);
@@ -218,6 +219,10 @@ export class Werkbank{
   ring(x,y,r){ // mittlere Farbe am Rand eines Kreises
     const {w,h,F}=this.klein,s=[0,0,0];for(let i=0;i<24;i++){const a=i/24*6.2832,X=Math.max(0,Math.min(w-1,Math.round((x+Math.cos(a)*r)*w))),Y=Math.max(0,Math.min(h-1,Math.round((y+Math.sin(a)*r*this.w/this.h)*h))),o=(Y*w+X)*3;for(let k=0;k<3;k++) s[k]+=F[o+k]/24}return s.map(v=>v+.002);
   }
+  setzeMotiv(s){ // freigestelltes Motiv für Ebenen dahinter
+    const g=this.g,st=s.motiv?JSON.stringify(s.motiv)+this.w+'x'+this.h:'-';if(st===this.motivstand) return;this.motivstand=st;this.tex('uMotiv',5);g.pixelStorei(g.UNPACK_ALIGNMENT,1);
+    if(s.motiv) {const d=this.maskenbild(s.motiv);g.texImage2D(g.TEXTURE_2D,0,g.R8,this.mw,this.mh,0,g.RED,g.UNSIGNED_BYTE,d)}else g.texImage2D(g.TEXTURE_2D,0,g.R8,1,1,0,g.RED,g.UNSIGNED_BYTE,new Uint8Array(1));g.pixelStorei(g.UNPACK_ALIGNMENT,4);
+  }
   setzeFlecken(s){
     const g=this.g,f=s.flecken.slice(0,MAXFLECKEN);g.uniform1i(this.u('uFZ'),f.length);if(!f.length) return;
     g.uniform4fv(this.u('uFl'),f.flatMap(q=>[q.x,q.y,q.r,q.weich??.5]));g.uniform4fv(this.u('uFq'),f.flatMap(q=>[q.qx-q.x,q.qy-q.y,q.deck??1,0]));
@@ -230,10 +235,10 @@ export class Werkbank{
     this.tex('uKurve',4);g.texImage2D(g.TEXTURE_2D,0,g.RGBA16F,256,1,0,g.RGBA,g.FLOAT,d);
   }
   // sicht: gezeigter Ausschnitt der Ausgabefläche {x,y,w,h}
-  zeichne(s,{breite,hoehe,sicht={x:0,y:0,w:1,h:1},dreh=1,zeig=-1,warn=false,geo}={}){
+  zeichne(s,{breite,hoehe,sicht={x:0,y:0,w:1,h:1},dreh=1,zeig=-1,warn=false,geo,frei=0}={}){
     const g=this.g,f=(n,v)=>g.uniform1f(this.u(n),v),G=geo||geometrie(s.crop,this.w,this.h,dreh);
     if(this.c.width!==breite||this.c.height!==hoehe){this.c.width=breite;this.c.height=hoehe}
-    g.viewport(0,0,breite,hoehe);g.useProgram(this.p);this.setzeMasken(s);this.setzeFlecken(s);this.setzeKurve(s);
+    g.viewport(0,0,breite,hoehe);g.useProgram(this.p);this.setzeMasken(s);this.setzeMotiv(s);g.uniform1i(this.u('uFrei'),frei);this.setzeFlecken(s);this.setzeKurve(s);
     g.uniformMatrix3fv(this.u('uSicht'),false,[sicht.w,0,0,0,sicht.h,0,sicht.x,sicht.y,1]);g.uniformMatrix3fv(this.u('uGeo'),false,G.m);
     const F=form(s.form,this.w,this.h);g.uniform1i(this.u('uGeformt'),!F.leer);if(!F.leer){const m=F.P;g.uniformMatrix3fv(this.u('uForm'),false,[m[0],m[3],m[6],m[1],m[4],m[7],m[2],m[5],m[8]]);g.uniform3f(this.u('uWoelb'),...F.skala,F.k)}
     g.uniform2f(this.u('uGr'),this.w,this.h);f('uLod',Math.max(0,Math.log2(G.w*sicht.w/breite)));g.uniform1i(this.u('uRoh'),this.roh);g.uniform1i(this.u('uWarn'),warn);g.uniform1i(this.u('uZeig'),zeig);
@@ -252,9 +257,11 @@ export const ohneBearbeitung=s=>({...neu(),crop:s.crop,form:s.form});
 
 // Ebenen (Text und Bilder) über das entwickelte Foto legen. B/H: Ausgabegröße in Pixeln des Zielfelds
 export const MISCHEN={'source-over':'Normal',multiply:'Multiplizieren',screen:'Negativ multiplizieren',overlay:'Ineinanderkopieren','soft-light':'Weiches Licht','hard-light':'Hartes Licht',darken:'Abdunkeln',lighten:'Aufhellen','color-dodge':'Farbig abwedeln','color-burn':'Farbig nachbelichten',luminosity:'Luminanz',color:'Farbe'};
-export function legeEbenen(x,s,bilder,B,H){
+export const hatHinter=s=>!!s.motiv&&s.ebenen.some(e=>e.hinter&&!e.aus);
+// teil: 'hinten' nur Ebenen hinter dem Motiv, 'vorn' nur die davor
+export function legeEbenen(x,s,bilder,B,H,teil){
   for(const e of s.ebenen){
-    if(e.aus) continue; x.save();x.globalAlpha=(e.deck??100)/100;x.globalCompositeOperation=e.misch||'source-over';x.translate(e.x*B,e.y*H);x.rotate((e.w||0)*Math.PI/180);
+    if(e.aus||teil&&(teil==='hinten')!==!!(e.hinter&&s.motiv)) continue; x.save();x.globalAlpha=(e.deck??100)/100;x.globalCompositeOperation=e.misch||'source-over';x.translate(e.x*B,e.y*H);x.rotate((e.w||0)*Math.PI/180);
     if(e.art==='text'){const g=e.gr*B;x.font=`${e.fett?700:400} ${g}px ${e.schrift||'system-ui'}, sans-serif`;x.fillStyle=e.farbe||'#fff';x.textAlign='center';x.textBaseline='middle';const z=(e.text||'').split('\n');
       if(e.schatten){x.shadowColor='rgba(0,0,0,.6)';x.shadowBlur=g*.15;x.shadowOffsetY=g*.03}
       z.forEach((t,i)=>x.fillText(t,0,(i-(z.length-1)/2)*g*1.15))}

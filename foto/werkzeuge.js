@@ -1,9 +1,10 @@
 // Entwickeln-Ansicht: Bühne mit Zoom, Regler, Zuschnitt, Masken, Retusche und Ebenen.
 import {FARBEN,ZAHLEN,neu,MASKENREGLER} from './xmp.js';
-import {Werkbank,geometrie,punkt,umkehr,kurve,ohneBearbeitung,legeEbenen,ebenenmass,MISCHEN,MAXMASKEN,MAXFLECKEN} from './entwickeln.js';
+import {Werkbank,geometrie,punkt,umkehr,kurve,ohneBearbeitung,legeEbenen,hatHinter,ebenenmass,MISCHEN,MAXMASKEN,MAXFLECKEN} from './entwickeln.js';
 import {mitStil,istStil} from './ordnung.js';
 import {tippe,motiv,himmel,packe,entpacke} from './auswahl.js';
 import {form,neueForm,ohneForm,schrumpfe,groesster,strecken,aufrichten} from './linien.js';
+import {RAHMEN,GRUND,neuerRahmen,mass,rahme} from './rahmen.js';
 const $=q=>document.querySelector(q), el=(t,a={},...k)=>{const e=document.createElement(t);for(const n in a) n in e&&n!=='style'&&n!=='list'?e[n]=a[n]:e.setAttribute(n,a[n]);e.append(...k);return e};
 const klemm=(v,a,b)=>Math.max(a,Math.min(b,v)), kopie=x=>JSON.parse(JSON.stringify(x));
 const NAMEN={Red:'Rot',Orange:'Orange',Yellow:'Gelb',Green:'Grün',Aqua:'Türkis',Blue:'Blau',Purple:'Lila',Magenta:'Magenta'};
@@ -15,7 +16,7 @@ export class Labor{
   constructor(rufe){
     this.rufe=rufe;this.w=new Werkbank();this.w.neuLaden=()=>this.rufe.neuLaden();this.c=$('#bild');this.x=this.c.getContext('2d');this.reiter='licht';this.bilder=new Map();this.zoom=1;this.m=[.5,.5];
     this.wahl={maske:-1,fleck:-1,ebene:-1};this.pinsel={r:.05,weich:.6,weg:false};this.kimodus='dazu';this.fleckart={r:.02,art:'reparatur'};this.verh='frei';this.farbreiter='Hue';this.kanal='rgb';
-    for(const [k,t] of [['licht','Licht'],['farbe','Farbe'],['detail','Details'],['schnitt','Zuschnitt'],['masken','Masken'],['retusche','Retusche'],['ebenen','Ebenen'],['info','Info']]) $('#reiter').append(el('button',{textContent:t,onclick:()=>{this.reiter=k;this.einpassen();this.panel()}},));
+    for(const [k,t] of [['licht','Licht'],['farbe','Farbe'],['detail','Details'],['schnitt','Zuschnitt'],['masken','Masken'],['retusche','Retusche'],['ebenen','Ebenen'],['rahmen','Rahmen'],['info','Info']]) $('#reiter').append(el('button',{textContent:t,onclick:()=>{this.reiter=k;this.einpassen();this.panel()}},));
     new ResizeObserver(()=>this.mal()).observe($('#buehne'));this.zeiger();
     $('#undo').onclick=()=>this.zurueck(-1);$('#redo').onclick=()=>this.zurueck(1);
     const v=$('#vergleich');v.onpointerdown=e=>{v.setPointerCapture(e.pointerId);this.vorher=true;this.mal()};v.onpointerup=v.onpointercancel=()=>{this.vorher=false;this.mal()};
@@ -46,6 +47,7 @@ export class Labor{
   mal(){if(!this.bestellt){this.bestellt=true;requestAnimationFrame(()=>{this.bestellt=false;this.jetzt()})}}
   jetzt(){
     if(!this.bereit||$('#labor').hidden) return;
+    if(this.reiter==='rahmen'&&!this.vorher) return this.rahmenbild();
     const m=this.mass(),G=this.G=this.geo(),k=this.passt(G,m)*this.zoom,sb=m.b/(G.w*k),sh=m.h/(G.h*k);
     this.m=[sb>=1?.5:klemm(this.m[0],sb/2,1-sb/2),sh>=1?.5:klemm(this.m[1],sh/2,1-sh/2)];
     const V=this.V={x:this.m[0]-sb/2,y:this.m[1]-sh/2,w:sb,h:sh,...{b:m.b,h2:m.h,d:m.d}};
@@ -54,16 +56,27 @@ export class Labor{
     if(this.c.width!==m.b||this.c.height!==m.h){this.c.width=m.b;this.c.height=m.h}
     const x=this.x;x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,m.b,m.h);x.drawImage(this.w.c,0,0);
     const B=m.b/sb,H=m.h/sh;this.B=B;this.H=H;
-    if(!this.vorher&&this.reiter!=='schnitt'){x.save();x.translate(-V.x*B,-V.y*H);x.beginPath();x.rect(0,0,B,H);x.clip();legeEbenen(x,this.s,this.bilder,B,H);x.restore()}
+    if(!this.vorher&&this.reiter!=='schnitt'){x.save();x.translate(-V.x*B,-V.y*H);x.beginPath();x.rect(0,0,B,H);x.clip();const hin=hatHinter(this.s);this.hinten=hin;if(hin){legeEbenen(x,this.s,this.bilder,B,H,'hinten');x.restore();this.w.zeichne(s,{breite:m.b,hoehe:m.h,sicht:V,geo:G,frei:1});x.drawImage(this.w.c,0,0);x.save();x.translate(-V.x*B,-V.y*H);x.beginPath();x.rect(0,0,B,H);x.clip()}legeEbenen(x,this.s,this.bilder,B,H,'vorn');x.restore();
+      if(this.reiter==='ebenen'&&this.motivAn&&this.s.motiv){this.w.zeichne(s,{breite:m.b,hoehe:m.h,sicht:V,geo:G,frei:2});x.drawImage(this.w.c,0,0)}}else this.hinten=false;
     clearTimeout(this.hz);this.hz=setTimeout(()=>this.histogramm(),60);
     if(!this.vorher) this.hilfen();
   }
+  rahmenbild(){ // fertiges Bild mit Rand, eingepasst
+    const m=this.mass(),G=this.G=geometrie(this.s.crop,this.w.w,this.w.h,this.foto.drehung),R=this.s.rahmen,f=R?mass(R,G.w,G.h):null,W=f?f.W*f.k:G.w,H=f?f.H*f.k:G.h,z=Math.min((m.b-24*m.d)/W,(m.h-24*m.d)/H),b=Math.max(2,Math.round(G.w*z)),h=Math.max(2,Math.round(G.h*z));
+    const o=this.zwischen??=document.createElement('canvas');o.width=b;o.height=h;const y=o.getContext('2d'),male=frei=>{this.w.zeichne(this.s,{breite:b,hoehe:h,geo:G,frei});y.drawImage(this.w.c,0,0)};male(0);if(hatHinter(this.s)){legeEbenen(y,this.s,this.bilder,b,h,'hinten');male(1)}legeEbenen(y,this.s,this.bilder,b,h,'vorn');
+    let e=o;if(R) try{e=rahme(o,R,{leer:true})}catch(x){if(!this.rahmenfehler) this.rufe.fehler('Der Rahmen klappt auf diesem Gerät nicht.',x);this.rahmenfehler=true}
+    if(this.c.width!==m.b||this.c.height!==m.h){this.c.width=m.b;this.c.height=m.h}const x=this.x,X=(m.b-e.width)/2,Y=(m.h-e.height)/2;x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,m.b,m.h);x.drawImage(e,X,Y);this.V={x:0,y:0,w:1,h:1,b:m.b,h2:m.h,d:m.d};this.B=m.b;this.H=m.h;this.griffe=[];
+    clearTimeout(this.hz);this.hz=setTimeout(()=>this.histogramm(),60);if(!R) return;
+    const k=Math.min(b,h)*(e.width/(f.W*Math.min(b,h))),a=R.schief*Math.PI/180;[[-1,-1],[1,-1],[-1,1],[1,1]].forEach(([i,j],n)=>{const t=R.ecken[n]/100,ein=t*(.13+.33*t)*.36+.05,px=i*(f.dw/2-ein*.7071),py=j*(f.dh/2-ein*.7071),p=[m.b/2+(px*Math.cos(a)-py*Math.sin(a))*k,m.h/2+(px*Math.sin(a)+py*Math.cos(a))*k];
+      x.beginPath();x.arc(...p,8*m.d,0,7);x.fillStyle=R.ecken[n]?'#f0b429':'#fff';x.fill();x.strokeStyle='#000a';x.lineWidth=1.5*m.d;x.stroke();this.griffe.push({p,was:n,r:30*m.d})});this.rk=k;
+  }
   aufBild(e){const r=this.c.getBoundingClientRect(),V=this.V;return [V.x+(e.clientX-r.left)/r.width*V.w,V.y+(e.clientY-r.top)/r.height*V.h]}
   anzeige(a){return [(a[0]-this.V.x)*this.B,(a[1]-this.V.y)*this.H]}
+  pinselkreis(){const x=this.x,d=this.V.d,r=this.pinsel.r*this.w.w/this.G.w*this.B;for(const [f,b] of [['#0009',3.5],['#fff',1.5]]){x.beginPath();x.arc(...this.zeigt,r,0,7);x.strokeStyle=f;x.lineWidth=b*d;x.stroke()}}
   get F(){return form(this.s.form,this.w.w,this.w.h)}
   ausQuelle(x,y){return this.anzeige(punkt(umkehr(this.G.m),...this.F.her(x,y)))}
   histogramm(){
-    if(!this.G) return;const c=$('#histogramm');if(!c.offsetParent) return;const t=this.ht??=document.createElement('canvas');t.width=200;t.height=150;const y=t.getContext('2d',{willReadFrequently:true});y.clearRect(0,0,200,150);y.drawImage(this.w.c,0,0,200,150);
+    if(!this.G) return;const c=$('#histogramm');if(!c.offsetParent) return;const t=this.ht??=document.createElement('canvas');t.width=200;t.height=150;const y=t.getContext('2d',{willReadFrequently:true});y.clearRect(0,0,200,150);y.drawImage(this.hinten||this.reiter==='rahmen'?this.c:this.w.c,0,0,200,150);
     const d=y.getImageData(0,0,200,150).data,h=[0,1,2].map(()=>new Float32Array(128));for(let i=0;i<d.length;i+=4) if(d[i+3]>250) for(let k=0;k<3;k++) h[k][d[i+k]>>1]++;
     const g=c.getContext('2d');g.globalCompositeOperation='source-over';g.clearRect(0,0,256,70);g.globalCompositeOperation='lighter';const mx=Math.max(1,...h.map(a=>[...a].slice(2,126).sort((p,q)=>q-p)[3]));
     h.forEach((a,k)=>{g.fillStyle=['#a33','#383','#35a'][k];g.beginPath();g.moveTo(0,70);a.forEach((v,i)=>g.lineTo(i*2+1,70-Math.min(1,v/mx)*64));g.lineTo(256,70);g.fill()});
@@ -84,8 +97,8 @@ export class Labor{
       if(M.art==='linear'){const a=this.ausQuelle(M.x0,M.y0),b=this.ausQuelle(M.x1,M.y1),l=Math.hypot(b[0]-a[0],b[1]-a[1])||1,n=[-(b[1]-a[1])/l*3000,(b[0]-a[0])/l*3000];for(const p of [a,b]) strich(()=>{x.moveTo(p[0]-n[0],p[1]-n[1]);x.lineTo(p[0]+n[0],p[1]+n[1])});strich(()=>{x.moveTo(...a);x.lineTo(...b)});griff([(a[0]+b[0])/2,(a[1]+b[1])/2],'alles');griff(a,'0');griff(b,'1',true)}
       if(M.art==='radial'){const A=(M.w||0)*Math.PI/180,W=this.w.w,H=this.w.h,P=t=>{const u=Math.cos(t)*M.rx*this.w.w,v=Math.sin(t)*M.ry*this.w.h;return this.ausQuelle(M.x+(u*Math.cos(A)-v*Math.sin(A))/W,M.y+(u*Math.sin(A)+v*Math.cos(A))/H)};
         strich(()=>{for(let i=0;i<=60;i++){const p=P(i/60*6.28319);i?x.lineTo(...p):x.moveTo(...p)}});griff(this.ausQuelle(M.x,M.y),'alles',true);griff(P(0),'rx');griff(P(Math.PI/2),'ry')}
-      if(this.malt(M)&&this.zeigt) {const r=this.pinsel.r*this.w.w/this.G.w*this.B;x.save();strich(()=>x.arc(...this.zeigt,r,0,7));x.restore()}
-    }
+      if(this.malt(M)&&this.zeigt) this.pinselkreis();}
+    if(this.reiter==='ebenen'&&this.motivAn&&this.malt(this.s.motiv)&&this.zeigt){this.pinselkreis();return}
     if(this.reiter==='retusche') this.s.flecken.forEach((f,i)=>{const r=f.r*this.w.w/this.G.w*this.B,a=this.ausQuelle(f.x,f.y),b=this.ausQuelle(f.qx,f.qy),an=i===this.wahl.fleck;
       if(an){strich(()=>{x.moveTo(...a);x.lineTo(...b)});x.setLineDash([5*d,4*d]);strich(()=>x.arc(...b,r,0,7));x.setLineDash([]);this.griffe.push({p:b,was:[i,'q'],r})}
       strich(()=>x.arc(...a,r,0,7));this.griffe.push({p:a,was:[i,'z'],r})});
@@ -97,12 +110,12 @@ export class Labor{
     const px=e=>{const r=c.getBoundingClientRect();return [(e.clientX-r.left)/r.width*c.width,(e.clientY-r.top)/r.height*c.height]};
     c.addEventListener('pointerdown',e=>{if(!this.bereit||!this.V) return;e.preventDefault();document.activeElement?.blur?.();c.setPointerCapture(e.pointerId);finger.set(e.pointerId,[e.clientX,e.clientY]);
       if(finger.size===2){if(zug?.abbruch) zug.abbruch();zug=null;alt=this.zwei(finger);return} if(finger.size>2) return;
-      const jetzt=performance.now();if(jetzt-tip<300&&!['masken','retusche','ebenen','schnitt'].includes(this.reiter)){const a=this.aufBild(e);this.zoom=this.zoom>1.01?1:Math.max(2,this.einsZuEins());this.m=a;this.mal();tip=0;return}tip=jetzt;
+      const jetzt=performance.now();if(jetzt-tip<300&&!['masken','retusche','ebenen','schnitt','rahmen'].includes(this.reiter)){const a=this.aufBild(e);this.zoom=this.zoom>1.01?1:Math.max(2,this.einsZuEins());this.m=a;this.mal();tip=0;return}tip=jetzt;
       zug=this.greif(e,px(e))});
     c.addEventListener('pointermove',e=>{this.zeigt=px(e);if(finger.has(e.pointerId)) finger.set(e.pointerId,[e.clientX,e.clientY]);
       if(finger.size===2&&alt){const n=this.zwei(finger),r=c.getBoundingClientRect(),z=this.zoom;const vorher=[this.V.x+(alt.x-r.left)/r.width*this.V.w,this.V.y+(alt.y-r.top)/r.height*this.V.h];
         this.zoom=klemm(z*n.d/alt.d,1,24);const f=z/this.zoom;this.m=[vorher[0]-((n.x-r.left)/r.width-.5)*this.V.w*f,vorher[1]-((n.y-r.top)/r.height-.5)*this.V.h*f];alt=n;this.jetzt();return}
-      if(zug){zug.zieh(e,px(e));this.mal()}else if(this.reiter==='masken'&&this.malt(this.s?.masken[this.wahl.maske])) this.mal()});
+      if(zug){zug.zieh(e,px(e));this.mal()}else if(this.reiter==='masken'&&this.malt(this.s?.masken[this.wahl.maske])||this.reiter==='ebenen'&&this.motivAn&&this.malt(this.s?.motiv)) this.mal()});
     const ende=e=>{finger.delete(e.pointerId);if(finger.size<2) alt=null;if(zug&&!finger.size){zug.ende?.();zug=null;this.fest()}this.mal()};
     c.addEventListener('pointerup',ende);c.addEventListener('pointercancel',ende);c.addEventListener('pointerleave',()=>{this.zeigt=null;this.mal()});
     c.addEventListener('wheel',e=>{if(!this.bereit||!this.V) return;e.preventDefault();const a=this.aufBild(e);if(!e.ctrlKey&&this.zoom>1&&!e.metaKey&&Math.abs(e.deltaX)+Math.abs(e.deltaY)<60&&e.deltaMode===0){this.m=[this.m[0]+e.deltaX/c.clientWidth*this.V.w,this.m[1]+e.deltaY/c.clientHeight*this.V.h];this.mal();return}
@@ -116,7 +129,8 @@ export class Labor{
     const q=e=>this.F.hin(...punkt(this.G.m,...this.aufBild(e)));
     if(this.reiter==='schnitt'){const r0=this.schnittRect(),innen=a0[0]>r0.x&&a0[0]<r0.x+r0.w&&a0[1]>r0.y&&a0[1]<r0.y+r0.h;if(!g&&!innen) return null;
       return {abbruch,zieh:e=>{const a=this.aufBild(e),dx=a[0]-a0[0],dy=a[1]-a0[1];if(g) this.zieheEcke(r0,g.was,dx,dy);else{for(const [x,y] of [[dx,dy],[dx,0],[0,dy]]) if(this.setzeSchnitt({...r0,x:r0.x+x,y:r0.y+y})) break}}}}
-    if(this.reiter==='masken'){const M=s.masken[this.wahl.maske];
+    if(this.reiter==='rahmen'){const R=s.rahmen;if(!R||!g) return null;const n=g.was,e0=R.ecken[n],i=n%2?1:-1,j=n<2?-1:1;return {abbruch,zieh:(_,q)=>{R.ecken[n]=Math.round(klemm(e0+((p[0]-q[0])*i+(p[1]-q[1])*j)*.7071/this.rk*330,0,100))},ende:()=>this.panel()}}
+    if(this.reiter==='masken'||this.reiter==='ebenen'&&this.motivAn&&s.motiv){const M=this.reiter==='masken'?s.masken[this.wahl.maske]:s.motiv;
       if(M&&(this.pipette||M.art==='ki'&&!this.malt(M))){let weit=false;const pan=this.schwenk(e);return {zieh:n=>{if(Math.hypot(n.clientX-e.clientX,n.clientY-e.clientY)>9) weit=true;if(weit) pan?.zieh(n)},ende:()=>{if(!weit) this.pipette?this.nimmFarbe(M,q0):this.tippeAn(M,q0)}}}
       if(this.malt(M)){const z={r:this.pinsel.r,weich:this.pinsel.weich,weg:M.art==='ki'?this.kimodus==='radieren':this.pinsel.weg,p:[q0]};(M.striche??=[]).push(z);this.mal();return {abbruch,zieh:e=>{const n=q(e),l=z.p[z.p.length-1];if(Math.hypot(n[0]-l[0],n[1]-l[1])>z.r*.12) z.p.push(n.map(v=>+v.toFixed(4)))}}}
       if(M&&g){const m0=kopie(M);return {abbruch,zieh:e=>{const n=q(e),dx=n[0]-q0[0],dy=n[1]-q0[1];
@@ -160,10 +174,14 @@ export class Labor{
   async findeMotiv(){const a=await this.suche('Sucht das Motiv … Beim ersten Mal dauert es etwas länger.',motiv);if(a){this.kimodus='dazu';this.neueMaske({art:'ki',name:'Motiv',ki:packe(a.m,a.w,a.h)})}}
   async findeHimmel(){const a=await this.suche('Sucht den Himmel … Beim ersten Mal dauert es etwas länger.',himmel);if(a){this.kimodus='dazu';this.neueMaske({art:'ki',name:'Himmel',ki:packe(a.m,a.w,a.h)})}}
   async tippeAn(M,q){
-    const weg=this.kimodus==='weg',a=await this.suche('Sucht das angetippte Motiv …',(c,G)=>{const p=punkt(umkehr(G.m),...q);return p.every(v=>v>=0&&v<=1)?tippe(c,...p):null});if(!a||!this.s.masken.includes(M)) return;
+    const weg=this.kimodus==='weg',a=await this.suche('Sucht das angetippte Motiv …',(c,G)=>{const p=punkt(umkehr(G.m),...q);return p.every(v=>v>=0&&v<=1)?tippe(c,...p):null});if(!a||!this.s.masken.includes(M)&&this.s.motiv!==M) return;
     const alt=entpacke(M.ki);if(M.ki.w!==a.w||M.ki.h!==a.h){const {w,h}=M.ki,n=new Uint8Array(a.w*a.h);for(let y=0;y<a.h;y++)for(let x=0;x<a.w;x++) n[y*a.w+x]=alt[Math.floor(y/a.h*h)*w+Math.floor(x/a.w*w)];M.ki=packe(a.m.map((v,i)=>weg?Math.min(n[i]/255,1-v):Math.max(n[i]/255,v)),a.w,a.h)}
     else M.ki=packe(a.m.map((v,i)=>weg?Math.min(alt[i]/255,1-v):Math.max(alt[i]/255,v)),a.w,a.h);
-    this.maskeZeigen=true;this.fest();this.panel();
+    if(M!==this.s.motiv) this.maskeZeigen=true;this.fest();this.panel();
+  }
+  async sucheMotiv(){const a=await this.suche('Sucht das Motiv … Beim ersten Mal dauert es etwas länger.',motiv);if(!a) return false;this.kimodus='dazu';this.s.motiv={art:'ki',ki:packe(a.m,a.w,a.h)};return true}
+  async hinterMotiv(e){ // Ebene hinter das Motiv legen; das Motiv dafür einmal freistellen
+    if(e.hinter){e.hinter=false;this.motivAn=false}else{if(!this.s.motiv){const M=this.s.masken.find(m=>m.art==='ki'&&/^Motiv/.test(m.name)&&!m.um);if(M) this.s.motiv=kopie({art:'ki',ki:M.ki,...(M.striche?{striche:M.striche}:{})});else if(!await this.sucheMotiv()) return}if(!this.s.ebenen.includes(e)) return;e.hinter=true}this.fest();this.panel();
   }
   nimmFarbe(M,q){if(q.some(v=>v<0||v>1)) return;M.bereich={art:'farbe',tol:M.bereich?.tol||.22,c:this.w.farbe(...q)};this.pipette=false;this.maskeZeigen=true;this.fest();this.panel()}
   neueMaske(m){const s=this.s;if(s.masken.length>=MAXMASKEN){this.rufe.melde(`Mehr als ${MAXMASKEN} Masken gehen pro Foto noch nicht.`);return}s.masken.push({werte:{},...m});this.wahl.maske=s.masken.length-1;this.maskeZeigen=true;this.pipette=false;this.fest();this.panel()}
@@ -207,7 +225,7 @@ export class Labor{
   reihe(...k){return el('div',{className:'knoepfe'},...k)}
   waehl(opt,wert,f,name){const s=el('select',{'aria-label':name});for(const [v,t] of opt) s.append(el('option',{value:v,textContent:t}));s.value=wert;s.onchange=()=>f(s.value);return s}
   panel(){
-    const p=$('#regler'),y=this.altReiter===this.reiter?p.scrollTop:0;this.altReiter=this.reiter;this.winkelAb=null;this.formAb=undefined;[...$('#reiter').children].forEach((b,i)=>b.setAttribute('aria-pressed',['licht','farbe','detail','schnitt','masken','retusche','ebenen','info'][i]===this.reiter));
+    const p=$('#regler'),y=this.altReiter===this.reiter?p.scrollTop:0;this.altReiter=this.reiter;this.winkelAb=null;this.formAb=undefined;[...$('#reiter').children].forEach((b,i)=>b.setAttribute('aria-pressed',['licht','farbe','detail','schnitt','masken','retusche','ebenen','rahmen','info'][i]===this.reiter));
     this.knoepfe();p.replaceChildren(...this['p_'+this.reiter]().filter(Boolean));p.scrollTop=y;this.mal();
   }
   p_licht(){
@@ -289,13 +307,28 @@ export class Labor{
       ...(f?[this.schieber('Weiche Kante',f.weich*100,0,100,1,50,v=>f.weich=v/100),this.schieber('Deckkraft',f.deck*100,0,100,1,100,v=>f.deck=v/100),this.reihe(this.knopf('Stelle löschen',()=>{F.splice(this.wahl.fleck,1);this.wahl.fleck=-1;this.fest();this.panel()}))]:[]),el('p',{className:'klein',textContent:`${F.length} von ${MAXFLECKEN} Stellen benutzt.`})];
   }
   p_ebenen(){
-    const E=this.s.ebenen,w=this.wahl,e=E[w.ebene],r=[this.kopf('Ebenen'),el('p',{className:'klein',textContent:'Text und weitere Bilder über das Foto legen.'}),this.reihe(this.knopf('+ Text',()=>{E.push({art:'text',text:'Dein Text',x:.5,y:.5,gr:.07,w:0,farbe:'#ffffff',deck:100,fett:true,schatten:true});w.ebene=E.length-1;this.fest();this.panel()}),this.knopf('+ Bild',async()=>{const n=await this.rufe.bildEbene();if(!n) return;E.push({art:'bild',id:n.id,name:n.name,x:.5,y:.5,gr:.4,w:0,deck:100});w.ebene=E.length-1;this.fest();this.panel()}))];
+    const E=this.s.ebenen,w=this.wahl,e=E[w.ebene],r=[this.kopf('Ebenen'),el('p',{className:'klein',textContent:'Text und weitere Bilder über das Foto legen, auf Wunsch auch hinter das Motiv.'}),this.reihe(this.knopf('+ Text',()=>{E.push({art:'text',text:'Dein Text',x:.5,y:.5,gr:.07,w:0,farbe:'#ffffff',deck:100,fett:true,schatten:true});w.ebene=E.length-1;this.fest();this.panel()}),this.knopf('+ Bild',async()=>{const n=await this.rufe.bildEbene();if(!n) return;E.push({art:'bild',id:n.id,name:n.name,x:.5,y:.5,gr:.4,w:0,deck:100});w.ebene=E.length-1;this.fest();this.panel()}))];
     for(let i=E.length-1;i>=0;i--){const k=E[i];r.push(el('div',{className:'eintrag'},this.knopf(k.art==='text'?`Text: ${k.text}`:`Bild: ${k.name}`,()=>{w.ebene=w.ebene===i?-1:i;this.panel()},{an:w.ebene===i}),this.knopf(k.aus?'Ein':'Aus',()=>{k.aus=!k.aus;this.fest();this.panel()})))}
     if(e){const tausch=n=>{const j=w.ebene+n;if(!E[j]) return;[E[j],E[w.ebene]]=[E[w.ebene],E[j]];w.ebene=j;this.fest();this.panel()};
       if(e.art==='text'){const t=el('textarea',{value:e.text,'aria-label':'Text'});t.oninput=()=>{e.text=t.value;this.mal()};t.onchange=()=>{this.fest();const k=$('#regler .eintrag button[aria-pressed=true]');if(k) k.textContent='Text: '+e.text};const f=el('input',{type:'color',value:e.farbe,'aria-label':'Textfarbe'});f.oninput=()=>{e.farbe=f.value;this.mal()};f.onchange=()=>this.fest();
         r.push(t,this.reihe(f,this.waehl([['system-ui','Standard'],['Georgia','Georgia'],['Helvetica Neue','Helvetica'],['Futura','Futura'],['Snell Roundhand','Schreibschrift'],['American Typewriter','Schreibmaschine']],e.schrift||'system-ui',v=>{e.schrift=v;this.fest();this.mal()},'Schrift'),this.knopf('Fett',()=>{e.fett=!e.fett;this.fest();this.panel()},{an:!!e.fett}),this.knopf('Schatten',()=>{e.schatten=!e.schatten;this.fest();this.panel()},{an:!!e.schatten})))}
+      r.push(this.reihe(this.knopf('Hinter das Motiv',()=>this.hinterMotiv(e),{an:!!(e.hinter&&this.s.motiv)})));
       r.push(this.schieber('Größe',e.gr*100,.5,e.art==='text'?40:200,.5,e.art==='text'?7:40,v=>e.gr=v/100),this.schieber('Drehung',e.w||0,-180,180,1,0,v=>e.w=v),this.schieber('Deckkraft',e.deck,0,100,1,100,v=>e.deck=v),this.reihe(this.waehl(Object.entries(MISCHEN),e.misch||'source-over',v=>{e.misch=v;this.fest();this.mal()},'Mischmodus')),
         this.reihe(...(e.art==='bild'?[this.knopf('Spiegeln',()=>{e.spiegel=!e.spiegel;this.fest();this.mal()})]:[]),this.knopf('Nach vorn',()=>tausch(1)),this.knopf('Nach hinten',()=>tausch(-1)),this.knopf('Löschen',()=>{E.splice(w.ebene,1);w.ebene=-1;this.fest();this.panel()})))}
+    if(hatHinter(this.s)){r.push(this.kopf('Freigestelltes Motiv'),this.reihe(this.knopf('Motiv verbessern',()=>{this.motivAn=!this.motivAn;this.panel()},{an:!!this.motivAn}),this.knopf('Neu suchen',async()=>{if(await this.sucheMotiv()){this.fest();this.panel()}})));
+      if(this.motivAn){r.push(el('p',{className:'klein',textContent:'Rot ist, was vorn bleibt. Tippe im Foto auf Teile, die fehlen oder zu viel sind. Zum Verschieben der Ebenen danach wieder ausschalten.'}),this.reihe(...[['dazu','Dazu tippen'],['weg','Weg tippen'],['malen','Malen'],['radieren','Radieren']].map(([k,t])=>this.knopf(t,()=>{this.kimodus=k;this.panel()},{an:this.kimodus===k}))));
+        if(this.malt(this.s.motiv)) r.push(this.schieber('Pinselgröße',this.pinsel.r*100,.5,30,.1,5,v=>this.pinsel.r=v/100),this.schieber('Weiche Kante',this.pinsel.weich*100,0,100,1,60,v=>this.pinsel.weich=v/100))}}else this.motivAn=false;
+    return r;
+  }
+  p_rahmen(){
+    const R=this.s.rahmen,setz=a=>{this.s.rahmen=a?{...neuerRahmen(a),...(R?{text:R.text,farbe:R.farbe,saat:R.saat}:{})}:null;this.fest();this.panel()},reg=(k,t,a,b,g,sch=1)=>this.schieber(t,R[k],a,b,sch,g,v=>R[k]=v);
+    const r=[this.kopf('Rahmen'),this.reihe(this.knopf('Ohne',()=>setz(null),{an:!R}),...Object.entries(RAHMEN).map(([k,[t]])=>this.knopf(t,()=>setz(k),{an:R?.art===k})))];
+    if(!R) return [...r,el('p',{className:'klein',textContent:'Macht aus dem Foto einen Papierabzug, auf Wunsch alt, gerissen oder mit hochgebogenen Ecken.'})];
+    const v=RAHMEN[R.art][1],t=el('input',{type:'text',className:'voll',maxLength:60,value:R.text||'',placeholder:'Zum Beispiel: Sommer 1974','aria-label':'Text auf dem Rand'});t.oninput=()=>{R.text=t.value;this.mal()};t.onchange=()=>this.fest();
+    r.push(el('p',{className:'klein',textContent:'Zieh an den Punkten im Bild nach innen, um eine Ecke anzuheben. Im Foto siehst du den Rahmen nur hier, in der Übersicht und im Export ist er immer dabei.'}),
+      this.kopf('Ecken anheben',()=>R.ecken=[0,0,0,0]),...['Oben links','Oben rechts','Unten links','Unten rechts'].map((n,i)=>this.schieber(n,R.ecken[i],0,100,1,0,x=>R.ecken[i]=x)),
+      this.kopf('Papier'),reg('breite','Randbreite',0,20,v.breite,.5),reg('alter','Alter',0,100,v.alter),reg('welle','Wellig',0,100,v.welle),reg('schief','Schief liegen',-12,12,v.schief,.5),this.reihe(this.knopf('Andere Flecken und Kratzer',()=>{R.saat=(R.saat||1)%97+1;this.fest();this.mal()})),
+      this.kopf('Text auf dem Rand'),t,this.kopf('Untergrund'),this.reihe(this.waehl(Object.entries(GRUND),R.grund,x=>{R.grund=x;this.fest();this.panel()},'Untergrund'),...(R.grund==='farbe'?[(()=>{const f=el('input',{type:'color',value:R.farbe,'aria-label':'Farbe des Untergrunds'});f.oninput=()=>{R.farbe=f.value;this.mal()};f.onchange=()=>this.fest();return f})()]:[])),reg('luft','Platz rundherum',0,40,v.luft));
     return r;
   }
   p_info(){return this.rufe.info(this.foto,{el,knopf:this.knopf.bind(this),reihe:this.reihe.bind(this),kopf:this.kopf.bind(this)})}

@@ -1,6 +1,7 @@
 import {lies,schreibe,neu,ZAHLEN} from './xmp.js';
 import {RAW,istFoto,infos,vorschau,bitmap,rohdaten,exifBlock} from './datei.js';
-import {Werkbank,geometrie,legeEbenen} from './entwickeln.js';
+import {Werkbank,geometrie,legeEbenen,hatHinter} from './entwickeln.js';
+import {rahme,faktor} from './rahmen.js';
 import {Labor,$,el,kopie} from './werkzeuge.js';
 import {STILE} from './stile.js';
 import {FARBMARKEN,farbmarke,farbwort,leer as leereOrdnung,merge,liste as benannt,drin,neueId,spaeter,stilAus,mitStil} from './ordnung.js';
@@ -109,8 +110,8 @@ async function grundlage(f){
 }
 // Foto mit seinen Einstellungen fertig gerechnet, höchstens max Pixel lang
 async function entwickelt(f,q,max){
-  const ebenen=await ebenenbilder(f);klein??=new Werkbank();klein.lade(q);const G=geometrie(f.settings.crop,q.width,q.height,f.drehung),z=Math.min(1,max/Math.max(G.w,G.h)),b=Math.max(1,Math.round(G.w*z)),h=Math.max(1,Math.round(G.h*z));
-  klein.zeichne(f.settings,{breite:b,hoehe:h,dreh:f.drehung});const c=el('canvas',{width:b,height:h}),x=c.getContext('2d');x.drawImage(klein.c,0,0);legeEbenen(x,f.settings,ebenen,b,h);q.close?.();return c;
+  const S=f.settings,ebenen=await ebenenbilder(f);klein??=new Werkbank();klein.lade(q);const G=geometrie(S.crop,q.width,q.height,f.drehung);if(S.rahmen) max/=faktor(S.rahmen,G.w,G.h);const z=Math.min(1,max/Math.max(G.w,G.h)),b=Math.max(1,Math.round(G.w*z)),h=Math.max(1,Math.round(G.h*z));
+  klein.zeichne(f.settings,{breite:b,hoehe:h,dreh:f.drehung});const c=el('canvas',{width:b,height:h}),x=c.getContext('2d');x.drawImage(klein.c,0,0);if(hatHinter(S)){legeEbenen(x,S,ebenen,b,h,'hinten');klein.zeichne(S,{breite:b,hoehe:h,dreh:f.drehung,frei:1});x.drawImage(klein.c,0,0)}legeEbenen(x,S,ebenen,b,h,'vorn');q.close?.();return S.rahmen?rahme(c,S.rahmen):c;
 }
 async function machBildchen(f){
   const g=await grundlage(f);if(!g){abgleich.will([['bilder',f.key]]);return}const c=await entwickelt(f,await createImageBitmap(g),440);
@@ -168,7 +169,7 @@ for(let n=1;n<=5;n++) $('#sterne').append(el('button',{textContent:'★','aria-l
 function bewertung(){[...$('#sterne').children].forEach((b,i)=>b.classList.toggle('an',i<offen.sterne));$('#gut').setAttribute('aria-pressed',offen.flagge>0);$('#schlecht').setAttribute('aria-pressed',offen.flagge<0);$('#marken').replaceChildren(...markenknoepfe(offen,bewertung))}
 const flagge=n=>{offen.flagge=offen.flagge===n?0:n;geaendert(offen);bewertung()};$('#gut').onclick=()=>flagge(1);$('#schlecht').onclick=()=>flagge(-1);
 // Zuschnitt, Masken, Retusche und Ebenen gehören zum einzelnen Foto und werden nicht mitkopiert
-const OHNE=['crop','form','masken','flecken','ebenen'];
+const OHNE=['crop','form','motiv','masken','flecken','ebenen'];
 function fuegeEin(f,q=ablage.s,raw=ablage.raw){const s={...kopie(q)};for(const k of OHNE) s[k]=f.settings[k];if(f.raw!==raw){s.Temperature=s.Tint=null;s.IncrementalTemperature=s.IncrementalTint=0}if(offen===f) labor.ersetze(s);else{f.settings=s;geaendert(f)}}
 const kopiere=()=>{ablage={s:kopie(offen.settings),raw:offen.raw};melde('Einstellungen kopiert.')},einfuegen=()=>ablage?fuegeEin(offen):melde('Noch nichts kopiert.');$('#kopieren').onclick=kopiere;$('#einfuegen').onclick=einfuegen;
 $('#exportknopf').onclick=()=>exportDialog([offen]);
@@ -204,18 +205,19 @@ async function laufExport(l,max,q,mitWz){
   const d=fertig.length>1?await zip(fertig):fertig[0],teilbar=fertig.length<=20&&navigator.canShare?.({files:fertig});
   dialog(fertig.length>1?`${fertig.length} Fotos sind fertig`:'Foto ist fertig',m=>{if(schief.length) m.append(el('p',{className:'warn',textContent:'Nicht geklappt: '+schief.join(', ')}));m.append(stapel([fertig.length>1?`Alle als ZIP sichern (${(d.size/1e6).toFixed(1)} MB)`:`Sichern (${(d.size/1e6).toFixed(1)} MB)`,()=>sichere(d),'go'],...(teilbar?[['Teilen oder in „Fotos“ sichern',()=>navigator.share({files:fertig}).catch(e=>{if(e.name!=='AbortError') fehler('Teilen klappt nicht.',e)})]]:[])))});
 }
-async function ausentwickelt(f,max){
+async function ausentwickelt(f,max,leer){
   const D=await datei(f),i=await infos(D);let quelle,w=klein??=new Werkbank();
   if(f.raw) try{quelle=await rohdaten(D,!!max&&max<=2048)}catch(e){console.warn(e)}
   if(!quelle){const v=await vorschau(D,i);if(!v) throw new Error('keine Bilddaten');quelle=await bitmap(v)}
-  w.lade(quelle);quelle.close?.();quelle=null;
-  const G=geometrie(f.settings.crop,w.w,w.h,f.drehung),z=max?Math.min(1,max/Math.max(G.w,G.h)):1,B=Math.round(G.w*z),H=Math.round(G.h*z),c=el('canvas',{width:B,height:H}),x=c.getContext('2d');if(!x) throw new Error('zu groß für dieses Gerät, bitte kleinere Größe wählen');
+  const S=f.settings,ebenen=await ebenenbilder(f);w.lade(quelle);quelle.close?.();quelle=null;
+  const G=geometrie(S.crop,w.w,w.h,f.drehung);if(max&&S.rahmen) max/=faktor(S.rahmen,G.w,G.h);const z=max?Math.min(1,max/Math.max(G.w,G.h)):1,B=Math.round(G.w*z),H=Math.round(G.h*z),c=el('canvas',{width:B,height:H}),x=c.getContext('2d');if(!x) throw new Error('zu groß für dieses Gerät, bitte kleinere Größe wählen');
   // in Kacheln rechnen, das schont den Speicher auf dem iPad
-  const K=2048;for(let b=0;b<H;b+=K)for(let a=0;a<B;a+=K){const k=Math.min(K,B-a),h=Math.min(K,H-b);w.zeichne(f.settings,{breite:k,hoehe:h,dreh:f.drehung,sicht:{x:a/B,y:b/H,w:k/B,h:h/H}});x.drawImage(w.c,a,b)}
-  w.lade(el('canvas',{width:2,height:2}));legeEbenen(x,f.settings,await ebenenbilder(f),B,H);return {c,i};
+  const K=2048,male=frei=>{for(let b=0;b<H;b+=K)for(let a=0;a<B;a+=K){const k=Math.min(K,B-a),h=Math.min(K,H-b);w.zeichne(S,{breite:k,hoehe:h,dreh:f.drehung,frei,sicht:{x:a/B,y:b/H,w:k/B,h:h/H}});x.drawImage(w.c,a,b)}};
+  male(0);if(hatHinter(S)){legeEbenen(x,S,ebenen,B,H,'hinten');male(1)}
+  w.lade(el('canvas',{width:2,height:2}));legeEbenen(x,S,ebenen,B,H,'vorn');if(!S.rahmen) return {c,i};const r=rahme(c,S.rahmen,{leer});c.width=c.height=1;return {c:r,i};
 }
 export async function exportiere(f,max,q,wz){
-  const {c,i}=await ausentwickelt(f,max);if(wz) praege(c.getContext('2d'),c.width,c.height,wz,wz.logo);
+  const {c,i}=await ausentwickelt(f,max,q==='png');if(wz) praege(c.getContext('2d'),c.width,c.height,wz,wz.logo);
   const png=q==='png',j=await new Promise(r=>c.toBlob(r,png?'image/png':'image/jpeg',png?undefined:+q));c.width=c.height=1;if(!j) throw new Error('zu groß für dieses Gerät, bitte kleinere Größe wählen');
   const name=ohne(f.name)+'-bearbeitet'+(png?'.png':'.jpg');if(png) return new File([j],name,{type:'image/png'});
   const ab=new Uint8Array(await j.slice(0,20).arrayBuffer()),n=ab[3]===0xe0?4+(ab[4]<<8|ab[5]):2; // Exif direkt hinter den JFIF-Kopf

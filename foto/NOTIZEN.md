@@ -52,6 +52,12 @@ Diese Datei hält fest, was besprochen und gebaut wurde. Sie ist öffentlich, de
 - Die Werte gehören der App (`form` in `fw:Arbeit`). Lightrooms eigene Perspektive und Objektivprofile werden weiter nur als fehlend gemeldet, weil ihre Skala nicht bekannt ist. In Lightroom ist umgekehrt nur der Zuschnitt zu sehen, nicht die Begradigung.
 - Wird nicht mit „Einstellungen kopieren“ oder Stilen übertragen.
 
+## Hinter dem Motiv und Rahmen (`rahmen.js`)
+- Gewünscht: Text oder Bild liegt halb hinter dem Motiv (Name hinter dem Kopf des Hundes). Jede Ebene hat dafür „Hinter das Motiv“. Das Motiv wird einmal je Foto freigestellt (`motiv`) und lässt sich durch Tippen und Malen verbessern.
+- Gewünscht: Ränder wie bei alten Fotos, die Ecken lassen sich anheben. Vier Arten (altes Foto, gerissen, Sofortbild, weißer Rand), Ecken per Ziehen oder Regler, dazu Alter, Wellen, Schieflage, Text auf dem Rand und Untergrund.
+- Der Rahmen kommt ganz zum Schluss um das fertige Bild. Zu sehen ist er im Reiter „Rahmen“, in der Übersicht, im Fotobuch, in der Diashow und im Export, nicht in den anderen Reitern. Die gewählte Exportgröße gilt einschließlich Rahmen.
+- „Einstellungen kopieren“ nimmt den Rahmen mit, Stile lassen ihn in Ruhe. Lightroom zeigt beides nicht.
+
 ## Werkstattordner (`werkstatt.js`)
 - Gewünscht: Fotos vom iPhone auswählen, auf dem iPad immer greifbar haben und von dort in einen NAS-Ordner kopieren.
 - Eine Web-App darf auf dem iPad keinen Ordner in „Dateien“ anlegen. Die Kopien liegen deshalb im Speicher der App (IndexedDB, `original`), angezeigt als Ordner „001 Fotowerkstatt“. „nur hier“ heißt: noch nicht auf dem NAS.
