@@ -21,3 +21,7 @@ Im Ordner `puzzle/` liegt ein eigenständiges Puzzle für eigene Fotos mit 500, 
 ## Oberhausen-Karte
 
 Im Ordner `oberhausen/` liegt eine eigenständige Karte: drei Stadtbezirke, ihre Stadtteile mit Einwohnerzahlen (31.12.2023) sowie Emscher-Weg, HOAG-Trasse, Jacobi-Bahn und Grüner Pfad mit Richtungsangaben. Alle Daten stehen in `daten.js`, die Karte läuft ohne weitere Dienste. Geodaten © OpenStreetMap-Mitwirkende und Overture Maps (ODbL). Gestrichelte Stadtteilgrenzen sind nur ungefähr.
+
+## Fotowerkstatt
+
+Im Ordner `foto/` liegt eine eigenständige App zum Verwalten und Bearbeiten von Fotos auf Mac und iPad: Bibliothek mit Sternen und Stichwörtern, RAW-Entwicklung, Masken, Retusche, Ebenen mit Text und Bildern. Einstellungen aus Lightroom (XMP in der Datei oder daneben) werden übernommen. Originale werden nie verändert, und alles rechnet auf dem Gerät. RAW-Dateien öffnet [LibRaw](https://www.libraw.org) (LGPL 2.1/CDDL 1.0) über [libraw-wasm](https://github.com/ybouane/LibRaw-Wasm) (ISC). Absprachen und offene Punkte stehen in `foto/NOTIZEN.md`.

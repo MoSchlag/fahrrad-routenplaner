@@ -1,0 +1,248 @@
+// Entwickeln-Ansicht: Bühne mit Zoom, Regler, Zuschnitt, Masken, Retusche und Ebenen.
+import {FARBEN,ZAHLEN,neu,MASKENREGLER} from './xmp.js';
+import {Werkbank,geometrie,punkt,umkehr,kurve,ohneBearbeitung,legeEbenen,ebenenmass,MISCHEN,MAXMASKEN,MAXFLECKEN} from './entwickeln.js';
+const $=q=>document.querySelector(q), el=(t,a={},...k)=>{const e=document.createElement(t);for(const n in a) n in e&&n!=='style'&&n!=='list'?e[n]=a[n]:e.setAttribute(n,a[n]);e.append(...k);return e};
+const klemm=(v,a,b)=>Math.max(a,Math.min(b,v)), kopie=x=>JSON.parse(JSON.stringify(x));
+const NAMEN={Red:'Rot',Orange:'Orange',Yellow:'Gelb',Green:'Grün',Aqua:'Türkis',Blue:'Blau',Purple:'Lila',Magenta:'Magenta'};
+const FARBE={Red:'#e5483f',Orange:'#ef8b2c',Yellow:'#e9cf35',Green:'#4cae4f',Aqua:'#36b7b7',Blue:'#3f6fe0',Purple:'#8a55d6',Magenta:'#d24bb0'};
+const TITEL={Exposure2012:'Belichtung',Contrast2012:'Kontrast',Highlights2012:'Lichter',Shadows2012:'Tiefen',Whites2012:'Weiß',Blacks2012:'Schwarz',Texture:'Struktur',Clarity2012:'Klarheit',Dehaze:'Dunst entfernen',Vibrance:'Dynamik',Saturation:'Sättigung',Temperature:'Temperatur',Tint:'Tönung'};
+const WARM='linear-gradient(90deg,#4a7fd0,#777,#e2b23c)',TOEN='linear-gradient(90deg,#4fa65a,#777,#c757b0)';
+
+export class Labor{
+  constructor(rufe){
+    this.rufe=rufe;this.w=new Werkbank();this.w.neuLaden=()=>this.rufe.neuLaden();this.c=$('#bild');this.x=this.c.getContext('2d');this.reiter='licht';this.bilder=new Map();this.zoom=1;this.m=[.5,.5];
+    this.wahl={maske:-1,fleck:-1,ebene:-1};this.pinsel={r:.05,weich:.6,weg:false};this.fleckart={r:.02,art:'reparatur'};this.verh='frei';this.farbreiter='Hue';this.kanal='rgb';
+    for(const [k,t] of [['licht','Licht'],['farbe','Farbe'],['detail','Details'],['schnitt','Zuschnitt'],['masken','Masken'],['retusche','Retusche'],['ebenen','Ebenen'],['info','Info']]) $('#reiter').append(el('button',{textContent:t,onclick:()=>{this.reiter=k;this.einpassen();this.panel()}},));
+    new ResizeObserver(()=>this.mal()).observe($('#buehne'));this.zeiger();
+    $('#undo').onclick=()=>this.zurueck(-1);$('#redo').onclick=()=>this.zurueck(1);
+    const v=$('#vergleich');v.onpointerdown=e=>{v.setPointerCapture(e.pointerId);this.vorher=true;this.mal()};v.onpointerup=v.onpointercancel=()=>{this.vorher=false;this.mal()};
+    v.onkeydown=e=>{if(e.key===' '||e.key==='Enter'){this.vorher=true;this.mal()}};v.onkeyup=v.onblur=()=>{if(this.vorher){this.vorher=false;this.mal()}};
+    $('#zoomleiste').onclick=e=>{const z=e.target.dataset.z;if(z==='ein') this.einpassen();else if(z){this.zoom=this.einsZuEins();this.mal()}};
+  }
+  get s(){return this.foto.settings}
+  oeffne(foto){this.foto=foto;this.wahl={maske:-1,fleck:-1,ebene:-1};this.folge=[JSON.stringify(foto.settings)];this.stand=0;this.bereit=false;this.einpassen();this.panel();this.x.clearRect(0,0,this.c.width,this.c.height)}
+  lade(q){this.w.lade(q);this.bereit=true;if(this.reiter!=='info') this.panel();this.mal()}
+  einpassen(){this.zoom=1;this.m=[.5,.5];this.mal()}
+  fest(){const j=JSON.stringify(this.s);if(j===this.folge[this.stand]) return;this.folge=this.folge.slice(Math.max(0,this.stand-60),this.stand+1);this.folge.push(j);this.stand=this.folge.length-1;this.knoepfe();this.rufe.geaendert(this.foto)}
+  zurueck(n){const k=this.stand+n;if(!(k in this.folge)) return;this.stand=k;this.foto.settings=JSON.parse(this.folge[k]);this.wahl={maske:-1,fleck:-1,ebene:-1};this.panel();this.mal();this.rufe.geaendert(this.foto)}
+  ersetze(s){this.foto.settings=s;this.wahl={maske:-1,fleck:-1,ebene:-1};this.fest();this.panel();this.mal()}
+  knoepfe(){$('#undo').disabled=this.stand<1;$('#redo').disabled=this.stand>=this.folge.length-1}
+
+  // ---- Bühne
+  geo(){
+    if(this.reiter!=='schnitt') return geometrie(this.s.crop,this.w.w,this.w.h,this.foto.drehung);
+    // beim Zuschneiden das ganze, um den Winkel gedrehte Bild zeigen
+    const W=this.w.w,H=this.w.h,a=(this.s.crop?.w||0)*Math.PI/180,C=Math.cos(a),S=Math.sin(a),b=W*Math.abs(C)+H*Math.abs(S),h=W*Math.abs(S)+H*Math.abs(C);
+    const dx=b*C-h*S,dy=b*S+h*C;return geometrie({l:.5-dx/2/W,r:.5+dx/2/W,t:.5-dy/2/H,b:.5+dy/2/H,w:this.s.crop?.w||0},W,H,this.foto.drehung);
+  }
+  mass(){const r=$('#buehne').getBoundingClientRect(),d=Math.min(devicePixelRatio||1,2,2800/Math.max(r.width,r.height,1));return {b:Math.max(2,Math.round(r.width*d)),h:Math.max(2,Math.round(r.height*d)),d,r}}
+  passt(G,m){const rand=this.reiter==='schnitt'?40:12;return Math.min((m.b-rand*m.d)/G.w,(m.h-rand*m.d)/G.h)}
+  einsZuEins(){const G=this.geo(),m=this.mass();return Math.max(1,1/this.passt(G,m))}
+  mal(){if(!this.bestellt){this.bestellt=true;requestAnimationFrame(()=>{this.bestellt=false;this.jetzt()})}}
+  jetzt(){
+    if(!this.bereit||$('#labor').hidden) return;
+    const m=this.mass(),G=this.G=this.geo(),k=this.passt(G,m)*this.zoom,sb=m.b/(G.w*k),sh=m.h/(G.h*k);
+    this.m=[sb>=1?.5:klemm(this.m[0],sb/2,1-sb/2),sh>=1?.5:klemm(this.m[1],sh/2,1-sh/2)];
+    const V=this.V={x:this.m[0]-sb/2,y:this.m[1]-sh/2,w:sb,h:sh,...{b:m.b,h2:m.h,d:m.d}};
+    const s=this.vorher?ohneBearbeitung(this.s):this.reiter==='schnitt'?{...this.s,PostCropVignetteAmount:0}:this.s;
+    this.w.zeichne(s,{breite:m.b,hoehe:m.h,sicht:V,geo:G,warn:this.warn,zeig:this.reiter==='masken'&&this.maskeZeigen&&!this.vorher?this.wahl.maske:-1});
+    if(this.c.width!==m.b||this.c.height!==m.h){this.c.width=m.b;this.c.height=m.h}
+    const x=this.x;x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,m.b,m.h);x.drawImage(this.w.c,0,0);
+    const B=m.b/sb,H=m.h/sh;this.B=B;this.H=H;
+    if(!this.vorher&&this.reiter!=='schnitt'){x.save();x.translate(-V.x*B,-V.y*H);x.beginPath();x.rect(0,0,B,H);x.clip();legeEbenen(x,this.s,this.bilder,B,H);x.restore()}
+    clearTimeout(this.hz);this.hz=setTimeout(()=>this.histogramm(),60);
+    if(!this.vorher) this.hilfen();
+  }
+  aufBild(e){const r=this.c.getBoundingClientRect(),V=this.V;return [V.x+(e.clientX-r.left)/r.width*V.w,V.y+(e.clientY-r.top)/r.height*V.h]}
+  anzeige(a){return [(a[0]-this.V.x)*this.B,(a[1]-this.V.y)*this.H]}
+  ausQuelle(x,y){return this.anzeige(punkt(umkehr(this.G.m),x,y))}
+  histogramm(){
+    if(!this.G) return;const c=$('#histogramm');if(!c.offsetParent) return;const t=this.ht??=document.createElement('canvas');t.width=200;t.height=150;const y=t.getContext('2d',{willReadFrequently:true});y.clearRect(0,0,200,150);y.drawImage(this.w.c,0,0,200,150);
+    const d=y.getImageData(0,0,200,150).data,h=[0,1,2].map(()=>new Float32Array(128));for(let i=0;i<d.length;i+=4) if(d[i+3]>250) for(let k=0;k<3;k++) h[k][d[i+k]>>1]++;
+    const g=c.getContext('2d');g.globalCompositeOperation='source-over';g.clearRect(0,0,256,70);g.globalCompositeOperation='lighter';const mx=Math.max(1,...h.map(a=>[...a].slice(2,126).sort((p,q)=>q-p)[3]));
+    h.forEach((a,k)=>{g.fillStyle=['#a33','#383','#35a'][k];g.beginPath();g.moveTo(0,70);a.forEach((v,i)=>g.lineTo(i*2+1,70-Math.min(1,v/mx)*64));g.lineTo(256,70);g.fill()});
+  }
+  // Hilfslinien und Anfasser
+  hilfen(){
+    const x=this.x,d=this.V.d;x.lineWidth=1.5*d;this.griffe=[];
+    const strich=f=>{x.beginPath();f();x.strokeStyle='#0009';x.lineWidth=3.5*d;x.stroke();x.strokeStyle='#fff';x.lineWidth=1.5*d;x.stroke()};
+    const griff=(p,was,voll)=>{x.beginPath();x.arc(...p,7*d,0,7);x.fillStyle=voll?'#f0b429':'#fff';x.fill();x.strokeStyle='#000a';x.stroke();this.griffe.push({p,was})};
+    if(this.reiter==='schnitt'){
+      const q=this.schnittRect(),[a,b]=this.anzeige([q.x,q.y]),[c,e]=this.anzeige([q.x+q.w,q.y+q.h]);
+      x.fillStyle='#000a';x.beginPath();x.rect(0,0,this.c.width,this.c.height);x.rect(a,b,c-a,e-b);x.fill('evenodd');strich(()=>x.rect(a,b,c-a,e-b));
+      x.strokeStyle='#fff6';x.lineWidth=d;x.beginPath();for(const t of [1/3,2/3]){x.moveTo(a+(c-a)*t,b);x.lineTo(a+(c-a)*t,e);x.moveTo(a,b+(e-b)*t);x.lineTo(c,b+(e-b)*t)}x.stroke();
+      for(const [i,j] of [[0,0],[1,0],[0,1],[1,1],[.5,0],[.5,1],[0,.5],[1,.5]]) griff([a+(c-a)*i,b+(e-b)*j],[i,j]);
+    }
+    if(this.reiter==='masken'){
+      const M=this.s.masken[this.wahl.maske];if(!M) return;
+      if(M.art==='linear'){const a=this.ausQuelle(M.x0,M.y0),b=this.ausQuelle(M.x1,M.y1),l=Math.hypot(b[0]-a[0],b[1]-a[1])||1,n=[-(b[1]-a[1])/l*3000,(b[0]-a[0])/l*3000];for(const p of [a,b]) strich(()=>{x.moveTo(p[0]-n[0],p[1]-n[1]);x.lineTo(p[0]+n[0],p[1]+n[1])});strich(()=>{x.moveTo(...a);x.lineTo(...b)});griff([(a[0]+b[0])/2,(a[1]+b[1])/2],'alles');griff(a,'0');griff(b,'1',true)}
+      if(M.art==='radial'){const A=(M.w||0)*Math.PI/180,W=this.w.w,H=this.w.h,P=t=>{const u=Math.cos(t)*M.rx*this.w.w,v=Math.sin(t)*M.ry*this.w.h;return this.ausQuelle(M.x+(u*Math.cos(A)-v*Math.sin(A))/W,M.y+(u*Math.sin(A)+v*Math.cos(A))/H)};
+        strich(()=>{for(let i=0;i<=60;i++){const p=P(i/60*6.28319);i?x.lineTo(...p):x.moveTo(...p)}});griff(this.ausQuelle(M.x,M.y),'alles',true);griff(P(0),'rx');griff(P(Math.PI/2),'ry')}
+      if(M.art==='pinsel'&&this.zeigt) {const r=this.pinsel.r*this.w.w/this.G.w*this.B;x.save();strich(()=>x.arc(...this.zeigt,r,0,7));x.restore()}
+    }
+    if(this.reiter==='retusche') this.s.flecken.forEach((f,i)=>{const r=f.r*this.w.w/this.G.w*this.B,a=this.ausQuelle(f.x,f.y),b=this.ausQuelle(f.qx,f.qy),an=i===this.wahl.fleck;
+      if(an){strich(()=>{x.moveTo(...a);x.lineTo(...b)});x.setLineDash([5*d,4*d]);strich(()=>x.arc(...b,r,0,7));x.setLineDash([]);this.griffe.push({p:b,was:[i,'q'],r})}
+      strich(()=>x.arc(...a,r,0,7));this.griffe.push({p:a,was:[i,'z'],r})});
+    if(this.reiter==='ebenen'){const e=this.s.ebenen[this.wahl.ebene];if(!e) return;const [b,h]=ebenenmass(x,e,this.bilder,this.B),p=this.anzeige([e.x,e.y]),w=(e.w||0)*Math.PI/180,P=(i,j)=>[p[0]+b/2*i*Math.cos(w)-h/2*j*Math.sin(w),p[1]+b/2*i*Math.sin(w)+h/2*j*Math.cos(w)];
+      strich(()=>{x.moveTo(...P(-1,-1));x.lineTo(...P(1,-1));x.lineTo(...P(1,1));x.lineTo(...P(-1,1));x.closePath()});griff(P(1,1),'gr',true)}
+  }
+  zeiger(){
+    const c=this.c,finger=new Map();let zug=null,alt=null,tip=0;
+    const px=e=>{const r=c.getBoundingClientRect();return [(e.clientX-r.left)/r.width*c.width,(e.clientY-r.top)/r.height*c.height]};
+    c.addEventListener('pointerdown',e=>{if(!this.bereit||!this.V) return;e.preventDefault();document.activeElement?.blur?.();c.setPointerCapture(e.pointerId);finger.set(e.pointerId,[e.clientX,e.clientY]);
+      if(finger.size===2){if(zug?.abbruch) zug.abbruch();zug=null;alt=this.zwei(finger);return} if(finger.size>2) return;
+      const jetzt=performance.now();if(jetzt-tip<300&&!['masken','retusche','ebenen','schnitt'].includes(this.reiter)){const a=this.aufBild(e);this.zoom=this.zoom>1.01?1:Math.max(2,this.einsZuEins());this.m=a;this.mal();tip=0;return}tip=jetzt;
+      zug=this.greif(e,px(e))});
+    c.addEventListener('pointermove',e=>{this.zeigt=px(e);if(finger.has(e.pointerId)) finger.set(e.pointerId,[e.clientX,e.clientY]);
+      if(finger.size===2&&alt){const n=this.zwei(finger),r=c.getBoundingClientRect(),z=this.zoom;const vorher=[this.V.x+(alt.x-r.left)/r.width*this.V.w,this.V.y+(alt.y-r.top)/r.height*this.V.h];
+        this.zoom=klemm(z*n.d/alt.d,1,24);const f=z/this.zoom;this.m=[vorher[0]-((n.x-r.left)/r.width-.5)*this.V.w*f,vorher[1]-((n.y-r.top)/r.height-.5)*this.V.h*f];alt=n;this.jetzt();return}
+      if(zug){zug.zieh(e,px(e));this.mal()}else if(this.reiter==='masken'&&this.s?.masken[this.wahl.maske]?.art==='pinsel') this.mal()});
+    const ende=e=>{finger.delete(e.pointerId);if(finger.size<2) alt=null;if(zug&&!finger.size){zug.ende?.();zug=null;this.fest()}this.mal()};
+    c.addEventListener('pointerup',ende);c.addEventListener('pointercancel',ende);c.addEventListener('pointerleave',()=>{this.zeigt=null;this.mal()});
+    c.addEventListener('wheel',e=>{if(!this.bereit||!this.V) return;e.preventDefault();const a=this.aufBild(e);if(!e.ctrlKey&&this.zoom>1&&!e.metaKey&&Math.abs(e.deltaX)+Math.abs(e.deltaY)<60&&e.deltaMode===0){this.m=[this.m[0]+e.deltaX/c.clientWidth*this.V.w,this.m[1]+e.deltaY/c.clientHeight*this.V.h];this.mal();return}
+      const z=this.zoom;this.zoom=klemm(z*Math.exp(-e.deltaY*(e.ctrlKey?.01:.002)),1,24);const f=z/this.zoom;this.m=[a[0]+(this.m[0]-a[0])*f,a[1]+(this.m[1]-a[1])*f];this.jetzt()},{passive:false});
+    c.addEventListener('gesturestart',e=>e.preventDefault());
+  }
+  zwei(f){const [a,b]=[...f.values()];return {x:(a[0]+b[0])/2,y:(a[1]+b[1])/2,d:Math.max(20,Math.hypot(a[0]-b[0],a[1]-b[1]))}}
+  nah(p,weite=22){let b=null;for(const g of this.griffe||[]){const d=Math.hypot(g.p[0]-p[0],g.p[1]-p[1]),z=Math.max(weite*this.V.d,g.r||0);if(d<z&&(!b||d<b.d)) b={...g,d}}return b}
+  greif(e,p){
+    const a0=this.aufBild(e),q0=punkt(this.G.m,...a0),s=this.s,vor=JSON.stringify(s),abbruch=()=>{this.foto.settings=JSON.parse(vor);this.panel()},g=this.nah(p);
+    const q=e=>punkt(this.G.m,...this.aufBild(e));
+    if(this.reiter==='schnitt'){const r0=this.schnittRect(),innen=a0[0]>r0.x&&a0[0]<r0.x+r0.w&&a0[1]>r0.y&&a0[1]<r0.y+r0.h;if(!g&&!innen) return null;
+      return {abbruch,zieh:e=>{const a=this.aufBild(e),dx=a[0]-a0[0],dy=a[1]-a0[1];if(g) this.zieheEcke(r0,g.was,dx,dy);else{for(const [x,y] of [[dx,dy],[dx,0],[0,dy]]) if(this.setzeSchnitt({...r0,x:r0.x+x,y:r0.y+y})) break}}}}
+    if(this.reiter==='masken'){const M=s.masken[this.wahl.maske];
+      if(M?.art==='pinsel'){const z={r:this.pinsel.r,weich:this.pinsel.weich,weg:this.pinsel.weg,p:[q0]};(M.striche??=[]).push(z);this.mal();return {abbruch,zieh:e=>{const n=q(e),l=z.p[z.p.length-1];if(Math.hypot(n[0]-l[0],n[1]-l[1])>z.r*.12) z.p.push(n.map(v=>+v.toFixed(4)))}}}
+      if(M&&g){const m0=kopie(M);return {abbruch,zieh:e=>{const n=q(e),dx=n[0]-q0[0],dy=n[1]-q0[1];
+        if(g.was==='alles'){if(M.art==='linear'){M.x0=m0.x0+dx;M.x1=m0.x1+dx;M.y0=m0.y0+dy;M.y1=m0.y1+dy}else{M.x=m0.x+dx;M.y=m0.y+dy}}
+        else if(g.was==='0'||g.was==='1'){M['x'+g.was]=n[0];M['y'+g.was]=n[1]}
+        else{const X=(n[0]-M.x)*this.w.w,Y=(n[1]-M.y)*this.w.h,l=Math.max(8,Math.hypot(X,Y)),A=Math.atan2(Y,X)*180/Math.PI;if(g.was==='rx'){M.rx=l/this.w.w;M.w=A}else{M.ry=l/this.w.h;M.w=A-90}}}}}
+    }
+    if(this.reiter==='retusche'){
+      let f,teil='z';if(g){f=s.flecken[g.was[0]];teil=g.was[1];this.wahl.fleck=g.was[0]}
+      else{if(s.flecken.length>=MAXFLECKEN){this.rufe.melde(`Mehr als ${MAXFLECKEN} Stellen gehen pro Foto noch nicht.`);return null}
+        const r=this.fleckart.r,rechts=q0[0]+r*2.6<1-r?1:-1;f={x:q0[0],y:q0[1],qx:q0[0]+rechts*r*2.6,qy:q0[1],r,weich:.5,deck:1,art:this.fleckart.art};s.flecken.push(f);this.wahl.fleck=s.flecken.length-1}
+      this.panel();const f0=kopie(f);return {abbruch,zieh:e=>{const n=q(e),dx=n[0]-q0[0],dy=n[1]-q0[1];if(teil==='q'||!g){f.qx=f0.qx+dx;f.qy=f0.qy+dy}else{f.x=f0.x+dx;f.y=f0.y+dy;f.qx=f0.qx+dx;f.qy=f0.qy+dy}}}}
+    if(this.reiter==='ebenen'){
+      let e1=s.ebenen[this.wahl.ebene];
+      if(g?.was==='gr'&&e1){const c=this.anzeige([e1.x,e1.y]),l=Math.hypot(p[0]-c[0],p[1]-c[1]),gr=e1.gr;return {abbruch,zieh:(_,n)=>{e1.gr=klemm(gr*Math.hypot(n[0]-c[0],n[1]-c[1])/l,.005,4)},ende:()=>this.panel()}}
+      for(let i=s.ebenen.length-1;i>=0;i--){const k=s.ebenen[i];if(k.aus) continue;const [b,h]=ebenenmass(this.x,k,this.bilder,this.B),c=this.anzeige([k.x,k.y]),w=-(k.w||0)*Math.PI/180,X=p[0]-c[0],Y=p[1]-c[1];
+        if(Math.abs(X*Math.cos(w)-Y*Math.sin(w))<b/2&&Math.abs(X*Math.sin(w)+Y*Math.cos(w))<h/2){if(this.wahl.ebene!==i){this.wahl.ebene=i;this.panel()}e1=k;const o=[k.x,k.y];return {abbruch,zieh:e=>{const a=this.aufBild(e);e1.x=o[0]+a[0]-a0[0];e1.y=o[1]+a[1]-a0[1]}}}}
+      this.wahl.ebene=-1;this.panel();
+    }
+    if(this.zoom>1){const m0=[...this.m],r=this.c.getBoundingClientRect(),V={...this.V};return {zieh:n=>{this.m=[m0[0]-(n.clientX-e.clientX)/r.width*V.w,m0[1]-(n.clientY-e.clientY)/r.height*V.h]}}}
+    return null;
+  }
+  // ---- Zuschnitt: Rechteck in der gedrehten Gesamtansicht
+  schnittRect(){const G=this.geo(),c=geometrie(this.s.crop,this.w.w,this.w.h,this.foto.drehung),m=umkehr(G.m),a=punkt(m,...punkt(c.m,0,0)),b=punkt(m,...punkt(c.m,1,1));return {x:Math.min(a[0],b[0]),y:Math.min(a[1],b[1]),w:Math.abs(b[0]-a[0]),h:Math.abs(b[1]-a[1])}}
+  setzeSchnitt(r){
+    const G=this.geo();if(r.w*G.w<30||r.h*G.h<30) return false;
+    for(const [i,j] of [[0,0],[1,0],[0,1],[1,1]]){const p=punkt(G.m,r.x+i*r.w,r.y+j*r.h);if(p.some(v=>v<-.0008||v>1.0008)) return false}
+    const quer=this.foto.drehung>=5,W=this.w.w,H=this.w.h,a=(this.s.crop?.w||0)*Math.PI/180,C=Math.cos(a),S=Math.sin(a),m=punkt(G.m,r.x+r.w/2,r.y+r.h/2);
+    let w=r.w*G.w,h=r.h*G.h;if(quer) [w,h]=[h,w];const dx=(w*C-h*S)/2/W,dy=(w*S+h*C)/2/H;
+    this.s.crop={l:m[0]-dx,r:m[0]+dx,t:m[1]-dy,b:m[1]+dy,w:this.s.crop?.w||0};return true;
+  }
+  verhaeltnis(){const G=this.geo();if(this.verh==='frei') return 0;if(this.verh==='original') return geometrie(null,this.w.w,this.w.h,this.foto.drehung).w/geometrie(null,this.w.w,this.w.h,this.foto.drehung).h;const [a,b]=this.verh.split(':').map(Number),v=a/b;return this.hoch?1/v:v}
+  zieheEcke(r,[i,j],dx,dy){
+    const G=this.geo(),v=this.verhaeltnis();
+    for(let t=1;t>0;t-=.1){ // stößt eine Ecke an den Bildrand, so weit wie möglich gehen
+      let {x,y,w,h}=r;if(i===0){x+=dx*t;w-=dx*t}if(i===1) w+=dx*t;if(j===0){y+=dy*t;h-=dy*t}if(j===1) h+=dy*t;
+      if(v){if(i===.5){const n=h*G.h*v/G.w;x+=(w-n)/2;w=n}else{const n=w*G.w/v/G.h;if(j===0) y+=h-n;else if(j===.5) y+=(h-n)/2;h=n}}
+      if(this.setzeSchnitt({x,y,w,h})) return;
+    }
+  }
+  winkel(w){ // Ausschnitt mitdrehen und nur so weit verkleinern, dass keine leeren Ecken entstehen
+    const s=this.s,c=this.winkelAb??=kopie(s.crop||{l:0,t:0,r:1,b:1,w:0}),g=geometrie(c,this.w.w,this.w.h),W=this.w.w,H=this.w.h,a=w*Math.PI/180,C=Math.cos(a),S=Math.sin(a),mx=(c.l+c.r)/2,my=(c.t+c.b)/2;
+    for(let f=1;f>.05;f-=.005){const b=g.w*f/2,h=g.h*f/2,ok=[[-1,-1],[1,-1],[1,1],[-1,1]].every(([i,j])=>{const x=mx+(b*i*C-h*j*S)/W,y=my+(b*i*S+h*j*C)/H;return x>-.0008&&x<1.0008&&y>-.0008&&y<1.0008});
+      if(ok){const dx=(b*C-h*S)/W,dy=(b*S+h*C)/H;s.crop={l:mx-dx,r:mx+dx,t:my-dy,b:my+dy,w};return}}
+  }
+  setzeVerhaeltnis(){const v=this.verhaeltnis();if(!v) return;const G=this.geo(),r=this.schnittRect();let w=r.w*G.w,h=r.h*G.h;if(w/h>v) w=h*v;else h=w/v;w/=G.w;h/=G.h;this.setzeSchnitt({x:r.x+(r.w-w)/2,y:r.y+(r.h-h)/2,w,h});this.mal();this.fest()}
+
+  // ---- Bedienfeld
+  schieber(titel,wert,min,max,schritt,grund,setz,{bahn,fertig}={}){
+    const r=el('input',{type:'range',min,max,step:schritt,value:wert,'aria-label':titel}),n=el('input',{type:'number',min,max,step:schritt,value:+(+wert).toFixed(2),'aria-label':titel+', Wert'});if(bahn) r.style.setProperty('--bahn',bahn);
+    const tu=(v,aus)=>{if(!Number.isFinite(v)) return;v=klemm(v,min,max);if(aus!==r) r.value=v;if(aus!==n) n.value=+v.toFixed(2);setz(v);this.mal()},ende=()=>{fertig?.();this.fest()};
+    r.oninput=()=>tu(+r.value,r);r.onchange=ende;n.onchange=()=>{tu(+n.value);ende()};const null0=()=>{tu(grund);ende()};r.ondblclick=null0;
+    const t=el('span',{textContent:titel,title:'Doppelt tippen setzt zurück'});let z=0;t.onclick=()=>{const j=Date.now();if(j-z<400) null0();z=j};
+    return el('label',{className:'r',onclick:e=>{if(e.target===t) e.preventDefault()}},t,n,r);
+  }
+  reg(k,min=-100,max=100,schritt=1,titel=TITEL[k],o){return this.schieber(titel,this.s[k],min,max,schritt,ZAHLEN[k],v=>this.s[k]=v,o)}
+  kopf(t,zurueck){const h=el('h3',{},t);if(zurueck) h.append(el('button',{textContent:'Zurücksetzen',onclick:()=>{zurueck();this.fest();this.panel();this.mal()}}));return h}
+  nullen(...k){return ()=>{for(const n of k) this.s[n]=ZAHLEN[n]}}
+  knopf(t,f,o={}){const b=el('button',{textContent:t,onclick:f});if('an' in o) b.setAttribute('aria-pressed',o.an);return b}
+  reihe(...k){return el('div',{className:'knoepfe'},...k)}
+  waehl(opt,wert,f,name){const s=el('select',{'aria-label':name});for(const [v,t] of opt) s.append(el('option',{value:v,textContent:t}));s.value=wert;s.onchange=()=>f(s.value);return s}
+  panel(){
+    const p=$('#regler'),y=this.altReiter===this.reiter?p.scrollTop:0;this.altReiter=this.reiter;this.winkelAb=null;[...$('#reiter').children].forEach((b,i)=>b.setAttribute('aria-pressed',['licht','farbe','detail','schnitt','masken','retusche','ebenen','info'][i]===this.reiter));
+    this.knoepfe();p.replaceChildren(...this['p_'+this.reiter]().filter(Boolean));p.scrollTop=y;this.mal();
+  }
+  p_licht(){
+    const L=['Exposure2012','Contrast2012','Highlights2012','Shadows2012','Whites2012','Blacks2012'];
+    return [this.reihe(this.knopf('Automatisch',()=>{if(!this.bereit) return;Object.assign(this.s,this.w.auto());this.fest();this.panel()}),this.knopf('Über-/Unterbelichtung zeigen',()=>{this.warn=!this.warn;this.panel()},{an:!!this.warn})),
+      this.kopf('Licht',this.nullen(...L)),this.reg('Exposure2012',-5,5,.01),...L.slice(1).map(k=>this.reg(k)),
+      this.kopf('Präsenz',this.nullen('Texture','Clarity2012','Dehaze')),this.reg('Texture'),this.reg('Clarity2012'),this.reg('Dehaze'),
+      this.kopf('Gradationskurve',()=>{this.s.kurven=neu().kurven;this.nullen('ParametricShadows','ParametricDarks','ParametricLights','ParametricHighlights')()}),
+      this.reihe(...[['rgb','Alle'],['r','Rot'],['g','Grün'],['b','Blau']].map(([k,t])=>this.knopf(t,()=>{this.kanal=k;this.panel()},{an:this.kanal===k}))),this.kurvenfeld(),
+      el('p',{className:'klein',textContent:'Tippen setzt einen Punkt, zum Entfernen aus dem Feld ziehen.'}),
+      this.reg('ParametricHighlights',-100,100,1,'Lichter (Kurve)'),this.reg('ParametricLights',-100,100,1,'Helle Töne'),this.reg('ParametricDarks',-100,100,1,'Dunkle Töne'),this.reg('ParametricShadows',-100,100,1,'Tiefen (Kurve)')];
+  }
+  kurvenfeld(){
+    const c=el('canvas',{id:'kurve',width:512,height:512,'aria-label':'Gradationskurve'}),x=c.getContext('2d'),P=()=>this.s.kurven[this.kanal];let i=-1;
+    const mal=()=>{x.clearRect(0,0,512,512);x.strokeStyle='#3a3a3d';x.lineWidth=2;x.beginPath();for(let k=1;k<4;k++){x.moveTo(k*128,0);x.lineTo(k*128,512);x.moveTo(0,k*128);x.lineTo(512,k*128)}x.moveTo(0,512);x.lineTo(512,0);x.stroke();
+      const f=kurve(P());x.strokeStyle=x.fillStyle={rgb:'#eee',r:'#f2655c',g:'#62c466',b:'#6a93ff'}[this.kanal];x.lineWidth=4;x.beginPath();for(let k=0;k<=128;k++) x.lineTo(k*4,512-klemm(f(k/128),0,255)*2.008);x.stroke();for(const q of P()){x.beginPath();x.arc(q[0]*2.008,512-q[1]*2.008,10,0,7);x.fill()}};
+    const ort=e=>{const r=c.getBoundingClientRect();return [(e.clientX-r.left)/r.width*255,255-(e.clientY-r.top)/r.height*255]};
+    c.onpointerdown=e=>{c.setPointerCapture(e.pointerId);const q=ort(e),p=P();i=p.findIndex(a=>Math.hypot(a[0]-q[0],a[1]-q[1])<20);if(i<0){const n=q.map(v=>klemm(Math.round(v),0,255));if(p.some(a=>Math.abs(a[0]-n[0])<4)) return;p.push(n);p.sort((a,b)=>a[0]-b[0]);i=p.indexOf(n)}mal();this.mal()};
+    c.onpointermove=e=>{if(i<0) return;const q=ort(e),p=P();if(p.length>2&&i>0&&i<p.length-1&&(q[1]<-30||q[1]>285)){p.splice(i,1);i=-1}else{const a=i?p[i-1][0]+4:0,b=i<p.length-1?p[i+1][0]-4:255;p[i][0]=klemm(Math.round(q[0]),a,b);p[i][1]=klemm(Math.round(q[1]),0,255)}mal();this.mal()};
+    c.onpointerup=c.onpointercancel=()=>{i=-1;this.fest()};mal();return c;
+  }
+  p_farbe(){
+    const s=this.s,roh=this.w.roh&&this.bereit,wb=this.w.weiss||{T:5500,tint:0},T=s.Temperature||Math.round(wb.T),N=s.Tint??Math.round(wb.tint);
+    const weiss=roh?[this.schieber('Temperatur (Kelvin)',T,2000,12000,50,Math.round(wb.T),v=>{s.Temperature=v;s.Tint??=Math.round(wb.tint)},{bahn:WARM}),this.schieber('Tönung',N,-150,150,1,Math.round(wb.tint),v=>{s.Tint=v;s.Temperature??=Math.round(wb.T)},{bahn:TOEN})]
+      :[this.reg('IncrementalTemperature',-100,100,1,'Temperatur',{bahn:WARM}),this.reg('IncrementalTint',-100,100,1,'Tönung',{bahn:TOEN})];
+    const r=[this.kopf('Weißabgleich',()=>{s.Temperature=s.Tint=null;s.IncrementalTemperature=s.IncrementalTint=0}),...weiss,this.kopf('Farbe',this.nullen('Vibrance','Saturation')),this.reg('Vibrance'),this.reg('Saturation'),
+      this.reihe(this.knopf('Schwarzweiß',()=>{s.ConvertToGrayscale=!s.ConvertToGrayscale;this.fest();this.panel()},{an:s.ConvertToGrayscale}))];
+    if(s.ConvertToGrayscale) r.push(this.kopf('Helligkeit je Farbe',this.nullen(...FARBEN.map(f=>'GrayMixer'+f))),...FARBEN.map(f=>this.reg('GrayMixer'+f,-100,100,1,NAMEN[f],{bahn:FARBE[f]})));
+    else r.push(this.kopf('Farben einzeln',this.nullen(...FARBEN.map(f=>this.farbreiter+'Adjustment'+f))),this.reihe(...[['Hue','Farbton'],['Saturation','Sättigung'],['Luminance','Luminanz']].map(([k,t])=>this.knopf(t,()=>{this.farbreiter=k;this.panel()},{an:this.farbreiter===k}))),...FARBEN.map(f=>this.reg(this.farbreiter+'Adjustment'+f,-100,100,1,NAMEN[f],{bahn:FARBE[f]})));
+    const bunt='linear-gradient(90deg,red,#ff0,lime,cyan,blue,#f0f,red)';
+    r.push(this.kopf('Color-Grading',this.nullen('SplitToningShadowHue','SplitToningShadowSaturation','SplitToningHighlightHue','SplitToningHighlightSaturation','ColorGradeMidtoneHue','ColorGradeMidtoneSat','ColorGradeShadowLum','ColorGradeMidtoneLum','ColorGradeHighlightLum')));
+    for(const [t,h,sa,l] of [['Tiefen','SplitToningShadowHue','SplitToningShadowSaturation','ColorGradeShadowLum'],['Mitten','ColorGradeMidtoneHue','ColorGradeMidtoneSat','ColorGradeMidtoneLum'],['Lichter','SplitToningHighlightHue','SplitToningHighlightSaturation','ColorGradeHighlightLum']]) r.push(this.reg(h,0,360,1,t+': Farbton',{bahn:bunt}),this.reg(sa,0,100,1,t+': Sättigung'),this.reg(l,-100,100,1,t+': Helligkeit'));
+    return r;
+  }
+  p_detail(){return [this.kopf('Schärfen',this.nullen('Sharpness','SharpenRadius')),this.reg('Sharpness',0,150,1,'Betrag'),this.reg('SharpenRadius',.5,3,.1,'Radius'),this.kopf('Rauschen verringern',this.nullen('LuminanceSmoothing','ColorNoiseReduction')),this.reg('LuminanceSmoothing',0,100,1,'Helligkeit'),this.reg('ColorNoiseReduction',0,100,1,'Farbe'),el('p',{className:'klein',textContent:'Schärfe und Rauschen am besten bei 100 % beurteilen.'}),
+    this.kopf('Vignette',this.nullen('PostCropVignetteAmount','PostCropVignetteMidpoint','PostCropVignetteFeather')),this.reg('PostCropVignetteAmount',-100,100,1,'Betrag'),this.reg('PostCropVignetteMidpoint',0,100,1,'Mittelpunkt'),this.reg('PostCropVignetteFeather',0,100,1,'Weiche Kante'),this.kopf('Körnung',this.nullen('GrainAmount','GrainSize')),this.reg('GrainAmount',0,100,1,'Stärke'),this.reg('GrainSize',0,100,1,'Größe')]}
+  p_schnitt(){
+    const dreh=n=>{const R={1:[6,8],6:[3,1],3:[8,6],8:[1,3],2:[7,5],7:[4,2],4:[5,7],5:[2,4]};this.foto.drehung=R[this.foto.drehung||1][n];this.rufe.geaendert(this.foto);this.panel()};
+    const spiegel=()=>{const R={1:2,2:1,3:4,4:3,5:6,6:5,7:8,8:7};this.foto.drehung=R[this.foto.drehung||1];this.rufe.geaendert(this.foto);this.panel()};
+    return [this.kopf('Zuschnitt',()=>{this.s.crop=null;this.verh='frei'}),this.reihe(this.waehl([['frei','Frei'],['original','Wie Original'],['1:1','1 : 1'],['3:2','3 : 2'],['4:3','4 : 3'],['5:4','5 : 4'],['16:9','16 : 9']],this.verh,v=>{this.verh=v;if(this.bereit) this.setzeVerhaeltnis()},'Seitenverhältnis'),this.knopf('Hochformat',()=>{this.hoch=!this.hoch;this.panel();if(this.bereit) this.setzeVerhaeltnis()},{an:!!this.hoch})),
+      this.schieber('Gerade ausrichten',-(this.s.crop?.w||0),-45,45,.1,0,v=>{if(this.bereit) this.winkel(-v)},{fertig:()=>this.winkelAb=null}),this.reihe(this.knopf('Links drehen',()=>dreh(1)),this.knopf('Rechts drehen',()=>dreh(0)),this.knopf('Spiegeln',spiegel))];
+  }
+  p_masken(){
+    const s=this.s,w=this.wahl,M=s.masken[w.maske],neuM=m=>{if(s.masken.length>=MAXMASKEN){this.rufe.melde(`Mehr als ${MAXMASKEN} Masken gehen pro Foto noch nicht.`);return}s.masken.push({werte:{},...m});w.maske=s.masken.length-1;this.maskeZeigen=true;this.fest();this.panel()};
+    const r=[this.kopf('Masken'),el('p',{className:'klein',textContent:'Nur einen Teil des Fotos bearbeiten: Verlauf für Himmel, Ellipse für ein Gesicht, Pinsel für alles andere.'}),this.reihe(this.knopf('+ Verlauf',()=>neuM({art:'linear',name:'Verlauf',...this.quer([.5,.5],[.5,.15])})),this.knopf('+ Ellipse',()=>neuM({art:'radial',name:'Ellipse',x:.5,y:.5,rx:.2,ry:.2*this.w.w/this.w.h,w:0,weich:.6})),this.knopf('+ Pinsel',()=>neuM({art:'pinsel',name:'Pinsel',striche:[]})))];
+    s.masken.forEach((m,i)=>r.push(el('div',{className:'eintrag'},this.knopf(`${i+1}. ${m.name}`,()=>{w.maske=w.maske===i?-1:i;this.panel()},{an:w.maske===i}),this.knopf(m.aus?'Ein':'Aus',()=>{m.aus=!m.aus;this.fest();this.panel()}),this.knopf('Löschen',()=>{s.masken.splice(i,1);w.maske=-1;this.fest();this.panel()}))));
+    if(M){r.push(this.reihe(this.knopf('Maske rot zeigen',()=>{this.maskeZeigen=!this.maskeZeigen;this.panel()},{an:!!this.maskeZeigen}),this.knopf('Umkehren',()=>{M.um=!M.um;this.fest();this.panel()},{an:!!M.um})));
+      if(M.art==='pinsel') r.push(this.reihe(this.knopf('Malen',()=>{this.pinsel.weg=false;this.panel()},{an:!this.pinsel.weg}),this.knopf('Radieren',()=>{this.pinsel.weg=true;this.panel()},{an:this.pinsel.weg})),this.schieber('Pinselgröße',this.pinsel.r*100,.5,30,.1,5,v=>this.pinsel.r=v/100),this.schieber('Weiche Kante',this.pinsel.weich*100,0,100,1,60,v=>this.pinsel.weich=v/100));
+      if(M.art==='radial') r.push(this.schieber('Weiche Kante',M.weich*100,0,100,1,60,v=>M.weich=v/100));
+      r.push(this.kopf('Wirkung',()=>M.werte={}));for(const k in MASKENREGLER) r.push(this.schieber(TITEL[k],M.werte[k]||0,k==='Exposure2012'?-4:-100,k==='Exposure2012'?4:100,k==='Exposure2012'?.01:1,0,v=>{M.werte[k]=v;if(this.maskeZeigen){this.maskeZeigen=false;this.maskenknopf()}},k==='Temperature'?{bahn:WARM}:k==='Tint'?{bahn:TOEN}:{}))}
+    return r;
+  }
+  maskenknopf(){[...$('#regler').querySelectorAll('button')].find(b=>b.textContent==='Maske rot zeigen')?.setAttribute('aria-pressed','false')}
+  quer(a,b){if(!this.bereit) return {x0:a[0],y0:a[1],x1:b[0],y1:b[1]};const G=this.geo(),p=punkt(G.m,...a),q=punkt(G.m,...b);return {x0:p[0],y0:p[1],x1:q[0],y1:q[1]}}
+  p_retusche(){
+    const F=this.s.flecken,f=F[this.wahl.fleck],z=f||this.fleckart,art=a=>{z.art=this.fleckart.art=a;this.fest();this.panel()};
+    return [this.kopf('Flecken und Störendes entfernen',F.length?()=>{this.s.flecken=[];this.wahl.fleck=-1}:null),el('p',{className:'klein',textContent:'Auf die Stelle tippen. Der gestrichelte Kreis zeigt, woher der Ersatz kommt, und lässt sich verschieben.'}),
+      this.reihe(this.knopf('Reparieren',()=>art('reparatur'),{an:z.art!=='kopie'}),this.knopf('Kopieren',()=>art('kopie'),{an:z.art==='kopie'})),this.schieber('Größe',z.r*100,.2,20,.1,2,v=>{z.r=v/100;this.fleckart.r=v/100}),
+      ...(f?[this.schieber('Weiche Kante',f.weich*100,0,100,1,50,v=>f.weich=v/100),this.schieber('Deckkraft',f.deck*100,0,100,1,100,v=>f.deck=v/100),this.reihe(this.knopf('Stelle löschen',()=>{F.splice(this.wahl.fleck,1);this.wahl.fleck=-1;this.fest();this.panel()}))]:[]),el('p',{className:'klein',textContent:`${F.length} von ${MAXFLECKEN} Stellen benutzt.`})];
+  }
+  p_ebenen(){
+    const E=this.s.ebenen,w=this.wahl,e=E[w.ebene],r=[this.kopf('Ebenen'),el('p',{className:'klein',textContent:'Text und weitere Bilder über das Foto legen.'}),this.reihe(this.knopf('+ Text',()=>{E.push({art:'text',text:'Dein Text',x:.5,y:.5,gr:.07,w:0,farbe:'#ffffff',deck:100,fett:true,schatten:true});w.ebene=E.length-1;this.fest();this.panel()}),this.knopf('+ Bild',async()=>{const n=await this.rufe.bildEbene();if(!n) return;E.push({art:'bild',id:n.id,name:n.name,x:.5,y:.5,gr:.4,w:0,deck:100});w.ebene=E.length-1;this.fest();this.panel()}))];
+    for(let i=E.length-1;i>=0;i--){const k=E[i];r.push(el('div',{className:'eintrag'},this.knopf(k.art==='text'?`Text: ${k.text}`:`Bild: ${k.name}`,()=>{w.ebene=w.ebene===i?-1:i;this.panel()},{an:w.ebene===i}),this.knopf(k.aus?'Ein':'Aus',()=>{k.aus=!k.aus;this.fest();this.panel()})))}
+    if(e){const tausch=n=>{const j=w.ebene+n;if(!E[j]) return;[E[j],E[w.ebene]]=[E[w.ebene],E[j]];w.ebene=j;this.fest();this.panel()};
+      if(e.art==='text'){const t=el('textarea',{value:e.text,'aria-label':'Text'});t.oninput=()=>{e.text=t.value;this.mal()};t.onchange=()=>{this.fest();const k=$('#regler .eintrag button[aria-pressed=true]');if(k) k.textContent='Text: '+e.text};const f=el('input',{type:'color',value:e.farbe,'aria-label':'Textfarbe'});f.oninput=()=>{e.farbe=f.value;this.mal()};f.onchange=()=>this.fest();
+        r.push(t,this.reihe(f,this.waehl([['system-ui','Standard'],['Georgia','Georgia'],['Helvetica Neue','Helvetica'],['Futura','Futura'],['Snell Roundhand','Schreibschrift'],['American Typewriter','Schreibmaschine']],e.schrift||'system-ui',v=>{e.schrift=v;this.fest();this.mal()},'Schrift'),this.knopf('Fett',()=>{e.fett=!e.fett;this.fest();this.panel()},{an:!!e.fett}),this.knopf('Schatten',()=>{e.schatten=!e.schatten;this.fest();this.panel()},{an:!!e.schatten})))}
+      r.push(this.schieber('Größe',e.gr*100,.5,e.art==='text'?40:200,.5,e.art==='text'?7:40,v=>e.gr=v/100),this.schieber('Drehung',e.w||0,-180,180,1,0,v=>e.w=v),this.schieber('Deckkraft',e.deck,0,100,1,100,v=>e.deck=v),this.reihe(this.waehl(Object.entries(MISCHEN),e.misch||'source-over',v=>{e.misch=v;this.fest();this.mal()},'Mischmodus')),
+        this.reihe(...(e.art==='bild'?[this.knopf('Spiegeln',()=>{e.spiegel=!e.spiegel;this.fest();this.mal()})]:[]),this.knopf('Nach vorn',()=>tausch(1)),this.knopf('Nach hinten',()=>tausch(-1)),this.knopf('Löschen',()=>{E.splice(w.ebene,1);w.ebene=-1;this.fest();this.panel()})))}
+    return r;
+  }
+  p_info(){return this.rufe.info(this.foto,{el,knopf:this.knopf.bind(this),reihe:this.reihe.bind(this),kopf:this.kopf.bind(this)})}
+}
+export {$,el,kopie};
