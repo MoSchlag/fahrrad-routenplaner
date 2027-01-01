@@ -1,7 +1,8 @@
 // Zuerst Netz, sonst Zwischenspeicher: die App startet damit auch ohne Internet.
-const C='foto-22';
+// „no-cache“ fragt immer beim Server nach, sonst liefert der Browser bis zu zehn Minuten lang die alte Fassung.
+const C='foto-23';
 const SHELL=['./','index.html','foto.css','app.js','werkzeuge.js','entwickeln.js','datei.js','xmp.js','speicher.js','paket.js','stile.js','ordnung.js','auswahl.js','linien.js','rahmen.js','allerlei.js','post.js','film.js','papier.js','gebrauch.js','spass.js','extra.js','ansicht.js','zeigen.js','werkstatt.js','pdf.js','abgleich.js','vendor/peerjs/peerjs.min.js','vendor/libraw/index.js','vendor/libraw/worker.js','vendor/libraw/libraw.wasm','manifest.webmanifest','icon-180.png','icon-192.png'];
-self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(SHELL)));self.skipWaiting()});
+self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(SHELL.map(u=>new Request(u,{cache:'no-cache'})))));self.skipWaiting()});
 self.addEventListener('activate',e=>e.waitUntil((async()=>{
   for(const k of await caches.keys()) if(k.startsWith('foto-')&&k!==C) await caches.delete(k);
   await self.clients.claim();
@@ -10,7 +11,7 @@ self.addEventListener('fetch',e=>{
   if(e.request.method!=='GET'||new URL(e.request.url).origin!==location.origin) return;
   e.respondWith((async()=>{
     const c=await caches.open(C);
-    try{const r=await fetch(e.request); if(r.ok) await c.put(e.request,r.clone()); return r}
+    try{const r=await fetch(e.request.url,{cache:'no-cache'}); if(r.ok) await c.put(e.request,r.clone()); return r}
     catch(err){const hit=await c.match(e.request,{ignoreSearch:true}); if(hit) return hit; throw err}
   })());
 });
