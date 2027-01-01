@@ -22,19 +22,40 @@ function balken(){const t=el('span',{role:'status'}),b=el('button',{type:'button
 export class Werkstatt{
   constructor(rufe){this.r=rufe;this.wartet=new Map();this.kommt=new Map()}
   async lege(key,name,buffer,typ,lm){await sp.setze('original',key,{d:buffer,typ:typ||'',lm:lm||Date.now()});zuletzt.delete(key)}
+  // ---- Postausgang: gewählte Fotos gehen von selbst an das eingestellte Gerät und warten, bis es erreichbar ist
+  get aktiv(){return !!this.r.code()&&this.an!=='aus'}
+  ziel(){return this.r.geraete().find(g=>g.name.startsWith(this.an))}
+  async ladeEinstellung(ich){this.an=await sp.hole('sonst','postan').catch(()=>null)||(ich==='iPhone'?'iPad':'aus')}
+  stellEin(an){this.an=an;sp.setze('sonst','postan',an).catch(()=>{});this.r.neu()}
+  async gleichSenden(l){
+    l=l.filter(da);if(!l.length) return;for(const f of l) f.post=true;await this.kopiere(l,await sp.hole('sonst','werkstattordner').catch(()=>'')||STANDARD,true);
+    for(const f of l) if(f.lokal) await this.r.merke(f);this.halt=false;this.r.neu();if(!this.ziel()) this.r.melde(`Die Fotos sind vorgemerkt und gehen los, sobald das ${this.an} erreichbar ist.`,6000);this.post();
+  }
+  async post(){
+    if(this.postet||this.halt||!this.aktiv) return;const l=this.r.alle().filter(f=>f.post&&da(f)),z=this.ziel();if(!l.length||!z) return;
+    this.postet=true;let r;try{r=await this.sende(l,z,null,true);for(const f of r.gut) await this.r.raus(f)}catch(e){console.warn(e);r={gut:[],fehler:e}}finally{this.postet=false}
+    this.r.neu();if(r.gut.length) this.r.melde(`${Viele(r.gut.length)} ${r.gut.length===1?'ist':'sind'} auf dem ${z.name}.`,5000);
+    if(r.aus){this.halt=true;return}if(r.fehler){this.versuche=(this.versuche||0)+1;if(this.versuche>3){this.versuche=0;this.halt=true;this.r.neu();return this.r.melde(`Das Senden klappt gerade nicht. ${r.fehler.message}`,8000)}setTimeout(()=>this.post(),4000)}
+    else{this.versuche=0;if(this.r.alle().some(f=>f.post&&da(f))) this.post()}
+  }
+  hinweis(){ // Text und Knopf für die Zeile über den Fotos, oder null
+    if(!this.aktiv) return null;const a=this.r.alle(),w=a.filter(f=>f.post&&da(f)).length,g=this.an;
+    if(w) return this.postet?[`Sendet an ${g} …`,null]:this.r.veraltet().some(n=>n.startsWith(g))?[`Auf dem ${g} läuft noch die alte Version. Schließe dort die Fotowerkstatt ganz und öffne sie neu.`,null]:[this.halt?`${Viele(w)} ${w===1?'wartet':'warten'} auf das Senden.`:`${Viele(w)} ${w===1?'wartet':'warten'} auf das ${g}. Öffne dort die Fotowerkstatt, dann ${w===1?'geht es':'gehen sie'} von selbst hinüber.`,'Jetzt senden',()=>{this.halt=false;this.ziel()?this.post():this.r.melde(`Das ${g} ist gerade nicht erreichbar. Öffne dort die Fotowerkstatt.`,5000);this.r.neu()}];
+    const hier=a.filter(f=>f.lokal&&!f.nas);return hier.length?[`${Viele(hier.length)} ${hier.length===1?'liegt':'liegen'} nur auf diesem Gerät.`,`An ${g} senden`,async()=>{for(const f of hier){f.post=true;await this.r.merke(f)}this.halt=false;this.r.neu();this.post()}]:null;
+  }
   async platz(n){try{const e=await navigator.storage.estimate();return !e.quota||e.quota-e.usage>n*1.15}catch{return true}}
   // ---- In die Werkstatt kopieren
-  async kopiere(l,ordner){
-    l=l.filter(f=>!f.lokal&&f.file);ordner=sauber(ordner);if(!l.length) return this.r.melde('Diese Fotos sind schon in der Werkstatt.');
+  async kopiere(l,ordner,leise){
+    l=l.filter(f=>!f.lokal&&f.file);ordner=sauber(ordner);if(!l.length) return leise||this.r.melde('Diese Fotos sind schon in der Werkstatt.');
     const summe=l.reduce((s,f)=>s+f.file.size,0);if(!await this.platz(summe)) return this.r.dialog('Zu wenig Platz',d=>d.append(el('p',{textContent:`Für ${viele(l.length)} werden ${MB(summe)} gebraucht. So viel gibt das Gerät der App gerade nicht.`})));
     await navigator.storage?.persist?.().catch(()=>{});const b=balken();let n=0,schief=[];
     for(const f of l){if(b.aus) break;b.text(`Kopiert ${n+1} von ${l.length} …`);
       try{const d=f.file,a=await d.arrayBuffer();if(a.byteLength!==f.groesse) throw new Error('unvollständig');await this.lege(f.key,f.name,a,d.type,d.lastModified);f.lokal=f.key;if(f.dir||f.ausOrdner) f.nas=f.pfad;else{f.pfad=ordner+'/'+f.name;if(f.gelesen) f.file=null}await this.r.merke(f);n++}
       catch(e){console.warn(f.name,e);schief.push(f.name);if(e?.name==='QuotaExceededError') break}}
-    b.zu();this.r.neu();sp.setze('sonst','werkstattordner',ordner).catch(()=>{});this.r.melde(`${Viele(n)} in der Werkstatt.${schief.length?` Nicht geklappt: ${schief.slice(0,3).join(', ')}${schief.length>3?' und weitere':''}. Vielleicht ist der Speicher voll.`:''}`,schief.length?9000:3500);
+    b.zu();this.r.neu();sp.setze('sonst','werkstattordner',ordner).catch(()=>{});if(!leise||schief.length) this.r.melde(`${Viele(n)} in der Werkstatt.${schief.length?` Nicht geklappt: ${schief.slice(0,3).join(', ')}${schief.length>3?' und weitere':''}. Vielleicht ist der Speicher voll.`:''}`,schief.length?9000:3500);
   }
   async frage(l){ // nach dem Auswählen einzelner Fotos
-    l=l.filter(f=>f.file&&!f.lokal);if(!l.length) return;const o=el('input',{type:'text',className:'voll',maxLength:60,value:await sp.hole('sonst','werkstattordner').catch(()=>'')||STANDARD}),g=this.r.geraete();
+    if(this.aktiv) return this.gleichSenden(l);l=l.filter(f=>f.file&&!f.lokal);if(!l.length) return;const o=el('input',{type:'text',className:'voll',maxLength:60,value:await sp.hole('sonst','werkstattordner').catch(()=>'')||STANDARD}),g=this.r.geraete();
     this.r.dialog(l.length===1?'Ein Foto gewählt':`${l.length} Fotos gewählt`,d=>d.append(el('p',{textContent:'In der Werkstatt bleiben sie immer greifbar, auch ohne NAS und ohne Internet. Sonst musst du sie beim nächsten Mal neu wählen.'}),el('label',{},'Ordner in der Werkstatt',o),this.r.stapel(['In die Werkstatt kopieren',()=>this.kopiere(l,o.value),'go'],...g.map(x=>[`An ${x.name} senden`,()=>this.sende(l,x,sauber(o.value))])),
       el('p',{className:'klein',textContent:g.length?'„Schließen“ zeigt sie nur an, ohne zu kopieren.':'„Schließen“ zeigt sie nur an. Um sie direkt an dein iPad oder deinen Mac zu senden, muss der Abgleich verbunden sein.'})));
   }
@@ -85,16 +106,16 @@ export class Werkstatt{
   }
   // ---- Senden an ein eigenes Gerät: Stück für Stück, jedes wird bestätigt, am Ende die Prüfsumme verglichen
   antwort(id,ms,g){return new Promise((ja,nein)=>{const ende=()=>{clearTimeout(t);clearInterval(u)},t=setTimeout(()=>{ende();nein(new Error('Das andere Gerät antwortet nicht.'))},ms),u=setInterval(()=>{if(!this.r.geraete().some(x=>x.id===g.id)){ende();nein(new Error('Die Verbindung ist abgebrochen.'))}},500);this.wartet.set(id,m=>{ende();ja(m)})})}
-  async sende(l,g,ordner){
-    l=l.filter(da);const b=balken();let n=0,schon=0,fehler=null;
+  async sende(l,g,ordner,leise){
+    l=l.filter(da);const b=balken(),gutL=[];let n=0,schon=0,fehler=null;
     for(const [nr,f] of l.entries()){if(b.aus) break;const id=crypto.randomUUID?.()||String(Math.random()),sag=m=>this.r.an(g.id,{t:'datei',id,...m});
       try{const d=await datei(f),a=new Uint8Array(await d.arrayBuffer()),T=196608,z=Math.ceil(a.length/T),stand=p=>b.text(`Foto ${nr+1} von ${l.length} an ${g.name}, ${p} % …`);stand(0);
         let w=this.antwort(id,20000,g);sag({a:'kopf',name:f.name,gr:a.length,typ:d.type,lm:d.lastModified,ordner:ordner||ordnerVon(f),teile:z,nr:nr+1,von:l.length,hash:await hash(a)});let m=await w;
-        if(m.e==='habe'){schon++;continue}if(m.e!=='los') throw new Error(m.text||'Das andere Gerät nimmt das Foto nicht an.');
+        if(m.e==='habe'){schon++;gutL.push(f);continue}if(m.e!=='los') throw new Error(m.text||'Das andere Gerät nimmt das Foto nicht an.');
         for(let i=0;i<z;i+=4){if(b.aus){sag({a:'halt'});break}w=this.antwort(id,45000,g);for(let k=i;k<Math.min(z,i+4);k++) sag({a:'teil',i:k,letzt:k===Math.min(z,i+4)-1,d:zu64(a.subarray(k*T,(k+1)*T))});m=await w;if(m.e==='nein') throw new Error(m.text);stand(Math.round(Math.min(z,i+4)/z*100))}
-        if(b.aus) break;if(m.e!=='fertig') throw new Error('Das Foto kam nicht richtig an.');n++;
+        if(b.aus) break;if(m.e!=='fertig') throw new Error('Das Foto kam nicht richtig an.');n++;gutL.push(f);
       }catch(e){fehler=e;break}finally{this.wartet.delete(id)}}
-    b.zu();const gut=n+schon;
+    b.zu();if(leise) return {gut:gutL,fehler,aus:b.aus};const gut=n+schon;
     this.r.dialog(fehler?'Senden unterbrochen':b.aus?'Abgebrochen':'Angekommen',d=>d.append(el('p',{textContent:`${Viele(n)} an ${g.name} gesendet${schon?`, ${schon} ${schon===1?'war':'waren'} schon dort`:''}.`}),fehler?el('p',{className:'warn',textContent:`${fehler.message} Lass die App auf beiden Geräten offen und aktuell und starte noch einmal. Was schon angekommen ist, wird übersprungen.`}):'',
       fehler||b.aus?this.r.stapel(['Noch einmal senden',()=>{const neu=this.r.geraete().find(x=>x.id===g.id)||this.r.geraete().find(x=>x.name===g.name);neu?this.sende(l,neu,ordner):this.r.melde('Das andere Gerät ist gerade nicht verbunden.')},'go']):gut?el('p',{className:'klein',textContent:`Die Fotos liegen dort in der Werkstatt im Ordner „${ordner||ordnerVon(l[0])}“.`}):''));
   }

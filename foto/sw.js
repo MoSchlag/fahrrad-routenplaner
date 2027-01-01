@@ -1,5 +1,5 @@
 // Zuerst Netz, sonst Zwischenspeicher: die App startet damit auch ohne Internet.
-const C='foto-8';
+const C='foto-9';
 const SHELL=['./','index.html','foto.css','app.js','werkzeuge.js','entwickeln.js','datei.js','xmp.js','speicher.js','paket.js','stile.js','ordnung.js','auswahl.js','linien.js','zeigen.js','werkstatt.js','pdf.js','abgleich.js','vendor/peerjs/peerjs.min.js','vendor/libraw/index.js','vendor/libraw/worker.js','vendor/libraw/libraw.wasm','manifest.webmanifest','icon-180.png','icon-192.png'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(SHELL)));self.skipWaiting()});
 self.addEventListener('activate',e=>e.waitUntil((async()=>{

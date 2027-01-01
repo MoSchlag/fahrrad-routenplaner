@@ -6,7 +6,7 @@ export const neuerCode=()=>[...crypto.getRandomValues(new Uint8Array(12))].map(b
 export const rein=t=>t.toUpperCase().replace(/[^A-Z0-9]/g,'');
 export const gueltig=c=>c.length===12&&[...c].every(x=>Z.includes(x));
 export const schoen=c=>c.match(/.{4}/g).join('-');
-const ich=/iPad/.test(navigator.userAgent)||/Mac/.test(navigator.platform)&&navigator.maxTouchPoints>1?'iPad':/iPhone/.test(navigator.userAgent)?'iPhone':/Mac/.test(navigator.platform)?'Mac':'Gerät';
+export const ich=/iPad/.test(navigator.userAgent)||/Mac/.test(navigator.platform)&&navigator.maxTouchPoints>1?'iPad':/iPhone/.test(navigator.userAgent)?'iPhone':/Mac/.test(navigator.platform)?'Mac':'Gerät';
 let skript;const ladePeer=()=>skript??=new Promise((ja,nein)=>{const s=document.createElement('script');s.src='vendor/peerjs/peerjs.min.js';s.onload=ja;s.onerror=()=>{skript=null;nein(new Error('offline'))};document.head.append(s)});
 
 export class Abgleich{
@@ -15,6 +15,7 @@ export class Abgleich{
   get namen(){return [...this.leitungen.values()].filter(l=>l.da).map(l=>l.name)}
   // alle erreichbaren Geräte; Gäste erreichen sich über das haltende Gerät
   get geraete(){const l=[...this.leitungen.values()].filter(l=>l.da&&l.id).map(l=>({id:l.id,name:l.name})),w=this.rolle==='gast'&&l.length?this.andere.filter(x=>x.id!==this.ich&&!l.some(y=>y.id===x.id)):[];const a=[...l,...w],z={};return a.map(x=>{const n=a.filter(y=>y.name===x.name).length;z[x.name]=(z[x.name]||0)+1;return n>1?{...x,name:`${x.name} ${z[x.name]}`}:x})}
+  get veraltet(){return [...this.leitungen.values()].filter(l=>l.da&&!l.id).map(l=>l.name)}
   an(id,m){m={...m,an:id,abs:m.abs||this.ich};const L=[...this.leitungen.values()].filter(l=>l.da),l=L.find(l=>l.id===id)||(this.rolle==='gast'?L[0]:null);if(l) this.sende(l,m)}
   sagGeraete(){if(this.rolle==='halter') this.alle({t:'geraete',l:[...this.leitungen.values()].filter(l=>l.da&&l.id).map(l=>({id:l.id,name:l.name}))})}
   async start(code){

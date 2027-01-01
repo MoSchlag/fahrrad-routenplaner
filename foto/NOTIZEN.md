@@ -58,6 +58,7 @@ Diese Datei hält fest, was besprochen und gebaut wurde. Sie ist öffentlich, de
 - Fotos werden an Name und Größe erkannt. Hängt das iPad beim Sichern „ 2“ an, findet die App das Foto trotzdem.
 - NAS: Chrome auf dem Mac schreibt selbst und vergleicht jede Datei danach, überschrieben wird nie (gleicher Name mit anderem Inhalt kommt in Unterordner „2“). iPad und iPhone gehen über das Teilen-Menü, dort bestätigt man selbst.
 - Senden geht über den Abgleich direkt von Gerät zu Gerät, verschlüsselt und mit Prüfsumme. Abgebrochenes lässt sich wiederholen, Vorhandenes wird übersprungen.
+- Auf dem iPhone ausdrücklich so gewünscht: Fotos anwählen, „Fertig“, und sie gehen ohne Rückfrage ans iPad. Ist es nicht erreichbar, warten sie und gehen später von selbst los. Nach geprüfter Ankunft räumt das iPhone seine Kopie weg. Einstellbar unter „Abgleich“, auf iPad und Mac ist es aus.
 - Kopien und der Hinweis „auf dem NAS“ gelten je Gerät und sind nicht in der Sicherungsdatei.
 - Auf echtem iPhone und iPad noch nicht geprüft, auch nicht, in welchem Format das iPhone die Fotos übergibt.
 
