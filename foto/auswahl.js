@@ -17,6 +17,8 @@ export async function tippe(c,x,y){
   try{m=await nurDas(c,m,x,y)}catch(e){console.warn('Erkennung der Art nicht verfügbar',e)}
   return verfeinere(c,m);
 }
+// Zeigt eine dieser Stellen einen Menschen? Der Altersregler ist nur für Tiere gedacht
+export async function istMensch(c,punkte){const t=await finder(),r=t.segment(c),k=r.confidenceMasks[15].getAsFloat32Array(),w=c.width,h=c.height;let n=0;for(const [x,y] of punkte){let m=0;for(let j=-3;j<4;j++)for(let i=-3;i<4;i++) m+=k[Math.max(0,Math.min(h-1,Math.floor(y*h)+j*3))*w+Math.max(0,Math.min(w-1,Math.floor(x*w)+i*3))]/49;if(m>.35) n++}r.close();return n>=2}
 // Was ist da angetippt? Gehört ein Teil der Auswahl deutlich zu etwas anderem (Mensch hinter dem Hund), fällt er weg.
 async function nurDas(c,m,x,y){
   const t=await finder(),{width:w,height:h}=c,e=t.segment(c),K=e.confidenceMasks.map(k=>k.getAsFloat32Array()),n=m.length;

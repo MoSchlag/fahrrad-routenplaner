@@ -22,6 +22,16 @@ void main(){
  if(uArt==3||uArt==4){vec3 c=texture(uF,u).rgb;float y=ton(c);y=clamp((y-.5)*1.18+.53,0.,1.);float z=uE.x*0.+150.;vec2 r=vec2(q.x+q.y,q.y-q.x)*.7071*z*3.14159;float d=(cos(r.x)*cos(r.y));float fein=clamp(uPx/z-2.2,0.,1.);
   if(uArt==4){c=mix(vec3(dot(c,L)),pow(c,vec3(uG)),.72);c*=.93+.10*d*fein;o=vec4(mix(vec3(.13,.12,.11),vec3(.93,.9,.83),c),1);return;}
   float k=mix(y,smoothstep(-.32,.32,y-.5-d*.46),.62*fein);o=vec4(mix(vec3(.11,.10,.09),vec3(.925,.895,.82),k),1);return;}
+ if(uArt==6){ // Öl: ruhigster von acht Nachbarbereichen, dazu Pinselrelief und Leinwand
+  float R=.0022+.0042*uK;vec3 best=texture(uF,u).rgb;float bv=1e9;float dreh=n2(q*7.)*3.;
+  for(int s=0;s<8;s++){float w0=float(s)*.7854+dreh;vec3 m=vec3(0),m2=vec3(0);for(int i=1;i<4;i++)for(int j=-1;j<2;j++){float w=w0+float(j)*.30;vec3 c=texture(uF,u+vec2(cos(w),sin(w))*R*float(i)*.6/uE).rgb;m+=c;m2+=c*c;}m/=9.;vec3 v=abs(m2/9.-m*m);float t=v.r+v.g+v.b;if(t<bv){bv=t;best=m;}}
+  vec3 c=pow(max(best,0.),vec3(uG));float y=dot(c,L);c=y+(c-y)*1.28;vec2 dir=vec2(cos(fbm(q*3.)*9.),sin(fbm(q*3.)*9.));vec2 pq=vec2(dot(q,dir),dot(q,vec2(-dir.y,dir.x)));float h1=n2(vec2(pq.x*26.,pq.y*230.)),h2=n2(vec2(pq.x*26.+.35,pq.y*230.+.8));float web=.5+.5*sin(q.x*1150.)*sin(q.y*1150.);
+  c*=1.+(h1-h2)*.30*uK;c+=.05*uK*smoothstep(.72,.95,h1);c*=.975+.04*web*clamp(uPx/900.,0.,1.);c*=vec3(1.03,1.,.93);o=vec4(clamp(c,0.,1.),1);return;}
+ if(uArt==7){ // Buntglas: jede Scherbe in der Farbe ihrer Mitte, Blei dazwischen
+  float z=mix(50.,13.,clamp(uK*.5,0.,1.));vec2 g=q*z,i0=floor(g);float d1=9.,d2=9.;vec2 mi=vec2(0),m1=vec2(0);for(int a=-1;a<2;a++)for(int b=-1;b<2;b++){vec2 i=i0+vec2(a,b),p=i+.5+(vec2(hash(i),hash(i+31.7))-.5)*.86;float d=length(p-g);if(d<d1){d2=d1;d1=d;mi=p;}else if(d<d2)d2=d;}
+  float rand=9.;for(int a=-2;a<3;a++)for(int b=-2;b<3;b++){vec2 i=i0+vec2(a,b),p=i+.5+(vec2(hash(i),hash(i+31.7))-.5)*.86;vec2 e=p-mi;if(dot(e,e)>.0001)rand=min(rand,dot((mi+p)*.5-g,normalize(e)));}
+  vec2 um=clamp(mi/z/uE,0.,1.);vec3 c=mix(texture(uA,um).rgb,texture(uF,u).rgb,.66);c=pow(max(c,0.),vec3(uG));float y=dot(c,L);c=clamp(y+(c-y)*2.1,0.,1.);c=c*.90+.07;c*=.90+.24*hash(floor(mi*7.));c*=.93+.16*fbm(q*26.+mi);c+=.10*smoothstep(.45,0.,d1);
+  float blei=.036+.010*n2(q*40.);float f=smoothstep(blei+.030,blei,rand);float gl=smoothstep(blei+.16,blei+.03,rand)*(1.-f);c*=1.-.28*gl;vec3 pb=vec3(.085,.083,.09)+.16*smoothstep(blei*.55,0.,rand);o=vec4(clamp(mix(c,pb,f),0.,1.),1);return;}
  if(uArt==5){ // Comic: wenige Farben, Druckpunkte, schwarze Umrisse
   vec3 c=pow(max(mix(texture(uA,u).rgb,texture(uF,u).rgb,.35),0.),vec3(uG));float y=dot(c,L);c=clamp(y+(c-y)*1.75,0.,1.);float st=5.,m=max(c.r,max(c.g,c.b))+1e-4,ms=(floor(m*st)+smoothstep(.35,.65,fract(m*st)))/st;c*=ms/m;
   float z=105.,sch=1.-dot(c,L);vec2 r=vec2(q.x+q.y,q.y-q.x)*.7071*z*3.14159;float d=.5+.5*cos(r.x)*cos(r.y),fein=clamp(uPx/z-2.,0.,1.);float pk=smoothstep(.55,.72,d*.55+sch*.62)*fein;c=mix(c,c*vec3(.55,.52,.66),pk*.75*uK*smoothstep(.15,.5,sch));c=mix(c,vec3(1.,.98,.92),.35*(1.-smoothstep(.0,.30,sch)));

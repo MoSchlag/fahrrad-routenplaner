@@ -1,6 +1,6 @@
 // Sammlungen, eigene Stile und Farbmarkierungen.
 // Jede Angabe trägt ihren Zeitpunkt. So lassen sich die Stände zweier Geräte zusammenführen, ohne dass etwas verloren geht.
-import {neu} from './xmp.js';
+import {neu,WIRKUNG} from './xmp.js';
 export const FARBMARKEN=[['rot','Rot','#e5483f'],['gelb','Gelb','#e9cf35'],['gruen','Grün','#4cae4f'],['blau','Blau','#3f6fe0'],['lila','Lila','#8a55d6']];
 // Lightroom schreibt die Farbe als Wort in der eingestellten Sprache
 const WORT={rot:'rot',red:'rot',gelb:'gelb',yellow:'gelb','grün':'gruen',green:'gruen',blau:'blau',blue:'blau',lila:'lila',purple:'lila',violett:'lila'};
@@ -27,7 +27,7 @@ export const liste=t=>Object.entries(t).filter(([,s])=>!s.weg).map(([id,s])=>({i
 export const spaeter=alt=>Math.max(Date.now(),Math.abs(alt||0)+1);
 
 // ---- Stile. Zum einzelnen Foto gehören und bleiben deshalb unberührt:
-const BLEIBT=['crop','form','motiv','rahmen','effekt','puzzle','marke','karte','streifen','plakat','zeitung','zeichnung','steckbrief','comic','masken','flecken','ebenen','Temperature','Tint','LuminanceSmoothing'];
+const BLEIBT=['crop','form','motiv','rahmen','alter',...WIRKUNG,'masken','flecken','ebenen','Temperature','Tint','LuminanceSmoothing'];
 const kopie=x=>JSON.parse(JSON.stringify(x));
 export function stilAus(s){const w=kopie(s);for(const k of BLEIBT) delete w[k];return w}
 // Ein Stil setzt alle übrigen Regler, damit beim Wechsel nichts vom vorigen hängen bleibt

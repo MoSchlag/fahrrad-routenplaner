@@ -2,11 +2,12 @@
 import {FARBEN,ZAHLEN,neu,MASKENREGLER} from './xmp.js';
 import {Werkbank,geometrie,punkt,umkehr,kurve,ohneBearbeitung,legeEbenen,hatHinter,ebenenmass,MISCHEN,MAXMASKEN,MAXFLECKEN} from './entwickeln.js';
 import {mitStil,istStil} from './ordnung.js';
-import {tippe,motiv,himmel,packe,entpacke} from './auswahl.js';
+import {istMensch,tippe,motiv,himmel,packe,entpacke} from './auswahl.js';
 import {form,neueForm,ohneForm,schrumpfe,groesster,strecken,aufrichten} from './linien.js';
 import {RAHMEN,GRUND,NADELN,neuerRahmen,bildRahmen,ecke,mass,rahme} from './rahmen.js';
-import {neuesPuzzle,puzzlemass,puzzle,treffer,streue,teile as puzzleteile,EFFEKTE,aktiv,effektmass,effekt,brauchtMotiv} from './allerlei.js';
+import {neuesPuzzle,puzzlemass,puzzle,treffer,streue,teile as puzzleteile,EFFEKTE,GRUPPEN,aktiv,effektmass,effekt,brauchtMotiv} from './allerlei.js';
 import {neuerStreifen,neuesPlakat,TOENE,PLAKATE} from './film.js';
+import {EXTRA} from './extra.js';
 import {neuerSteckbrief,neuerComic,STECK} from './spass.js';
 import {neueZeitung,neueZeichnung,STIFTE,vorgabe} from './papier.js';
 import {neueMarke,neueKarte,SEITEN,stempelradius} from './post.js';
@@ -21,7 +22,7 @@ export class Labor{
   constructor(rufe){
     this.rufe=rufe;this.w=new Werkbank();this.w.neuLaden=()=>this.rufe.neuLaden();this.c=$('#bild');this.x=this.c.getContext('2d');this.reiter='licht';this.bilder=new Map();this.zoom=1;this.m=[.5,.5];
     this.wahl={maske:-1,fleck:-1,ebene:-1};this.pinsel={r:.05,weich:.6,weg:false};this.kimodus='dazu';this.fleckart={r:.02,art:'reparatur'};this.verh='frei';this.farbreiter='Hue';this.kanal='rgb';
-    for(const [k,t] of [['licht','Licht'],['farbe','Farbe'],['detail','Details'],['schnitt','Zuschnitt'],['masken','Masken'],['retusche','Retusche'],['ebenen','Ebenen'],['rahmen','Rahmen'],['allerlei','Allerlei'],['info','Info']]) $('#reiter').append(el('button',{textContent:t,onclick:()=>{this.reiter=k;this.nachWahl=null;this.einpassen();this.panel()}},));
+    for(const [k,t] of [['licht','Licht'],['farbe','Farbe'],['detail','Details'],['schnitt','Zuschnitt'],['masken','Masken'],['retusche','Retusche'],['ebenen','Ebenen'],['rahmen','Rahmen'],['allerlei','Allerlei'],['info','Info']]) $('#reiter').append(el('button',{textContent:t,onclick:()=>{this.reiter=k;this.nachWahl=null;this.alterPunkte=null;this.einpassen();this.panel()}},));
     new ResizeObserver(()=>this.mal()).observe($('#buehne'));this.zeiger();
     $('#undo').onclick=()=>this.zurueck(-1);$('#redo').onclick=()=>this.zurueck(1);
     const v=$('#vergleich');v.onpointerdown=e=>{v.setPointerCapture(e.pointerId);this.vorher=true;this.mal()};v.onpointerup=v.onpointercancel=()=>{this.vorher=false;this.mal()};
@@ -29,7 +30,7 @@ export class Labor{
     $('#zoomleiste').onclick=e=>{const z=e.target.dataset.z;if(z==='ein') this.einpassen();else if(z){this.zoom=this.einsZuEins();this.mal()}};
   }
   get s(){return this.foto.settings}
-  oeffne(foto){this.foto=foto;this.motivAn=false;this.motivFuer=null;this.teil=-1;this.schiebt=false;this.wahl={maske:-1,fleck:-1,ebene:-1};this.folge=[JSON.stringify(foto.settings)];this.stand=0;this.bereit=false;this.einpassen();this.panel();this.x.clearRect(0,0,this.c.width,this.c.height)}
+  oeffne(foto){this.foto=foto;this.motivAn=false;this.motivFuer=null;this.teil=-1;this.schiebt=false;this.alterPunkte=null;this.wahl={maske:-1,fleck:-1,ebene:-1};this.folge=[JSON.stringify(foto.settings)];this.stand=0;this.bereit=false;this.einpassen();this.panel();this.x.clearRect(0,0,this.c.width,this.c.height)}
   lade(q){this.w.lade(q);this.bereit=true;if(this.reiter!=='info') this.panel();this.mal()}
   einpassen(){this.zoom=1;this.m=[.5,.5];this.mal()}
   fest(){const j=JSON.stringify(this.s);if(j===this.folge[this.stand]) return;this.folge=this.folge.slice(Math.max(0,this.stand-60),this.stand+1);this.folge.push(j);this.stand=this.folge.length-1;this.knoepfe();this.rufe.geaendert(this.foto)}
@@ -126,6 +127,7 @@ export class Labor{
     if(this.reiter==='retusche') this.s.flecken.forEach((f,i)=>{const r=f.r*this.w.w/this.G.w*this.B,a=this.ausQuelle(f.x,f.y),b=this.ausQuelle(f.qx,f.qy),an=i===this.wahl.fleck;
       if(an){strich(()=>{x.moveTo(...a);x.lineTo(...b)});x.setLineDash([5*d,4*d]);strich(()=>x.arc(...b,r,0,7));x.setLineDash([]);this.griffe.push({p:b,was:[i,'q'],r})}
       strich(()=>x.arc(...a,r,0,7));this.griffe.push({p:a,was:[i,'z'],r})});
+    if(this.reiter==='ebenen'&&this.alterPunkte){for(const q of this.alterPunkte){const p=this.ausQuelle(...q);strich(()=>x.arc(...p,9*d,0,7))}return}
     if(this.reiter==='ebenen'){const e=this.s.ebenen[this.wahl.ebene];if(!e) return;const [b,h]=ebenenmass(x,e,this.bilder,this.B),p=this.anzeige([e.x,e.y]),w=(e.w||0)*Math.PI/180,P=(i,j)=>[p[0]+b/2*i*Math.cos(w)-h/2*j*Math.sin(w),p[1]+b/2*i*Math.sin(w)+h/2*j*Math.cos(w)];
       strich(()=>{x.moveTo(...P(-1,-1));x.lineTo(...P(1,-1));x.lineTo(...P(1,1));x.lineTo(...P(-1,1));x.closePath()});griff(P(1,1),'gr',true)}
   }
@@ -164,6 +166,7 @@ export class Labor{
           const halb=Math.max(T.w,T.h)*.72,ux=Math.max(0,M.m-halb)/q.B,uy=Math.max(0,M.m-halb)/q.H;l.x=klemm(x0+dx/q.B,-ux,1+ux);l.y=klemm(y0+dy/q.H,-uy,1+uy)},
         ende:()=>{fertig();if(weit&&Math.hypot(l.x*q.B-heim.x,l.y*q.H-heim.y)<Math.min(T.w,T.h)*.28){P.lose.splice(P.lose.indexOf(l),1);this.teil=-1}else if(!weit) this.teil=l?(this.teil===t.i?-1:t.i):-1;this.panel()}}}
     if(this.reiter==='rahmen'){const R=s.rahmen;if(!R||!g) return null;const n=g.was,e0=R.ecken[n],i=n%2?1:-1,j=n<2?-1:1;return {abbruch,zieh:(_,q)=>{R.ecken[n]=Math.round(klemm(e0+((p[0]-q[0])*i+(p[1]-q[1])*j)*.7071/this.rk*330,0,100))},ende:()=>this.panel()}}
+    if(this.reiter==='ebenen'&&this.alterPunkte){let weit=false;const pan=this.schwenk(e);return {zieh:n=>{if(Math.hypot(n.clientX-e.clientX,n.clientY-e.clientY)>9) weit=true;if(weit) pan?.zieh(n)},ende:()=>{if(!weit) this.alterTipp(q0)}}}
     if(this.reiter==='masken'||this.reiter==='ebenen'&&this.motivAn){const M=this.reiter==='masken'?s.masken[this.wahl.maske]:s.motiv||{art:'ki',neu:true};
       if(M&&(this.pipette||M.art==='ki'&&!this.malt(M))){let weit=false;const pan=this.schwenk(e);return {zieh:n=>{if(Math.hypot(n.clientX-e.clientX,n.clientY-e.clientY)>9) weit=true;if(weit) pan?.zieh(n)},ende:()=>{if(!weit) this.pipette?this.nimmFarbe(M,q0):this.tippeAn(M,q0)}}}
       if(this.malt(M)){const z={r:this.pinsel.r,weich:this.pinsel.weich,weg:M.art==='ki'?this.kimodus==='radieren':this.pinsel.weg,p:[q0]};(M.striche??=[]).push(z);this.mal();return {abbruch,zieh:e=>{const n=q(e),l=z.p[z.p.length-1];if(Math.hypot(n[0]-l[0],n[1]-l[1])>z.r*.12) z.p.push(n.map(v=>+v.toFixed(4)))}}}
@@ -344,6 +347,7 @@ export class Labor{
       ...(f?[this.schieber('Weiche Kante',f.weich*100,0,100,1,50,v=>f.weich=v/100),this.schieber('Deckkraft',f.deck*100,0,100,1,100,v=>f.deck=v/100),this.reihe(this.knopf('Stelle löschen',()=>{F.splice(this.wahl.fleck,1);this.wahl.fleck=-1;this.fest();this.panel()}))]:[]),el('p',{className:'klein',textContent:`${F.length} von ${MAXFLECKEN} Stellen benutzt.`})];
   }
   p_ebenen(){
+    if(this.alterPunkte) return [this.kopf('Tier jünger oder älter'),el('p',{className:'warn',textContent:['Tippe jetzt auf das eine Auge.','Jetzt auf das andere Auge.','Und jetzt auf die Nase.'][this.alterPunkte.length]}),this.reihe(this.knopf('Abbrechen',()=>{this.alterPunkte=null;this.reiter='allerlei';this.panel()}))];
     const E=this.s.ebenen,w=this.wahl,e=E[w.ebene],r=[this.kopf('Ebenen'),el('p',{className:'klein',textContent:'Text und weitere Bilder über das Foto legen, auf Wunsch auch hinter das Motiv.'}),this.reihe(this.knopf('+ Text',()=>{E.push({art:'text',text:'Dein Text',x:.5,y:.5,gr:.07,w:0,farbe:'#ffffff',deck:100,fett:true,schatten:true});w.ebene=E.length-1;this.fest();this.panel()}),this.knopf('+ Bild',async()=>{const n=await this.rufe.bildEbene();if(!n) return;E.push({art:'bild',id:n.id,name:n.name,x:.5,y:.5,gr:.4,w:0,deck:100});w.ebene=E.length-1;this.fest();this.panel()}),...(this.rufe.motivAblage()?[this.knopf('+ Kopiertes Motiv',async()=>{const a=this.rufe.motivAblage();await this.ladeAblage(a);E.push({art:'bild',id:a.id,name:'Motiv aus '+a.name,x:.5,y:.6,gr:.4,w:0,deck:100});w.ebene=E.length-1;this.fest();this.panel()})]:[]))];
     for(let i=E.length-1;i>=0;i--){const k=E[i];r.push(el('div',{className:'eintrag'},this.knopf(k.art==='text'?`Text: ${k.text}`:`Bild: ${k.name}`,()=>{w.ebene=w.ebene===i?-1:i;this.panel()},{an:w.ebene===i}),this.knopf(k.aus?'Ein':'Aus',()=>{k.aus=!k.aus;this.fest();this.panel()})))}
     if(e){const tausch=n=>{const j=w.ebene+n;if(!E[j]) return;[E[j],E[w.ebene]]=[E[w.ebene],E[j]];w.ebene=j;this.fest();this.panel()};
@@ -364,10 +368,26 @@ export class Labor{
     return r;
   }
   p_allerlei(){
-    const a=aktiv(this.s),bau={puzzle:neuesPuzzle,marke:neueMarke,karte:neueKarte,streifen:neuerStreifen,plakat:neuesPlakat,zeitung:neueZeitung,zeichnung:neueZeichnung,steckbrief:neuerSteckbrief,comic:neuerComic},nimm=k=>{this.s.effekt=k||'ohne';if(k) this.s[k]??=bau[k]();this.teil=-1;this.fest();this.panel()};
-    const r=[this.kopf('Allerlei'),this.reihe(this.knopf('Ohne',()=>nimm(null),{an:!a}),...Object.entries(EFFEKTE).map(([k,t])=>this.knopf(t,()=>nimm(k),{an:a===k})))];
-    if(!a) return [...r,el('p',{className:'klein',textContent:'Macht aus deinem fertigen Foto etwas Neues. Dein Foto und deine Bearbeitung bleiben dabei erhalten.'})];
-    return [...r,this.kopf(EFFEKTE[a],()=>{this.s[a]=bau[a]();this.teil=-1}),...this['a_'+a]()];
+    const a=aktiv(this.s),bau={puzzle:neuesPuzzle,marke:neueMarke,karte:neueKarte,streifen:neuerStreifen,plakat:neuesPlakat,zeitung:neueZeitung,zeichnung:neueZeichnung,steckbrief:neuerSteckbrief,comic:neuerComic,...Object.fromEntries(Object.entries(EXTRA).map(([k,x])=>[k,x.neu]))},nimm=k=>{this.s.effekt=k||'ohne';if(k) this.s[k]??=bau[k]();this.teil=-1;this.fest();this.panel()};
+    const r=[this.kopf('Allerlei'),this.reihe(this.knopf('Ohne',()=>nimm(null),{an:!a})),...Object.entries(GRUPPEN).flatMap(([t,l])=>[el('p',{className:'klein gruppe',textContent:t}),this.reihe(...l.map(k=>this.knopf(EFFEKTE[k],()=>nimm(k),{an:a===k})))])];
+    if(!a) return [...r,el('p',{className:'klein',textContent:'Macht aus deinem fertigen Foto etwas Neues. Dein Foto und deine Bearbeitung bleiben dabei erhalten.'}),...this.altersregler()];
+    return [...r,this.kopf(EFFEKTE[a],()=>{this.s[a]=bau[a]();this.teil=-1}),...(EXTRA[a]?this.a_extra(a):this['a_'+a]()),...this.altersregler()];
+  }
+  a_extra(a){ // Regler nach der Beschreibung in extra.js
+    const P=this.s[a],X=EXTRA[a],l=X.regler.map(([art,k,t,...w])=>art==='feld'?this.feld(P,k,t,w[0],w[1]>60?w[1]:undefined):art==='zahl'?this.schieber(t,P[k],w[0],w[1],w[2],w[3],v=>P[k]=v):art==='farbe'?this.reihe(el('span',{className:'klein',textContent:t}),this.farbfeld(P,k,t)):art==='an'?this.reihe(this.knopf(t,()=>{P[k]=!P[k];this.fest();this.panel()},{an:!!P[k]})):this.reihe(this.waehl(Object.entries(t),String(P[k]),v=>{P[k]=v;this.fest();this.panel()},k)));
+    if(X.motiv) l.push(el('p',{className:'klein',textContent:this.s.motiv?'Dein freigestelltes Motiv liegt vor dem Namen.':'Tippe dein Motiv an, dann liegt sein Kopf vor dem Namen.'}),this.reihe(this.knopf(this.s.motiv?'Anderes Motiv antippen':'Motiv antippen',()=>{this.nachWahl='allerlei';this.reiter='ebenen';this.einpassen();this.waehleMotiv()})));
+    const T=this.tisch(P);return [...l,...(X.ohneSchief?T.slice(0,-1):T)];
+  }
+  // ---- Tier jünger oder älter
+  altersregler(){
+    const A=this.s.alter,w=()=>{this.alterPunkte=[];this.reiter='ebenen';this.motivAn=false;this.einpassen();this.panel()};
+    return [this.kopf('Tier jünger oder älter',A?()=>{this.s.alter=null}:null),...(A?[this.schieber('Jünger ← → Älter',A.wert,-100,100,1,0,v=>A.wert=v),el('p',{className:'klein',textContent:'Nach links große Welpenaugen und kurze Schnauze, nach rechts graue Schnauze und müder Blick.'}),this.reihe(this.knopf('Augen und Nase neu antippen',w))]:[el('p',{className:'klein',textContent:'Für Hund, Katze und andere Tiere: einmal Augen und Nase antippen, dann lässt sich das Alter schieben. Gesichter von Menschen verändert die App nicht.'}),this.reihe(this.knopf('Augen und Nase antippen',w))])];
+  }
+  async alterTipp(q){
+    if(q.some(v=>v<0||v>1)||this.sucht) return;this.alterPunkte.push(q);if(this.alterPunkte.length<3) return this.panel();
+    const P=this.alterPunkte,foto=this.foto;this.alterPunkte=null;const e=await this.suche('Schaut sich das Gesicht an …',async(c,G)=>{const u=umkehr(G.m),l=P.map(q=>punkt(u,...q));if(await istMensch(c,l)) return {mensch:true};const m=this.s.motiv?null:await tippe(c,(l[0][0]+l[1][0])/2,(l[0][1]+l[1][1])/2);return {m:m&&this.inLage(m,c,G)}},{roh:true});if(this.foto!==foto) return;this.reiter='allerlei';
+    if(!e||e.mensch){this.panel();if(e?.mensch) this.rufe.melde('Das sieht nach einem Menschen aus. Das Alter lässt sich nur bei Tieren schieben.',6000);return}
+    if(e.m) this.s.motiv={art:'ki',ki:packe(e.m.m,e.m.w,e.m.h)};const r=v=>v.map(a=>+a.toFixed(4));this.s.alter={wert:this.s.alter?.wert||60,l:r(P[0]),r:r(P[1]),n:r(P[2])};this.fest();this.panel();
   }
   feld(P,k,t,platz='',lang){const i=el(lang?'textarea':'input',{...(lang?{}:{type:'text',className:'voll'}),maxLength:lang||60,value:P[k]||'',placeholder:platz});i.oninput=()=>{P[k]=i.value;this.mal()};i.onchange=()=>this.fest();return el('label',{className:'feld'},t,i)}
   farbfeld(P,k,t){const f=el('input',{type:'color',value:P[k],'aria-label':t});f.oninput=()=>{P[k]=f.value;this.mal()};f.onchange=()=>this.fest();return f}

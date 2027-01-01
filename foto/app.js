@@ -1,4 +1,4 @@
-import {lies,schreibe,neu,ZAHLEN} from './xmp.js';
+import {lies,schreibe,neu,ZAHLEN,WIRKUNG} from './xmp.js';
 import {RAW,istFoto,infos,vorschau,bitmap,rohdaten,exifBlock} from './datei.js';
 import {Werkbank,geometrie,legeEbenen,hatHinter} from './entwickeln.js';
 import {fertige,gesamtfaktor,hatSchluss,brauchtMotiv} from './allerlei.js';
@@ -171,7 +171,7 @@ for(let n=1;n<=5;n++) $('#sterne').append(el('button',{textContent:'★','aria-l
 function bewertung(){[...$('#sterne').children].forEach((b,i)=>b.classList.toggle('an',i<offen.sterne));$('#gut').setAttribute('aria-pressed',offen.flagge>0);$('#schlecht').setAttribute('aria-pressed',offen.flagge<0);$('#marken').replaceChildren(...markenknoepfe(offen,bewertung))}
 const flagge=n=>{offen.flagge=offen.flagge===n?0:n;geaendert(offen);bewertung()};$('#gut').onclick=()=>flagge(1);$('#schlecht').onclick=()=>flagge(-1);
 // Zuschnitt, Masken, Retusche und Ebenen gehören zum einzelnen Foto und werden nicht mitkopiert
-const OHNE=['crop','form','motiv','effekt','puzzle','marke','karte','streifen','plakat','zeitung','zeichnung','steckbrief','comic','masken','flecken','ebenen'];
+const OHNE=['crop','form','motiv','alter',...WIRKUNG,'masken','flecken','ebenen'];
 function fuegeEin(f,q=ablage.s,raw=ablage.raw){const s={...kopie(q)};for(const k of OHNE) s[k]=f.settings[k];if(f.raw!==raw){s.Temperature=s.Tint=null;s.IncrementalTemperature=s.IncrementalTint=0}if(offen===f) labor.ersetze(s);else{f.settings=s;geaendert(f)}}
 const kopiere=()=>{ablage={s:kopie(offen.settings),raw:offen.raw};melde('Einstellungen kopiert.')},einfuegen=()=>ablage?fuegeEin(offen):melde('Noch nichts kopiert.');$('#kopieren').onclick=kopiere;$('#einfuegen').onclick=einfuegen;
 $('#exportknopf').onclick=()=>exportDialog([offen]);

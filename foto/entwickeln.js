@@ -15,7 +15,7 @@ uniform mat3 uSicht,uGeo,uForm;uniform vec3 uWoelb;uniform bool uGeformt;uniform
 uniform vec3 uWB;uniform float uEV,uKon,uLi,uTi,uWe,uSw,uTex,uKla,uDun,uDyn,uSat;
 uniform float uSch,uSchR,uRau,uFRau;uniform vec4 uVig;uniform vec2 uKorn;
 uniform bool uSW;uniform vec3 uHSL[8];uniform float uGrau[8];uniform vec3 uTonS,uTonM,uTonL;
-uniform sampler2D uMotiv;uniform int uFrei;uniform int uMZ;uniform vec3 uMA[8],uMB[8],uMC[8],uMF[8];uniform vec4 uMR[8];uniform bool uMBer;
+uniform sampler2D uMotiv;uniform float uAlt;uniform vec2 uE1,uE2,uNase;uniform bool uAltMaske;uniform int uFrei;uniform int uMZ;uniform vec3 uMA[8],uMB[8],uMC[8],uMF[8];uniform vec4 uMR[8];uniform bool uMBer;
 uniform int uFZ;uniform vec4 uFl[24],uFq[24];uniform vec3 uFg[24];
 vec2 fo;float fm;vec3 fg;
 const vec3 L=vec3(.2126,.7152,.0722);
@@ -36,10 +36,21 @@ float bereich(vec4 r,vec3 f,vec3 c){float w,y=dot(c,L);
  if(abs(r.x)<1.5)w=smoothstep(r.y-r.w,r.y,y)*(1.-smoothstep(r.z,r.z+r.w,y));
  else{float d=length(c/(c.r+c.g+c.b+.12)-f/(f.r+f.g+f.b+.12))*2.2+abs(y-dot(f,L))*.3;w=1.-smoothstep(r.y*.55,r.y,d);}
  return r.x<0.?1.-w:w;}
+// Tiergesicht: große Augen und kurze Schnauze beim Jungtier. Alle Maße im Verhältnis zum Augenabstand
+vec2 jung(vec2 u){vec2 s=uGr/uGr.x,p=u*s,A=uE1*s,B=uE2*s,N=uNase*s,M=(A+B)*.5;float d=length(A-B),y=max(-uAlt,0.),al=max(uAlt,0.);
+ vec2 v=p-N;float t=smoothstep(1.,0.,length(v)/(d*1.45));p+=v*.30*y*t+(N-M)*.17*y*t;
+ for(int i=0;i<2;i++){vec2 E=i==0?A:B;v=p-E;t=smoothstep(1.,0.,length(v)/(d*.50));p-=v*(.36*y-.10*al)*t;}
+ v=p-(M-(N-M)*.75);t=smoothstep(1.,0.,length(v)/(d*1.5));p-=v*.07*y*t;return p/s;}
+vec3 grau(vec3 c,vec2 u){vec2 s=uGr/uGr.x,p=u*s,A=uE1*s,B=uE2*s,N=uNase*s,M=(A+B)*.5;float d=length(A-B),l=max(length(N-M),d*.3);vec2 ax=(N-M)/max(length(N-M),1e-5),q=p-M;float x=dot(q,vec2(ax.y,-ax.x))/d,y=dot(q,ax)/l,al=max(uAlt,0.),ju=max(-uAlt,0.);
+ float da=length(p-A)/d,db=length(p-B)/d,au=min(da,db),mu=smoothstep(1.35,.55,length(vec2(x/.66,(y-1.05)/.86))),ri=smoothstep(.62,.26,au)*smoothstep(.11,.20,au),st=smoothstep(1.,.2,length(vec2(x/.34,(y+.35)/1.0)))*.55,w=max(max(mu,ri*.9),st);
+ w=max(w,.34*smoothstep(2.6,.8,length(q)/d));float h=dot(c,L),haar=rausch(vec2(dot(p,ax)*42.,dot(p,vec2(ax.y,-ax.x))*300.)/d*.5)*.7+rausch(p*90./d)*.5;w*=smoothstep(.10,.34,h);float m=uAltMaske?smoothstep(.25,.75,texture(uMotiv,u).r):smoothstep(3.0,2.0,length(q)/d);
+ float k=clamp(al*w*(.45+haar*1.05),0.,.93)*m;vec3 g=vec3(1.,.985,.955)*clamp(h*.62+.40,0.,1.);c=mix(c,g,k);c=mix(c,vec3(dot(c,L)),al*.22*m);c=mix(c,vec3(.56,.63,.70),al*.19*smoothstep(.13,.05,au));
+ float yy=dot(c,L);c=mix(c,yy+(c-yy)*1.16+.018,ju*m*smoothstep(3.,1.,length(q)/d));return clamp(c,0.,1.);}
 void main(){
  vec2 a=(uSicht*vec3(v,1)).xy;vec2 u=zurueck((uGeo*vec3(a,1)).xy);
  if(any(lessThan(a,vec2(0)))||any(greaterThan(a,vec2(1)))){o=vec4(0);return;}
  if(any(lessThan(u,vec2(-.0005)))||any(greaterThan(u,vec2(1.0005)))){o=vec4(uFrei==1?0:1);return;}
+ if(uAlt!=0.)u=jung(u);
  fm=0.;fo=vec2(0);fg=vec3(1);
  for(int i=0;i<uFZ;i++){float d=length((u-uFl[i].xy)*uGr/uGr.x)/uFl[i].z;if(d<1.){fm=(1.-smoothstep(1.-uFl[i].w,1.,d))*uFq[i].z;fo=uFq[i].xy;fg=uFg[i];}}
  vec2 px=1./uGr;vec3 c=q(u);float fein=exp2(-uLod);
@@ -75,7 +86,7 @@ void main(){
  c=clamp(c,0.,1.);
  if(kon!=0.){vec3 s=c*c*(3.-2.*c);c=kon>0.?mix(c,mix(s,s*s*(3.-2.*s),.25),kon*.75):mix(c,mix(vec3(.46),c,.45),-kon);}
  c=vec3(texture(uKurve,vec2((c.r*255.+.5)/256.,.5)).r,texture(uKurve,vec2((c.g*255.+.5)/256.,.5)).g,texture(uKurve,vec2((c.b*255.+.5)/256.,.5)).b);
- c=clamp(c,0.,1.);
+ c=clamp(c,0.,1.);if(uAlt!=0.)c=grau(c,u);
  vec3 h=hsl(c);float z[9]=float[9](0.,30.,60.,120.,180.,240.,270.,300.,360.);vec3 dh=vec3(0);float gr=0.;
  for(int i=0;i<8;i++){if(h.x>=z[i]&&h.x<=z[i+1]){float t=(h.x-z[i])/(z[i+1]-z[i]);int n=i==7?0:i+1;dh=mix(uHSL[i],uHSL[n],t);gr=mix(uGrau[i],uGrau[n],t);break;}}
  float ch=max(c.r,max(c.g,c.b))-min(c.r,min(c.g,c.b));
@@ -239,7 +250,7 @@ export class Werkbank{
   zeichne(s,{breite,hoehe,sicht={x:0,y:0,w:1,h:1},dreh=1,zeig=-1,warn=false,geo,frei=0}={}){
     const g=this.g,f=(n,v)=>g.uniform1f(this.u(n),v),G=geo||geometrie(s.crop,this.w,this.h,dreh);
     if(this.c.width!==breite||this.c.height!==hoehe){this.c.width=breite;this.c.height=hoehe}
-    g.viewport(0,0,breite,hoehe);g.useProgram(this.p);this.setzeMasken(s);this.setzeMotiv(s);g.uniform1i(this.u('uFrei'),frei);this.setzeFlecken(s);this.setzeKurve(s);
+    g.viewport(0,0,breite,hoehe);g.useProgram(this.p);this.setzeMasken(s);this.setzeMotiv(s);g.uniform1i(this.u('uFrei'),frei);{const A=s.alter;g.uniform1f(this.u('uAlt'),A?A.wert/100:0);if(A){g.uniform2f(this.u('uE1'),...A.l);g.uniform2f(this.u('uE2'),...A.r);g.uniform2f(this.u('uNase'),...A.n);g.uniform1i(this.u('uAltMaske'),!!s.motiv)}}this.setzeFlecken(s);this.setzeKurve(s);
     g.uniformMatrix3fv(this.u('uSicht'),false,[sicht.w,0,0,0,sicht.h,0,sicht.x,sicht.y,1]);g.uniformMatrix3fv(this.u('uGeo'),false,G.m);
     const F=form(s.form,this.w,this.h);g.uniform1i(this.u('uGeformt'),!F.leer);if(!F.leer){const m=F.P;g.uniformMatrix3fv(this.u('uForm'),false,[m[0],m[3],m[6],m[1],m[4],m[7],m[2],m[5],m[8]]);g.uniform3f(this.u('uWoelb'),...F.skala,F.k)}
     g.uniform2f(this.u('uGr'),this.w,this.h);f('uLod',Math.max(0,Math.log2(G.w*sicht.w/breite)));g.uniform1i(this.u('uRoh'),this.roh);g.uniform1i(this.u('uWarn'),warn);g.uniform1i(this.u('uZeig'),zeig);
