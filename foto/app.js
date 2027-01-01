@@ -59,7 +59,8 @@ let rawNamen=null;const paarRaw=f=>{rawNamen??=new Set([...fotos.values()].filte
 const schlange=[];let laeuft=0,zaehl=0;
 function pumpe(){while(laeuft<8&&schlange.length){laeuft++;lese(schlange.shift()).catch(e=>console.warn(e)).finally(()=>{laeuft--;if(!schlange.length&&!laeuft){rawNamen=null;zeige();hinweis()}else if(++zaehl%60===0) $('#anzahl').textContent=`liest ${schlange.length} …`;pumpe()})}}
 async function lese(f){
-  const b=beiwerk(f),neuer=b&&b.file.lastModified>(f.zeit||0);if(f.gelesen&&!neuer) return;
+  const b=beiwerk(f),neuer=b&&b.file.lastModified>(f.zeit||0);if(f.gelesen&&!neuer){ // früher eingelesene RAW: Maße und kleine Vorschau nachholen, sonst nichts anfassen
+    if(f.raw&&da(f)&&f.info?.w===undefined){const i=await infos(await datei(f));f.info={...f.info,w:i.w||0,h:i.h||0};merkeSpaeter(f,i.mini);if(!f.url){f.ohneBild=false;erneuere(f)}}return}
   const d=f.gelesen?null:await datei(f),i=d?await infos(d):null;
   if(i){const {bilder,xmp,drehOrt,exifOrt,mini,...k}=i;f.info=k;f.drehung=i.drehung>=1&&i.drehung<=8?i.drehung:1;f.datum=i.datum||'';}
   const text=b&&!(f.eigen&&!neuer)?await b.file.text():null;
@@ -507,5 +508,7 @@ addEventListener('keydown',e=>{
 });
 (async()=>{
   try{for(const [k,f] of await sp.alle('fotos')) fotos.set(k,{...f,settings:{...neu(),...f.settings},alt:true});ordnerAlle=await sp.hole('sonst','ordnerAlle')||[await sp.hole('sonst','ordner')].filter(Boolean);entfernt=await sp.hole('sonst','entfernt')||new Map();merge(ordnung,await sp.hole('sonst','ordnung'));ersetzt=await sp.hole('sonst','ersetzt')||new Map();grossNein=await sp.hole('sonst','grossnein')||new Set();wz={...wz,...await sp.hole('sonst','wasserzeichen')};motivAblage=await sp.hole('sonst','motivablage')||null;sammlungsliste();await werkstatt.ladeEinstellung(ich);ziel=await sp.hole('sonst','werkstattordner')||STANDARD;eigeneZiele=await sp.hole('sonst','eigeneZiele')||[];const c=await sp.hole('sonst','abgleich');if(c) abgleich.start(c).catch(e=>console.warn(e))}catch(e){fehler('Der Speicher im Browser ist nicht erreichbar.',e)}
+  // Fassungen bis Januar 2027 haben bei Canon-RAW die Sensordaten als Vorschau gespeichert
+  if(await sp.hole('sonst','vorschaustand').catch(()=>2)!==2) try{const weg=[...fotos.values()].filter(f=>/\.cr2$/i.test(f.name));if(weg.length) await sp.wegViele('bilder',weg.map(f=>f.key));await sp.setze('sonst','vorschaustand',2)}catch(e){console.warn(e)}
   bereit=true;ansicht.schrift(await sp.hole('sonst','schrift').catch(()=>0));ansicht.auf=new Set(await sp.hole('sonst','aufgeklappt').catch(()=>null)||[]);ansicht.zuVon(await sp.hole('sonst','zugeklappt').catch(()=>null));ansicht.groesse(await sp.hole('sonst','miniaturen').catch(()=>0));ordnerliste();zeige();ansicht.pruefe(await sp.hole('sonst','ansicht').catch(()=>'')||'studio');hinweis();verbinde(false);if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).catch(()=>{});
 })();

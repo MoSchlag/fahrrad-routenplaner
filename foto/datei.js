@@ -86,6 +86,14 @@ async function suche(l){
   }
   return bester;
 }
+// Maße eines gewöhnlichen JPEG an dieser Stelle; null bei verlustfrei gepackten Sensordaten
+async function jpegMass(l,o){
+  let b=await l.bytes(o,2),p=o+2;if(b[0]!==0xff||b[1]!==0xd8) return null;
+  for(let i=0;i<60;i++){b=await l.bytes(p,10);if(b.length<10||b[0]!==0xff) return null;const t=b[1];if(t===0xff){p++;continue}
+    if(t>=0xc0&&t<=0xcf&&t!==0xc4&&t!==0xc8&&t!==0xcc) return t<=0xc2&&b[4]===8&&(b[9]===3||b[9]===1)?{h:b[5]<<8|b[6],w:b[7]<<8|b[8]}:null;
+    if(t===0xda||t===0xd9) return null;p+=2+(b[2]<<8|b[3])}
+  return null;
+}
 export async function infos(f){
   const l=new Leser(f), info={bilder:[]}, k=await l.bytes(0,16), t=ascii(k);
   try{
@@ -101,6 +109,9 @@ export async function infos(f){
       const x=s.indexOf('<x:xmpmeta'); if(x>0) info.xmp=new TextDecoder().decode(b.subarray(x));
       // CMT2 ist ein eigenes Verzeichnis mit den Aufnahmedaten
     }
+    // RAW: nur echte Bilder behalten. Canon legt die Sensordaten in derselben Verpackung ab wie die Vorschau, sie gäben ein schwarzes Bild
+    if(RAW.test(f.name)){const gut=[];for(const x of info.bilder){const m=await jpegMass(l,x[0]);if(m) gut.push({x,m})}info.bilder=gut.map(g=>g.x);gut.sort((a,b)=>b.m.w-a.m.w);info.w=gut[0]?.m.w||0;info.h=gut[0]?.m.h||0;
+      const m=gut[gut.length-1]?.x;if(m&&m[1]<60000){const b=await l.bytes(...m);if(b.length===m[1]) info.mini=b.slice().buffer}}
     // kleines Vorschaubild aus dem Kopf der Datei, meist 160 Punkte breit; kostet keinen weiteren Zugriff
     if(k[0]===0xff&&k[1]===0xd8){const m=info.bilder.find(x=>x[1]>900&&x[1]<60000);if(m){const b=await l.bytes(...m);if(b[0]===0xff&&b[1]===0xd8&&b.length===m[1]) info.mini=b.slice().buffer}}
   }catch(e){console.warn('Aufnahmedaten nicht lesbar',f.name,e)}
