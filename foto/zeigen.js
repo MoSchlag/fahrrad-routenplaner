@@ -78,6 +78,7 @@ export async function zeichneSeite(x,W,H,buch,nr,{form,bild}){
   if(buch.zahlen){schrift(x,k*.02);x.fillStyle=buch.dunkel?'#999':'#777';x.fillText(String(nr+1),W/2,H-r*.6)}
 }
 
+export function tauscheImBuch(b,m){if(m.has(b.cover)) b.cover=m.get(b.cover);for(const s of b.seiten||[]) s.fotos=s.fotos.map(k=>m.get(k)||k)}
 export class Buch{
   constructor(rufe){this.rufe=rufe;this.kette=Promise.resolve();
     $('#bzurueck').onclick=()=>this.zu();$('#bpdf').onclick=()=>this.drucke();
@@ -88,6 +89,7 @@ export class Buch{
   }
   neu(keys){this.b={titel:'',unter:'',format:'a4q',art:'mix',zahlen:true,dunkel:false,cover:keys[0],seiten:verteile(keys,'mix'),hand:false};this.merke();this.auf()}
   auf(b=this.b){this.b=b;$('#bibliothek').hidden=true;$('#buch').hidden=false;$('#btitel').value=b.titel;$('#bunter').value=b.unter;$('#bformat').value=b.format;$('#bart').value=b.art;this.zeige();scrollTo(0,0)}
+  tausche(m){if(this.b){tauscheImBuch(this.b,m);this.merke()}}
   zu(){this.lauf=null;$('#bseiten').replaceChildren();$('#buch').hidden=true;$('#bibliothek').hidden=false;this.rufe.zurueck()}
   merke(){clearTimeout(this.mz);this.mz=setTimeout(()=>sp.setze('sonst','buch',kopie(this.b)).catch(e=>console.warn(e)),200)}
   druckbar(extra){return {...this.b,name:k=>this.rufe.foto(k)?.name.replace(/\.[^.]+$/,'')||'',...extra}}

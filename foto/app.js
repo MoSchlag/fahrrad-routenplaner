@@ -5,7 +5,8 @@ import {fertige,gesamtfaktor,hatSchluss,brauchtMotiv} from './allerlei.js';
 import {Labor,$,el,kopie} from './werkzeuge.js';
 import {STILE} from './stile.js';
 import {FARBMARKEN,farbmarke,farbwort,leer as leereOrdnung,merge,liste as benannt,drin,neueId,spaeter,stilAus,mitStil} from './ordnung.js';
-import {diashow,stempel as praege,ORTE,WZ,Buch} from './zeigen.js';
+import {diashow,stempel as praege,ORTE,WZ,Buch,tauscheImBuch} from './zeigen.js';
+import {paare,gleicheLage} from './gross.js';
 import {Werkstatt,da,datei,STANDARD,sauber,ordnerVon} from './werkstatt.js';
 import {Ansicht} from './ansicht.js';
 import * as sp from './speicher.js';
@@ -40,7 +41,7 @@ function nimm(eintraege){ // {file,pfad,dir}
   for(const x of xmp) xmpDateien.set((teil(x.pfad)+'/'+ohne(x.file.name)).toLowerCase(),x);
   let n=0;rawNamen=null;
   let gleichGross=null;
-  for(const b of bilder){const key=b.file.name+'|'+b.file.size;let f=fotos.get(key);
+  for(const b of bilder){const key=b.file.name+'|'+b.file.size;let f=fotos.get(key);if(!f&&fotos.has(ersetzt.get(key))) continue; // davon liegt schon die große Fassung vor
     if(!f){ // beim Sichern aufs NAS hat das iPad vielleicht „ 2“ an den Namen gehängt
       if(!gleichGross){gleichGross=new Map();for(const x of fotos.values()) if(!x.file) gleichGross.set(x.groesse,[...(gleichGross.get(x.groesse)||[]),x])}
       f=(gleichGross.get(b.file.size)||[]).find(x=>!x.file&&stamm(x.name)===stamm(b.file.name));if(f) umbenennen(f,b.file.name)}
@@ -56,7 +57,7 @@ function beiwerk(f){const o=teil(f.pfad||f.name)+'/';return xmpDateien.get((o+f.
 let rawNamen=null;const paarRaw=f=>{rawNamen??=new Set([...fotos.values()].filter(x=>x.raw).map(x=>ohne(x.pfad||x.name).toLowerCase()));return rawNamen.has(ohne(f.pfad||f.name).toLowerCase())};
 // erst sichtbare Fotos, dann der Rest im Hintergrund
 const schlange=[];let laeuft=0,zaehl=0;
-function pumpe(){while(laeuft<8&&schlange.length){laeuft++;lese(schlange.shift()).catch(e=>console.warn(e)).finally(()=>{laeuft--;if(!schlange.length&&!laeuft){rawNamen=null;zeige()}else if(++zaehl%60===0) $('#anzahl').textContent=`liest ${schlange.length} …`;pumpe()})}}
+function pumpe(){while(laeuft<8&&schlange.length){laeuft++;lese(schlange.shift()).catch(e=>console.warn(e)).finally(()=>{laeuft--;if(!schlange.length&&!laeuft){rawNamen=null;zeige();hinweis()}else if(++zaehl%60===0) $('#anzahl').textContent=`liest ${schlange.length} …`;pumpe()})}}
 async function lese(f){
   const b=beiwerk(f),neuer=b&&b.file.lastModified>(f.zeit||0);if(f.gelesen&&!neuer) return;
   const d=f.gelesen?null:await datei(f),i=d?await infos(d):null;
@@ -172,9 +173,37 @@ for(const q of ['#fsterne','#fstatus','#fordner','#sortieren','#ffarbe']) $(q).o
 
 function hinweis(){
   const h0=$('#hinweis'),p=werkstatt.hinweis();h0.children[1].hidden=false;if(p){h0.hidden=false;h0.children[0].textContent=p[0];h0.children[1].hidden=!p[1];h0.children[1].textContent=p[1]||'';h0.children[1].onclick=p[2];return}
+  const gr=!schlange.length&&!laeuft?paare(fotos.values(),grossNein):[];if(gr.length){h0.hidden=false;h0.children[0].textContent=`${gr.length===1?'Ein Foto gibt':gr.length+' Fotos gibt'} es jetzt auch in voller Größe.`;h0.children[1].textContent='Arbeit übernehmen …';h0.children[1].onclick=()=>grossDialog(gr);return}
   const fehlend=[...fotos.values()].filter(f=>!da(f)).length,h=$('#hinweis');h.hidden=!fehlend;if(!fehlend) return;
   h.children[0].textContent=`Bei ${fehlend===1?'einem Foto':fehlend+' Fotos'} fehlt hier noch das Original. Zum Bearbeiten bitte den Ordner verbinden.`;h.children[1].textContent='Ordner verbinden';
   h.children[1].onclick=async()=>{let gut=0;for(const o of [...ordnerAlle]) try{if(await o.requestPermission({mode:'read'})==='granted'){await ladeOrdner(o);gut++}}catch(e){console.warn(e)}if(!gut) $('#ordnerknopf').click()};
+}
+
+// ---- Von kleinen auf große Fassungen derselben Aufnahme umziehen (gross.js)
+let ersetzt=new Map(),grossNein=new Set();
+const hatArbeit=f=>f.eigen||f.hat||f.sterne||f.flagge||f.farbe||f.woerter?.length;
+function grossDialog(l){
+  const mit=l.filter(([k])=>hatArbeit(k)||benannt(ordnung.sammlungen).some(s=>!s.regel&&drin(s,k.key))).length,schief=l.filter(([k,g])=>!gleicheLage(k,g)&&k.hat).length,[k,g]=l[0],m=f=>`${f.info.w} × ${f.info.h}`;
+  dialog('Große Fassungen gefunden',d=>{d.append(el('p',{textContent:`${l.length===1?'Ein Foto ist':l.length+' Fotos sind'} doppelt da: einmal klein (${m(k)}) und einmal groß (${m(g)}), zum Beispiel „${g.name}“.`}),
+    el('p',{textContent:mit?`${mit===1?'Eines davon hat':mit+' davon haben'} schon Sterne, Bearbeitungen oder einen Platz in einer Sammlung. Das alles kommt auf die großen Fotos, auch im Fotobuch. Die kleinen verschwinden danach aus der Liste.`:'Ab jetzt arbeitest du mit den großen. Die kleinen verschwinden aus der Liste.'}),el('p',{className:'klein',textContent:'Auf dem NAS und auf dem Mac wird nichts gelöscht.'}));
+    if(schief) d.append(el('p',{className:'warn',textContent:`${schief===1?'Ein Foto ist':schief+' Fotos sind'} in der großen Datei anders gedreht. Dort kommen Licht und Farbe mit, aber nicht Zuschnitt, Masken, Retusche und Ebenen.`}));
+    d.append(stapel(['Auf die großen Fotos übernehmen',()=>zieheUm(l).catch(e=>fehler('Das Übernehmen klappt nicht.',e)),'go'],['Beide behalten',()=>{for(const [k] of l) grossNein.add(k.key);sp.setze('sonst','grossnein',grossNein).catch(()=>{});hinweis()}]))});
+}
+async function zieheUm(l){
+  melde('Übernimmt …',600000);const namen=new Map(l.map(([k,g])=>[k.key,g.key])),S={};let n=0;
+  for(const [k,g] of l){const neuer=!g.eigen||stempel(k)>stempel(g);let anders=false;
+    if(hatArbeit(k)) if(neuer){
+      if(k.eigen||k.hat&&!g.hat){const s=kopie(k.settings);if(gleicheLage(k,g)) g.drehung=k.drehung;else for(const w of OHNE) if(!WIRKUNG.includes(w)) s[w]=g.settings[w];g.settings=s;g.fehlt=k.fehlt}
+      if(k.eigen||k.sterne) g.sterne=k.sterne;if(k.eigen||k.flagge) g.flagge=k.flagge;if(k.eigen||k.farbe) g.farbe=k.farbe;g.woerter=[...new Set([...(k.woerter||[]),...(g.woerter||[])])];anders=true;
+    }else{if(!g.sterne&&k.sterne){g.sterne=k.sterne;anders=true}if(!g.flagge&&k.flagge){g.flagge=k.flagge;anders=true}if(!g.farbe&&k.farbe){g.farbe=k.farbe;anders=true}}
+    for(const s of benannt(ordnung.sammlungen)) if(!s.regel&&drin(s,k.key)){const o=ordnung.sammlungen[s.id];o.fotos[g.key]=spaeter(o.fotos[g.key]);o.fotos[k.key]=-spaeter(o.fotos[k.key]);S[s.id]=o}
+    if(anders){n++;geaendert(g);clearTimeout(g.mz);if(k.hat) g.hat=true;await merke(g)} // erst sicher gespeichert, dann verschwindet das kleine
+  }
+  const b=await sp.hole('sonst','buch').catch(()=>null);if(b){tauscheImBuch(b,namen);await sp.setze('sonst','buch',b)}buch?.tausche(namen);
+  if(Object.keys(S).length){await sp.setze('sonst','ordnung',ordnung);ordnungNeu({sammlungen:S})}
+  for(const [k,g] of l) ersetzt.set(k.key,g.key);await sp.setze('sonst','ersetzt',ersetzt);
+  for(const [k] of l){clearTimeout(k.mz);fotos.delete(k.key);entfernt.set(k.key,Date.now());auswahl.delete(k.key);await sp.weg('fotos',k.key);await sp.weg('bilder',k.key);await sp.weg('bilder','mini|'+k.key)}
+  merkeEntfernt();abgleich.fotos(l.filter(([,g])=>g.eigen).map(([,g])=>paket(g)));ordnerliste();zeige();hinweis();melde(n?`Übernommen: ${n===1?'ein Foto':n+' Fotos'} mit deiner Arbeit, ${l.length} große Fassungen insgesamt.`:`${l.length===1?'Eine große Fassung ist':l.length+' große Fassungen sind'} jetzt in der Liste.`,7000);
 }
 
 // ---- Entwickeln
@@ -462,6 +491,6 @@ addEventListener('keydown',e=>{
   if(tu){e.preventDefault();tu()}
 });
 (async()=>{
-  try{for(const [k,f] of await sp.alle('fotos')) fotos.set(k,{...f,settings:{...neu(),...f.settings},alt:true});ordnerAlle=await sp.hole('sonst','ordnerAlle')||[await sp.hole('sonst','ordner')].filter(Boolean);entfernt=await sp.hole('sonst','entfernt')||new Map();merge(ordnung,await sp.hole('sonst','ordnung'));wz={...wz,...await sp.hole('sonst','wasserzeichen')};motivAblage=await sp.hole('sonst','motivablage')||null;sammlungsliste();await werkstatt.ladeEinstellung(ich);ziel=await sp.hole('sonst','werkstattordner')||STANDARD;eigeneZiele=await sp.hole('sonst','eigeneZiele')||[];const c=await sp.hole('sonst','abgleich');if(c) abgleich.start(c).catch(e=>console.warn(e))}catch(e){fehler('Der Speicher im Browser ist nicht erreichbar.',e)}
+  try{for(const [k,f] of await sp.alle('fotos')) fotos.set(k,{...f,settings:{...neu(),...f.settings},alt:true});ordnerAlle=await sp.hole('sonst','ordnerAlle')||[await sp.hole('sonst','ordner')].filter(Boolean);entfernt=await sp.hole('sonst','entfernt')||new Map();merge(ordnung,await sp.hole('sonst','ordnung'));ersetzt=await sp.hole('sonst','ersetzt')||new Map();grossNein=await sp.hole('sonst','grossnein')||new Set();wz={...wz,...await sp.hole('sonst','wasserzeichen')};motivAblage=await sp.hole('sonst','motivablage')||null;sammlungsliste();await werkstatt.ladeEinstellung(ich);ziel=await sp.hole('sonst','werkstattordner')||STANDARD;eigeneZiele=await sp.hole('sonst','eigeneZiele')||[];const c=await sp.hole('sonst','abgleich');if(c) abgleich.start(c).catch(e=>console.warn(e))}catch(e){fehler('Der Speicher im Browser ist nicht erreichbar.',e)}
   bereit=true;ansicht.schrift(await sp.hole('sonst','schrift').catch(()=>0));ansicht.auf=new Set(await sp.hole('sonst','aufgeklappt').catch(()=>null)||[]);ansicht.zuVon(await sp.hole('sonst','zugeklappt').catch(()=>null));ansicht.groesse(await sp.hole('sonst','miniaturen').catch(()=>0));ordnerliste();zeige();ansicht.pruefe(await sp.hole('sonst','ansicht').catch(()=>'')||'studio');hinweis();if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).catch(()=>{});
 })();

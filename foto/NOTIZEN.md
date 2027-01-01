@@ -137,3 +137,9 @@ Vereinbarte Reihenfolge der Ausbaupakete: Ordnen (fertig), Zeigen (fertig), bess
 - Ordnerbaum: Ein Klick auf den Namen wählt den Ordner und klappt ihn auf, noch einmal klappt zu. Das Dreieck klappt nur. Der Stand bleibt gemerkt.
 - Kein Logo und keine Symbole von Adobe verwenden.
 - Stile „Hochzeit“ (warm, weich, weiße Kleider geschützt) und „Hochzeit Schwarzweiß“ gehören zu den mitgelieferten.
+
+## Von Web-Auflösung auf große Dateien (`gross.js`)
+- Gewünscht: Erst mit den kleinen Dateien aussuchen und bearbeiten, später die großen desselben Namens öffnen und nichts verlieren.
+- Die App fragt erst („Arbeit übernehmen …“ in der Hinweiszeile). Übernommen werden Sterne, Markierung, Farbe, Stichwörter, Einstellungen, Sammlungen und das Fotobuch. Dateien werden nie gelöscht.
+- Die kleinen verschwinden aus der Liste und kommen beim nächsten Einlesen nicht wieder (`ersetzt`), solange die große Fassung da ist.
+- Im Zweifel kein Treffer: anderes Seitenverhältnis, andere Aufnahmezeit, mehrere gleiche Namen ohne Aufnahmezeit und RAW bleiben außen vor.
