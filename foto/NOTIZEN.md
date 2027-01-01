@@ -21,6 +21,15 @@ Diese Datei hält fest, was besprochen und gebaut wurde. Sie ist öffentlich, de
 - Die Aufhellung eines Paares per Maske gehört nicht zum Stil, weil sie vom Foto abhängt.
 - Bei RAW wirkt die Farbkorrektur des Stils zusätzlich zur Kelvin-Einstellung; in die .xmp für Lightroom kommt dieser Teil nicht mit.
 
+- Ein Stil setzt alle Regler außer Zuschnitt, Masken, Retusche, Ebenen, Kelvin-Wert und Rauschminderung für Helligkeit. Das gilt auch für eigene Stile („+ Stil merken“).
+
+## Ordnen (`ordnung.js`)
+- Sammlungen sind nur Listen, Dateien werden nicht bewegt. Sammlungen aus einem Filter füllen sich von selbst; der gewählte Ordner gehört nicht zur Regel, weil Pfade je Gerät verschieden sind.
+- Farbmarkierungen wie in Lightroom (Tasten 6 bis 9 für Rot, Gelb, Grün, Blau), geschrieben werden die deutschen Namen.
+- Vergleichsansicht für zwei bis vier Fotos mit gemeinsamem Zoom. RAW zeigt dort die Kamera-Vorschau mit den Einstellungen, nicht die volle Entwicklung.
+- Sammlungen und Stile gehen beim Abgleich und in der Sicherungsdatei mit. Ändern zwei getrennte Geräte dieselbe Sammlung, bleibt beides erhalten.
+- Sammlungen aus Lightroom selbst werden weiterhin nicht übernommen.
+
 ## Abgleich zwischen Geräten (`abgleich.js`)
 - Gewünscht: automatisch zwischen Mac und iPad. Einmal mit einem 12-stelligen Code koppeln, danach verbinden sich die Geräte von selbst.
 - Direkt über WebRTC, zusätzlich mit einem Schlüssel aus dem Code verschlüsselt. Übertragen werden Bearbeitungen, Bewertungen, Stichwörter, Ebenenbilder und kleine Vorschauen, nie Originale.
@@ -48,3 +57,4 @@ Pinsel-, KI- und zusammengesetzte Masken, Bereichsreparatur, Objektivprofile, Pe
 3. Pinselmasken und Bereichsreparatur aus Lightroom.
 4. Freistellen, Ebenenmasken, PSD öffnen.
 5. Objektivkorrektur und Perspektive.
+Vereinbarte Reihenfolge der Ausbaupakete: Ordnen (fertig), Zeigen (Diashow, Wasserzeichen, Fotobuch als PDF), bessere Masken (Motiv, Himmel, Farbe, Helligkeit), gerade Linien.

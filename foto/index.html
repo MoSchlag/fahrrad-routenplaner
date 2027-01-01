@@ -30,6 +30,8 @@
     <select id="fordner" aria-label="Ordner"></select>
     <select id="fsterne" aria-label="Bewertung"><option value="0">Alle Sterne</option><option value="1">ab ★</option><option value="2">ab ★★</option><option value="3">ab ★★★</option><option value="4">ab ★★★★</option><option value="5">★★★★★</option></select>
     <select id="fstatus" aria-label="Status"><option value="">Alle Fotos</option><option value="gut">Markiert</option><option value="weg">Abgelehnt</option><option value="offen">Ohne Markierung</option><option value="hat">Bearbeitet</option></select>
+    <select id="ffarbe" aria-label="Farbmarkierung"></select>
+    <select id="fsammlung" aria-label="Sammlung"></select>
     <select id="sortieren" aria-label="Sortieren"><option value="neu">Neueste zuerst</option><option value="alt">Älteste zuerst</option><option value="name">Nach Name</option></select>
     <span id="anzahl" role="status"></span>
   </div>
@@ -45,7 +47,7 @@
   </section>
   <div id="raster"></div><div id="ende"></div>
   <div id="sammel" class="leiste" hidden><b></b>
-    <button data-s="alle">Alle</button><button data-s="stil">Stil anwenden</button><button data-s="einfuegen">Einstellungen einfügen</button><button data-s="sterne">Bewerten</button><button data-s="woerter">Stichwörter</button><button data-s="export" class="go">Exportieren</button><button data-s="xmp">Für Lightroom sichern</button><button data-s="raus">Aus Liste nehmen</button></div>
+    <button data-s="alle">Alle</button><button data-s="vergleich">Vergleichen</button><button data-s="sammlung">Zur Sammlung</button><button data-s="heraus" hidden>Aus Sammlung nehmen</button><button data-s="stil">Stil anwenden</button><button data-s="einfuegen">Einstellungen einfügen</button><button data-s="sterne">Bewerten</button><button data-s="farbe">Farbe</button><button data-s="woerter">Stichwörter</button><button data-s="export" class="go">Exportieren</button><button data-s="xmp">Für Lightroom sichern</button><button data-s="raus">Aus Liste nehmen</button></div>
 </main>
 
 <main id="labor" hidden>
@@ -64,7 +66,11 @@
       <div id="regler"></div>
     </aside>
   </div>
-  <footer class="leiste"><button id="vor" aria-label="Voriges Foto">‹</button><div id="sterne" role="group" aria-label="Bewertung"></div><button id="gut" aria-pressed="false">Markieren</button><button id="schlecht" aria-pressed="false">Ablehnen</button><i></i><button id="kopieren">Einstellungen kopieren</button><button id="einfuegen">Einfügen</button><button id="nach" aria-label="Nächstes Foto">›</button></footer>
+  <footer class="leiste"><button id="vor" aria-label="Voriges Foto">‹</button><div id="sterne" role="group" aria-label="Bewertung"></div><button id="gut" aria-pressed="false">Markieren</button><button id="schlecht" aria-pressed="false">Ablehnen</button><div id="marken" role="group" aria-label="Farbmarkierung"></div><i></i><button id="kopieren">Einstellungen kopieren</button><button id="einfuegen">Einfügen</button><button id="nach" aria-label="Nächstes Foto">›</button></footer>
+</main>
+<main id="gegenueber" hidden>
+  <header class="leiste"><button id="gzurueck">Bibliothek</button><b>Vergleichen</b><span class="klein">Zoomen und Verschieben gilt für alle Bilder zugleich.</span><i></i><button id="gein">Einpassen</button><button id="gnah">Vergrößern</button></header>
+  <div id="gfelder"></div>
 </main>
 <dialog id="dialog"><form method="dialog"></form></dialog>
 <div id="meldung" role="status"></div>

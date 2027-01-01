@@ -51,13 +51,16 @@ export class Abgleich{
       if(m.t==='hallo'){l.da=true;l.name=String(m.name||'Gerät').slice(0,20);this.rufe.lage()}
       const neuer=this.rufe.neuerAls(new Map(m.l));for(let i=0;i<neuer.length;i+=40) await this.sende(l,{t:'fotos',l:neuer.slice(i,i+40)});
     }
+    if(m.t==='hallo') this.sende(l,{t:'ordnung',o:this.rufe.ordnung()});
     if(!l.da) return;
     if(m.t==='frage') this.sende(l,{t:'liste',l:this.rufe.liste()});
     if(m.t==='fotos'){const neu=await this.rufe.uebernimm(m.l);if(neu.length) this.alle({t:'fotos',l:neu},l)}
+    if(m.t==='ordnung'&&this.rufe.ordnungDa(m.o)) this.alle(m,l);
     if(m.t==='will') for(const [s,k] of m.l){if(s!=='ebenen'&&s!=='bilder') continue;const d=await this.rufe.bild(s,k);if(d) await this.sende(l,{t:'bild',s,k,d});else if(!m.weiter) this.alle({...m,l:[[s,k]],weiter:1},l)}
     if(m.t==='bild'&&(m.s==='ebenen'||m.s==='bilder')&&await this.rufe.bildDa(m.s,m.k,m.d)) this.alle(m,l);
   }
   fotos(l){this.alle({t:'fotos',l})}
+  ordnung(o){this.alle({t:'ordnung',o})}
   will(l){this.alle({t:'will',l})}
   neuVergleichen(){for(const l of this.leitungen.values()) if(l.da) {this.sende(l,{t:'liste',l:this.rufe.liste()});this.sende(l,{t:'frage'})}}
   puls(){
