@@ -40,7 +40,7 @@ Diese Datei hält fest, was besprochen und gebaut wurde. Sie ist öffentlich, de
 ## Masken (`auswahl.js`)
 - „Motiv“ sucht selbst und lässt sich durch Antippen ergänzen oder verkleinern, danach malen und radieren. MediaPipe rechnet auf dem Gerät; die rund 18 MB werden erst beim ersten Gebrauch geladen.
 - MediaPipe bewusst in Fassung 0.10.21: Neuere schicken Nutzungsdaten an Google. Vor einem Wechsel prüfen.
-- „Himmel“ ist ein eigenes Verfahren ohne KI (glatte Fläche vom oberen Rand abwärts). Dunstiges Wasser ohne klaren Horizont nimmt es mit, und in Innenräumen trifft es auch mal die Decke.
+- „Himmel“ verbindet zwei Wege: Ein Modell (DeepLab mit ADE20K, rund 6 MB) sagt, wo Himmel ist, und eine vom oberen Rand wachsende glatte Fläche liefert die Kanten. Ohne das Modell (erster Gebrauch ohne Internet) bleibt nur der zweite Weg.
 - „Farbe“ und „Helligkeit“ rechnen je Bildpunkt nach dem unbearbeiteten Foto. Beides kann auch jede andere Maske begrenzen.
 - Gefundene Flächen stehen als Text in den Einstellungen und gehen deshalb beim Abgleich, in der Sicherung und in der .xmp mit. Lightroom zeigt sie nicht an.
 

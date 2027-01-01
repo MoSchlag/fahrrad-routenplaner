@@ -156,7 +156,7 @@ export class Labor{
     catch(e){this.rufe.fehler(navigator.onLine?'Die Erkennung klappt auf diesem Gerät nicht.':'Beim ersten Mal braucht die Erkennung Internet.',e);return null}finally{this.sucht=false}
   }
   async findeMotiv(){const a=await this.suche('Sucht das Motiv … Beim ersten Mal dauert es etwas länger.',motiv);if(a){this.kimodus='dazu';this.neueMaske({art:'ki',name:'Motiv',ki:packe(a.m,a.w,a.h)})}}
-  async findeHimmel(){const a=await this.suche('Sucht den Himmel …',himmel);if(a){this.kimodus='dazu';this.neueMaske({art:'ki',name:'Himmel',ki:packe(a.m,a.w,a.h)})}}
+  async findeHimmel(){const a=await this.suche('Sucht den Himmel … Beim ersten Mal dauert es etwas länger.',himmel);if(a){this.kimodus='dazu';this.neueMaske({art:'ki',name:'Himmel',ki:packe(a.m,a.w,a.h)})}}
   async tippeAn(M,q){
     const weg=this.kimodus==='weg',a=await this.suche('Sucht das angetippte Motiv …',(c,G)=>{const p=punkt(umkehr(G.m),...q);return p.every(v=>v>=0&&v<=1)?tippe(c,...p):null});if(!a||!this.s.masken.includes(M)) return;
     const alt=entpacke(M.ki);if(M.ki.w!==a.w||M.ki.h!==a.h){const {w,h}=M.ki,n=new Uint8Array(a.w*a.h);for(let y=0;y<a.h;y++)for(let x=0;x<a.w;x++) n[y*a.w+x]=alt[Math.floor(y/a.h*h)*w+Math.floor(x/a.w*w)];M.ki=packe(a.m.map((v,i)=>weg?Math.min(n[i]/255,1-v):Math.max(n[i]/255,v)),a.w,a.h)}
