@@ -2,6 +2,7 @@
 // settings.zeitung = {name,held,titel,unter,bildtext,text,kasten,datum,farbig,alter,rand,schief,grund,grundfarbe,saat}
 // settings.zeichnung = {art,kraft,hell,rand2,auslauf,nur,name,rand,schief,grund,grundfarbe,saat}
 import {leinwand,lege,huelle,grundieren,passe} from './post.js';
+import {benutzt,folge} from './gebrauch.js';
 
 // ---- Strich und Raster auf der Grafikkarte. Alle Maße in Einheiten der kurzen Seite, damit Vorschau und Export gleich aussehen
 const VS=`#version 300 es
@@ -21,6 +22,10 @@ void main(){
  if(uArt==3||uArt==4){vec3 c=texture(uF,u).rgb;float y=ton(c);y=clamp((y-.5)*1.18+.53,0.,1.);float z=uE.x*0.+150.;vec2 r=vec2(q.x+q.y,q.y-q.x)*.7071*z*3.14159;float d=(cos(r.x)*cos(r.y));float fein=clamp(uPx/z-2.2,0.,1.);
   if(uArt==4){c=mix(vec3(dot(c,L)),pow(c,vec3(uG)),.72);c*=.93+.10*d*fein;o=vec4(mix(vec3(.13,.12,.11),vec3(.93,.9,.83),c),1);return;}
   float k=mix(y,smoothstep(-.32,.32,y-.5-d*.46),.62*fein);o=vec4(mix(vec3(.11,.10,.09),vec3(.925,.895,.82),k),1);return;}
+ if(uArt==5){ // Comic: wenige Farben, Druckpunkte, schwarze Umrisse
+  vec3 c=pow(max(mix(texture(uA,u).rgb,texture(uF,u).rgb,.35),0.),vec3(uG));float y=dot(c,L);c=clamp(y+(c-y)*1.75,0.,1.);float st=5.,m=max(c.r,max(c.g,c.b))+1e-4,ms=(floor(m*st)+smoothstep(.35,.65,fract(m*st)))/st;c*=ms/m;
+  float z=105.,sch=1.-dot(c,L);vec2 r=vec2(q.x+q.y,q.y-q.x)*.7071*z*3.14159;float d=.5+.5*cos(r.x)*cos(r.y),fein=clamp(uPx/z-2.,0.,1.);float pk=smoothstep(.55,.72,d*.55+sch*.62)*fein;c=mix(c,c*vec3(.55,.52,.66),pk*.75*uK*smoothstep(.15,.5,sch));c=mix(c,vec3(1.,.98,.92),.35*(1.-smoothstep(.0,.30,sch)));
+  vec2 e5=vec2(.0026)/uE;float hx=ton(texture(uA,u+vec2(e5.x,0)).rgb)-ton(texture(uA,u-vec2(e5.x,0)).rgb),hy=ton(texture(uA,u+vec2(0,e5.y)).rgb)-ton(texture(uA,u-vec2(0,e5.y)).rgb),li=smoothstep(.13,.30,length(vec2(hx,hy)))+smoothstep(.06,.16,ton(texture(uB,u).rgb)-ton(texture(uA,u).rgb))*.8;c*=1.-clamp(li,0.,1.)*.93;o=vec4(c,1);return;}
  vec3 ca=texture(uA,u).rgb,cf=texture(uF,u).rgb;float a=ton(ca),b=ton(texture(uB,u).rgb),f=ton(cf);vec2 e=vec2(.0021)/uE;
  float gx=ton(texture(uA,u+vec2(e.x,0)).rgb)-ton(texture(uA,u-vec2(e.x,0)).rgb),gy=ton(texture(uA,u+vec2(0,e.y)).rgb)-ton(texture(uA,u-vec2(0,e.y)).rgb);
  float kohle=uArt==2?1.:0.,k=uK;
@@ -36,7 +41,7 @@ void main(){
  o=vec4(mix(papier,stift,ink),1);
 }`;
 let werk;
-function rechne(foto,art,{kraft=.5,gamma=1,rand=0,weiss=0,saat=1}){
+export function rechne(foto,art,{kraft=.5,gamma=1,rand=0,weiss=0,saat=1}){
   if(werk?.g.isContextLost()) werk=null;
   if(!werk){const c=document.createElement('canvas'),g=c.getContext('webgl2',{alpha:false,preserveDrawingBuffer:true});if(!g) throw new Error('Dieses Gerät bietet kein WebGL 2.');const p=g.createProgram();for(const [t,q] of [[g.VERTEX_SHADER,VS],[g.FRAGMENT_SHADER,FS]]){const x=g.createShader(t);g.shaderSource(x,q);g.compileShader(x);if(!g.getShaderParameter(x,g.COMPILE_STATUS)) throw new Error(g.getShaderInfoLog(x)||'Zeichnung');g.attachShader(p,x)}
     g.bindAttribLocation(p,0,'p');g.linkProgram(p);g.useProgram(p);g.bindBuffer(g.ARRAY_BUFFER,g.createBuffer());g.bufferData(g.ARRAY_BUFFER,new Float32Array([0,0,1,0,0,1,1,1]),g.STATIC_DRAW);g.enableVertexAttribArray(0);g.vertexAttribPointer(0,2,g.FLOAT,false,0,0);werk={c,g,p}}
@@ -46,7 +51,7 @@ function rechne(foto,art,{kraft=.5,gamma=1,rand=0,weiss=0,saat=1}){
   const [E,y]=leinwand(B,H),K=2048;for(let b=0;b<H;b+=K)for(let a=0;a<B;a+=K){const w=Math.min(K,B-a),h=Math.min(K,H-b);if(c.width!==w||c.height!==h){c.width=w;c.height=h}g.viewport(0,0,w,h);g.uniform4f(u('uT'),a/B,b/H,w/B,h/H);g.drawArrays(g.TRIANGLE_STRIP,0,4);y.drawImage(c,a,b)}t.forEach(x=>g.deleteTexture(x));return E;
 }
 // dunkle Fotos aufhellen: Exponent so wählen, dass die mittlere Helligkeit passt. alpha: nur das Motiv zählen
-function ausgleich(c,ziel){const z=Math.min(1,90/Math.max(c.width,c.height)),[k,x]=leinwand(c.width*z,c.height*z);x.drawImage(c,0,0,k.width,k.height);const d=x.getImageData(0,0,k.width,k.height).data;let s=0,n=0;for(let i=0;i<d.length;i+=4) if(d[i+3]>150){s+=Math.log(Math.max(.012,(d[i]*.2126+d[i+1]*.7152+d[i+2]*.0722)/255));n++}return n?Math.max(.38,Math.min(1.5,Math.log(ziel)/Math.min(-.05,s/n))):1}
+export function ausgleich(c,ziel){const z=Math.min(1,90/Math.max(c.width,c.height)),[k,x]=leinwand(c.width*z,c.height*z);x.drawImage(c,0,0,k.width,k.height);const d=x.getImageData(0,0,k.width,k.height).data;let s=0,n=0;for(let i=0;i<d.length;i+=4) if(d[i+3]>150){s+=Math.log(Math.max(.012,(d[i]*.2126+d[i+1]*.7152+d[i+2]*.0722)/255));n++}return n?Math.max(.38,Math.min(1.5,Math.log(ziel)/Math.min(-.05,s/n))):1}
 
 // ---- Zeichnung
 export const STIFTE={blei:'Bleistift',bunt:'Buntstift',kohle:'Kohle'};
@@ -62,7 +67,7 @@ export function zeichnung(foto,p,{leer,motiv}={}){
 }
 
 // ---- Zeitung
-export const neueZeitung=()=>({name:'Der Fotokurier',held:'',titel:'',unter:'',bildtext:'',text:'',kasten:'',datum:new Date().toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long',year:'numeric'}),farbig:false,alter:40,rand:5,schief:-1.5,grund:'holz',grundfarbe:'#8a2f2f',saat:1});
+export const neueZeitung=()=>({name:'Der Fotokurier',held:'',titel:'',unter:'',bildtext:'',text:'',kasten:'',datum:new Date().toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long',year:'numeric'}),farbig:false,alter:40,spuren:50,kaffee:true,pfoten:false,rand:5,schief:-1.5,grund:'holz',grundfarbe:'#8a2f2f',saat:1});
 export const vorgabe=p=>{const h=p.held||'Unser Star';return {titel:`${h} ist in aller Munde!`,unter:'Ein Foto bewegt die Stadt. Augenzeugen berichten, Nachbarn staunen.',bildtext:`${h}, aufgenommen von unserem Fotografen. Foto: Fotowerkstatt`,kasten:'WETTER\nHeiter bis wolkig, am Nachmittag Aussicht auf Leckerli.\n\nKLEINANZEIGE\nTausche altes Stöckchen gegen neuen Ball. Zuschriften an die Redaktion.'}};
 const artikel=h=>[`Es war ein ganz gewöhnlicher Tag, bis ${h} ins Bild kam. „Ich habe sofort gewusst, dass das etwas Besonderes wird“, sagt ein Anwohner, der zufällig vorbeiging und seinen Namen nicht nennen möchte.`,
   `Nach Angaben der Redaktion entstand die Aufnahme ohne jede Vorbereitung. ${h} blieb dabei vollkommen ruhig, blickte kurz in die Kamera und gab keinen weiteren Kommentar ab. Die Experten sind sich einig: So einen Blick kann man nicht üben.`,
@@ -104,5 +109,6 @@ export function zeitung(foto,p,{leer}={}){
   // Alterung: vergilbt, Falz in der Mitte, abgegriffene Ränder
   if(al){x.globalCompositeOperation='multiply';x.fillStyle=`rgba(222,190,125,${al*.55})`;x.fillRect(0,0,w,h);const g=x.createRadialGradient(w/2,h/2,w*.45,w/2,h/2,w*.95);g.addColorStop(0,'rgba(150,105,45,0)');g.addColorStop(1,`rgba(150,105,45,${al*.55})`);x.fillStyle=g;x.fillRect(0,0,w,h);x.globalCompositeOperation='source-over'}
   const f=x.createLinearGradient(0,h*.5-w*.03,0,h*.5+w*.03);f.addColorStop(0,'rgba(0,0,0,0)');f.addColorStop(.47,'rgba(60,40,20,.20)');f.addColorStop(.52,'rgba(255,250,235,.35)');f.addColorStop(1,'rgba(255,250,235,0)');x.fillStyle=f;x.fillRect(0,h*.5-w*.03,w,w*.06);
+  benutzt(x,w,h,(p.spuren??50)/100,folge(p.saat+2),{kaffee:p.kaffee??true,pfoten:p.pfoten});
   const [c,d]=leinwand(M.W,M.H);grundieren(d,c,w,p,leer);lege(d,E,c.width/2,c.height/2,p.schief,w*.5);return c;
 }

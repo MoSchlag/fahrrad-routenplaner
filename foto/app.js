@@ -171,7 +171,7 @@ for(let n=1;n<=5;n++) $('#sterne').append(el('button',{textContent:'★','aria-l
 function bewertung(){[...$('#sterne').children].forEach((b,i)=>b.classList.toggle('an',i<offen.sterne));$('#gut').setAttribute('aria-pressed',offen.flagge>0);$('#schlecht').setAttribute('aria-pressed',offen.flagge<0);$('#marken').replaceChildren(...markenknoepfe(offen,bewertung))}
 const flagge=n=>{offen.flagge=offen.flagge===n?0:n;geaendert(offen);bewertung()};$('#gut').onclick=()=>flagge(1);$('#schlecht').onclick=()=>flagge(-1);
 // Zuschnitt, Masken, Retusche und Ebenen gehören zum einzelnen Foto und werden nicht mitkopiert
-const OHNE=['crop','form','motiv','effekt','puzzle','marke','karte','streifen','plakat','zeitung','zeichnung','masken','flecken','ebenen'];
+const OHNE=['crop','form','motiv','effekt','puzzle','marke','karte','streifen','plakat','zeitung','zeichnung','steckbrief','comic','masken','flecken','ebenen'];
 function fuegeEin(f,q=ablage.s,raw=ablage.raw){const s={...kopie(q)};for(const k of OHNE) s[k]=f.settings[k];if(f.raw!==raw){s.Temperature=s.Tint=null;s.IncrementalTemperature=s.IncrementalTint=0}if(offen===f) labor.ersetze(s);else{f.settings=s;geaendert(f)}}
 const kopiere=()=>{ablage={s:kopie(offen.settings),raw:offen.raw};melde('Einstellungen kopiert.')},einfuegen=()=>ablage?fuegeEin(offen):melde('Noch nichts kopiert.');$('#kopieren').onclick=kopiere;$('#einfuegen').onclick=einfuegen;
 $('#exportknopf').onclick=()=>exportDialog([offen]);
@@ -397,7 +397,8 @@ function abgleichDialog(code=abgleich.code){
 }
 
 // iPad im Fenstermodus: links oben liegen die Fensterknöpfe über der Seite, dort Platz lassen
-const fenster=()=>document.body.classList.toggle('fenster',ich==='iPad'&&matchMedia('(display-mode:standalone)').matches&&(innerWidth<Math.max(screen.width,screen.height)-20&&innerWidth!==Math.min(screen.width,screen.height)));fenster();addEventListener('resize',fenster);
+const fenster=()=>{const a=Math.max(screen.width,screen.height),b=Math.min(screen.width,screen.height),quer=innerWidth>innerHeight,[W,H]=quer?[a,b]:[b,a]; // ganz ausgefüllt fehlt nur die Statuszeile, rund 30 Punkte
+  document.body.classList.toggle('fenster',ich==='iPad'&&(navigator.standalone||matchMedia('(display-mode:standalone)').matches)&&(innerWidth<W-20||innerHeight<H-45))};fenster();addEventListener('resize',fenster);
 addEventListener('keydown',e=>{
   if(e.target.matches('input:not([type=range]),textarea,select')||$('#dialog').open||!offen) return;const b=e.metaKey||e.ctrlKey,k=e.key.toLowerCase();
   const tu=b?{z:()=>labor.zurueck(e.shiftKey?1:-1),c:kopiere,v:einfuegen}[k]:/^[6-9]$/.test(k)?()=>setzeFarbe(offen,FARBMARKEN[k-6][0],bewertung):/^[0-5]$/.test(k)?()=>{offen.sterne=+k;geaendert(offen);bewertung()}:{g:schliesse,escape:schliesse,p:()=>flagge(1),x:()=>flagge(-1),arrowright:e.target.type==='range'?null:()=>blaettern(1),arrowleft:e.target.type==='range'?null:()=>blaettern(-1)}[k];

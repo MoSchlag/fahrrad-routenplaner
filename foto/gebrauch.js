@@ -1,0 +1,28 @@
+// Gebrauchsspuren auf Papier: Knitter, Falten, Flecken, Kaffeerand, Pfotenabdrücke, Risse. st: 0..1, z: Zufallsfolge
+export function benutzt(x,w,h,st,z,{kaffee,pfoten,falten=true}={}){
+  const k=Math.min(w,h);
+  if(st>0){
+    // Knitter: unregelmäßige Dreiecke, jedes ein wenig heller oder dunkler
+    const n=7,m=Math.round(n*h/w),p=[];for(let j=0;j<=m;j++) for(let i=0;i<=n;i++) p.push([(i+(i%n?(z()-.5)*.95:0))*w/n,(j+(j%m?(z()-.5)*.95:0))*h/m]);const P=(i,j)=>p[j*(n+1)+i];
+    for(let j=0;j<m;j++)for(let i=0;i<n;i++){const a=P(i,j),b=P(i+1,j),c=P(i+1,j+1),d=P(i,j+1),l=z()<.5?[[a,b,c],[a,c,d]]:[[a,b,d],[b,c,d]];for(const t of l){const s=z()*2-1,g=x.createLinearGradient(...t[0],(t[1][0]+t[2][0])/2,(t[1][1]+t[2][1])/2),f=a=>s>0?`rgba(255,250,235,${a*.26*st*s})`:`rgba(60,38,15,${-a*.24*st*s})`;g.addColorStop(0,f(1));g.addColorStop(1,f(.15));x.fillStyle=g;x.beginPath();x.moveTo(...t[0]);x.lineTo(...t[1]);x.lineTo(...t[2]);x.fill();
+      if(z()<.55*st+.1){x.strokeStyle=z()<.6?`rgba(255,250,235,${.42*st})`:`rgba(70,45,20,${.26*st})`;x.lineWidth=k*.0014*(.6+z());x.beginPath();x.moveTo(...t[0]);x.quadraticCurveTo((t[0][0]+t[1][0])/2+(z()-.5)*k*.012,(t[0][1]+t[1][1])/2+(z()-.5)*k*.012,...t[1]);x.stroke()}}}
+    // Faltlinien, an denen die Farbe abgerieben ist
+    if(falten) for(const [a,b,c,d] of [[w*.5,0,w*.5,h],[0,h*.25,w,h*.25],[0,h*.75,w,h*.75]]){const q=a===c,br=k*.016;const g=q?x.createLinearGradient(a-br,0,a+br,0):x.createLinearGradient(0,b-br,0,b+br);g.addColorStop(0,'rgba(0,0,0,0)');g.addColorStop(.46,`rgba(60,40,20,${.24*st})`);g.addColorStop(.52,`rgba(255,250,235,${.42*st})`);g.addColorStop(1,'rgba(255,250,235,0)');x.fillStyle=g;q?x.fillRect(a-br,0,br*2,h):x.fillRect(0,b-br,w,br*2);
+      for(let i=0;i<170*st;i++){const t=z(),o=(z()-.5)*k*.008;x.fillStyle=`rgba(250,240,215,${.25+.55*z()})`;x.beginPath();x.arc(q?a+o:t*w,q?t*h:b+o,k*.0016*(.4+1.8*z()),0,7);x.fill()}}
+    // Wasserflecken und Schmutz
+    for(let i=0;i<Math.round(5*st);i++){const X=z()*w,Y=z()*h,R=k*(.05+.13*z()),g=x.createRadialGradient(X,Y,R*.2,X,Y,R),d=.10+.16*st*z();g.addColorStop(0,`rgba(130,88,35,${d*.35})`);g.addColorStop(.86,`rgba(130,88,35,${d*.5})`);g.addColorStop(.95,`rgba(110,70,25,${d*1.3})`);g.addColorStop(1,'rgba(110,70,25,0)');x.fillStyle=g;x.beginPath();for(let a=0;a<=28;a++){const q=a/28*Math.PI*2,r=R*(.9+.1*Math.sin(q*3+i)+.05*Math.sin(q*7));x.lineTo(X+Math.cos(q)*r,Y+Math.sin(q)*r)}x.fill()}
+    for(let i=0;i<420*st;i++){x.fillStyle=`rgba(80,52,22,${.08+.3*z()**2})`;x.beginPath();x.arc(z()*w,z()*h,k*.0019*(.3+2*z()**3),0,7);x.fill()}
+  }
+  if(kaffee){const X=w*(.66+.12*z()),Y=h*(.14+.1*z()),R=k*.115;x.save();x.globalCompositeOperation='multiply';for(const [dx,dy,f] of [[0,0,1],[k*.05,k*.035,.5]]){const a0=z()*6.28;for(let i=0;i<260;i++){const a=i/260*Math.PI*2,s=.35+.65*Math.abs(Math.sin(a*.5+a0))*(.75+.25*Math.sin(a*9+a0));x.strokeStyle=`rgba(112,66,26,${.55*s*f})`;x.lineWidth=k*.008*(.5+s*.9);x.beginPath();x.arc(X+dx,Y+dy,R*(1+.006*Math.sin(a*5)),a,a+Math.PI*2/260*1.3);x.stroke()}x.fillStyle=`rgba(150,98,48,${.13*f})`;x.beginPath();x.arc(X+dx,Y+dy,R,0,7);x.fill()}
+    for(let i=0;i<9;i++){const a=z()*6.28,r=R*(1.2+1.1*z());x.fillStyle=`rgba(112,66,26,${.25+.3*z()})`;x.beginPath();x.arc(X+Math.cos(a)*r,Y+Math.sin(a)*r,k*.007*(.3+z()),0,7);x.fill()}x.restore()}
+  if(pfoten){const pfote=(X,Y,s,g)=>{x.save();x.translate(X,Y);x.rotate(g);x.globalCompositeOperation='multiply';x.fillStyle=`rgba(92,62,34,${.5+.2*z()})`;const o=(a,b,c,d,e)=>{x.beginPath();x.ellipse(a*s,b*s,c*s,d*s,e,0,7);x.fill()};x.beginPath();x.moveTo(0,-.12*s);x.bezierCurveTo(.34*s,-.1*s,.52*s,.34*s,.3*s,.46*s);x.bezierCurveTo(.14*s,.53*s,.1*s,.4*s,0,.4*s);x.bezierCurveTo(-.1*s,.4*s,-.14*s,.53*s,-.3*s,.46*s);x.bezierCurveTo(-.52*s,.34*s,-.34*s,-.1*s,0,-.12*s);x.fill();o(-.47,-.13,.13,.2,-.5);o(-.18,-.43,.135,.215,-.14);o(.18,-.43,.135,.215,.14);o(.47,-.13,.13,.2,.5);x.restore();
+      x.save();x.fillStyle='rgba(236,224,196,.5)';for(let i=0;i<46;i++){const a=z()*6.28,r=s*.62*Math.sqrt(z());x.beginPath();x.arc(X+Math.cos(a)*r,Y+Math.sin(a)*r,s*.022*z(),0,7);x.fill()}x.restore()};
+    const n=5;for(let i=0;i<n;i++){const t=i/(n-1);pfote(w*(.16+.66*t)+(i%2?1:-1)*k*.045,h*(.90-.52*t)+(i%2?1:-1)*k*.03,k*.07,.72+.12*(z()-.5))}}
+  if(st>0){ // Risse, ausgefranste Ränder, fehlende Ecke
+    x.save();x.globalCompositeOperation='destination-out';x.fillStyle='#000';const u=(w+h)*2,an=t=>{t=((t%1)+1)%1*u;return t<w?[t,0,0,1]:t<w+h?[w,t-w,-1,0]:t<2*w+h?[w-(t-w-h),h,0,-1]:[0,h-(t-2*w-h),1,0]};
+    let a=0;x.beginPath();const tiefe=[];const N=420;for(let i=0;i<=N;i++){a=a*.72+(z()-.5)*.55;tiefe.push(Math.max(0,a+.12)*k*.011*st)}tiefe[N]=tiefe[0];x.moveTo(-k,-k);x.lineTo(w+k,-k);x.lineTo(w+k,h+k);x.lineTo(-k,h+k);x.closePath();for(let i=0;i<=N;i++){const [X,Y,nx,ny]=an(i/N),d=tiefe[i];i?x.lineTo(X+nx*d,Y+ny*d):x.moveTo(X+nx*d,Y+ny*d)}x.closePath();x.fill('evenodd');
+    for(let i=0;i<Math.round(6*st);i++){const t=z(),[X,Y,nx,ny]=an(t),L=k*(.025+.10*z()*st),b=k*(.004+.012*z()),s=(z()-.5)*.7;x.beginPath();x.moveTo(X-ny*b-nx*k*.01,Y+nx*b-ny*k*.01);let l=[];for(let q=1;q<5;q++) l.push([X+nx*L*q/5+ny*s*L*q/5+(z()-.5)*b*.9,Y+ny*L*q/5-nx*s*L*q/5+(z()-.5)*b*.9]);for(const q of l) x.lineTo(...q);x.lineTo(X+nx*L+ny*s*L,Y+ny*L-nx*s*L);for(const q of l.reverse()) x.lineTo(q[0]+ny*b*.7,q[1]-nx*b*.7);x.lineTo(X+ny*b-nx*k*.01,Y-nx*b-ny*k*.01);x.fill()}
+    if(st>.3){const c=k*(.03+.06*st*z());x.beginPath();x.moveTo(w+1,h-c*1.3);for(let i=1;i<7;i++) x.lineTo(w-c*i/7+(z()-.5)*c*.22,h-c*1.3*(1-i/7)+(z()-.5)*c*.22);x.lineTo(w-c,h+1);x.lineTo(w+1,h+1);x.fill()}
+    x.restore()}
+}
+export const folge=s=>{let z=(s||1)*48271%2147483647;return ()=>(z=z*16807%2147483647)/2147483647};

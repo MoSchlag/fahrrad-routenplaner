@@ -70,6 +70,8 @@ Diese Datei hält fest, was besprochen und gebaut wurde. Sie ist öffentlich, de
 - Filmplakat (`film.js`): gewünscht waren alte Filme zum Aussuchen, in die man den Hund einsetzt. Echte Plakate sind meist geschützt, darum sieben eigene Zeichnungen im alten Stil (Monster, Western, Grusel, Weltraum, Krimi, Abenteuer, Liebe) und „Eigenes Plakat laden“. Der Star ist das freigestellte Motiv.
 - Zeitungsseite (`papier.js`): Schlagzeile, gerastertes Bild, Artikel in Spalten, kurze Meldungen und Kasten. Ohne eigenen Text schreibt die App einen erfundenen, harmlosen Artikel über den eingetragenen Star.
 - Zeichnung (`papier.js`): Bleistift, Buntstift, Kohle, mit Unterschrift. „Nur das Motiv zeichnen“ lässt den Hintergrund weiß, gedacht für dunkle Fotos. Dunkle Bilder werden vorher von selbst aufgehellt.
+- Gebrauchsspuren (`gebrauch.js`): gewünscht für die Zeitung, auch im Steckbrief. Ein Regler für Knitter, Falten, Risse und Flecken, dazu Kaffeefleck und Pfotenabdrücke zum Einschalten.
+- Steckbrief und Comic (`spass.js`): Steckbrief mit Belohnung und Nagel, bewusst freundlich formuliert (kein „tot oder lebendig“). Comic mit Druckpunkten, Kasten, Sprechblase und Knall-Wort, beides verschiebbar.
 - „Motiv kopieren“ legt das freigestellte Motiv ab, „+ Kopiertes Motiv“ setzt es als Ebene in jedes andere Foto.
 - Es wirkt immer nur ein Effekt (`effekt`), die Einstellungen der anderen bleiben gemerkt. Mit Effekt oder Rahmen ist der Export höchstens 7000 Pixel lang.
 - Reihenfolge am Schluss: Foto mit Ebenen, dann der Effekt, dann Rahmen (`fertige`). Zu sehen ist der Effekt in „Allerlei“, „Rahmen“, Übersicht, Buch, Diashow und Export.
@@ -83,7 +85,7 @@ Diese Datei hält fest, was besprochen und gebaut wurde. Sie ist öffentlich, de
 - Senden geht über den Abgleich direkt von Gerät zu Gerät, verschlüsselt und mit Prüfsumme. Abgebrochenes lässt sich wiederholen, Vorhandenes wird übersprungen.
 - Auf dem iPhone ausdrücklich so gewünscht: Fotos anwählen, „Fertig“, und sie gehen ohne Rückfrage ans iPad. Ist es nicht erreichbar, warten sie und gehen später von selbst los. Nach geprüfter Ankunft räumt das iPhone seine Kopie weg. Einstellbar unter „Abgleich“, auf iPad und Mac ist es aus.
 - Kopien und der Hinweis „auf dem NAS“ gelten je Gerät und sind nicht in der Sicherungsdatei.
-- Auf echtem iPhone und iPad noch nicht geprüft, auch nicht, in welchem Format das iPhone die Fotos übergibt.
+- Vom iPhone ans iPad klappt auf echten Geräten, das iPhone übergibt dabei JPEG. Kopieren aufs NAS vom iPad aus ist noch nicht bestätigt.
 
 ## Abgleich zwischen Geräten (`abgleich.js`)
 - Gewünscht: automatisch zwischen Mac und iPad. Einmal mit einem 12-stelligen Code koppeln, danach verbinden sich die Geräte von selbst.

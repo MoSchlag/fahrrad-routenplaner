@@ -7,6 +7,7 @@ import {form,neueForm,ohneForm,schrumpfe,groesster,strecken,aufrichten} from './
 import {RAHMEN,GRUND,NADELN,neuerRahmen,bildRahmen,ecke,mass,rahme} from './rahmen.js';
 import {neuesPuzzle,puzzlemass,puzzle,treffer,streue,teile as puzzleteile,EFFEKTE,aktiv,effektmass,effekt,brauchtMotiv} from './allerlei.js';
 import {neuerStreifen,neuesPlakat,TOENE,PLAKATE} from './film.js';
+import {neuerSteckbrief,neuerComic,STECK} from './spass.js';
 import {neueZeitung,neueZeichnung,STIFTE,vorgabe} from './papier.js';
 import {neueMarke,neueKarte,SEITEN,stempelradius} from './post.js';
 const $=q=>document.querySelector(q), el=(t,a={},...k)=>{const e=document.createElement(t);for(const n in a) n in e&&n!=='style'&&n!=='list'?e[n]=a[n]:e.setAttribute(n,a[n]);e.append(...k);return e};
@@ -155,6 +156,7 @@ export class Labor{
     if(this.reiter==='allerlei'&&/marke|karte/.test(aktiv(s))){const q=this.pz,K=aktiv(s)==='karte',P=s[aktiv(s)];if(!q||(K?P.seite==='hinten':!P.stempel)) return null;const R=stempelradius(q.B,q.H);
       if(!K&&Math.hypot(p[0]-q.X-P.sx*q.W,p[1]-q.Y-P.sy*q.G)>R*1.5) return null;const a=K?[P.gx,P.gy]:[P.sx,P.sy];this.schiebt=true;
       return {abbruch:()=>{this.schiebt=false;abbruch()},zieh:(_,n)=>{const x=a[0]+(n[0]-p[0])/(K?q.B:q.W),y=a[1]+(n[1]-p[1])/(K?q.H:q.G);if(K){P.gx=klemm(x,0,1);P.gy=klemm(y,.05,.95)}else{P.sx=klemm(x,.02,.98);P.sy=klemm(y,.02,.98)}},ende:()=>{this.schiebt=false}}}
+    if(this.reiter==='allerlei'&&aktiv(s)==='comic'){const P=s.comic,q=this.pz;if(!q) return null;const u=(p[0]-q.X-(q.W-q.B)/2)/q.B,v=(p[1]-q.Y-(q.G-q.H)/2)/q.H,l=[...(P.blase?[['bx','by']]:[]),...(P.knall?[['kx','ky']]:[])].map(n=>({n,d:Math.hypot(u-P[n[0]],v-P[n[1]])})).sort((a,b)=>a.d-b.d)[0];if(!l||l.d>.35) return null;const [X,Y]=l.n,a=[P[X],P[Y]];this.schiebt=true;return {abbruch:()=>{this.schiebt=false;abbruch()},zieh:(_,n)=>{P[X]=klemm(a[0]+(n[0]-p[0])/q.B,.05,.95);P[Y]=klemm(a[1]+(n[1]-p[1])/q.H,.05,.95)},ende:()=>{this.schiebt=false}}}
     if(this.reiter==='allerlei'&&aktiv(s)==='plakat'){const P=s.plakat,q=this.pz;if(!q) return null;const h=Math.max(q.B,q.H)*1.2,a=[P.mx,P.my];this.schiebt=true;return {abbruch:()=>{this.schiebt=false;abbruch()},zieh:(_,n)=>{P.mx=klemm(a[0]+(n[0]-p[0])/(h*.69),0,1);P.my=klemm(a[1]+(n[1]-p[1])/h,.1,.95)},ende:()=>{this.schiebt=false}}}
     if(this.reiter==='allerlei'){const P=aktiv(s)==='puzzle'&&s.puzzle,q=this.pz;if(!P||!q) return null;const t=treffer(P,q.B,q.H,p[0]-q.X,p[1]-q.Y);if(!t){if(this.teil>=0){this.teil=-1;this.panel()}return null}
       const T=puzzleteile(P,q.B,q.H),heim=T.l[t.i];let l=t.lose>=0?P.lose[t.lose]:null,weit=false;const x0=l?l.x:heim.x/q.B,y0=l?l.y:heim.y/q.H,M=puzzlemass(P,q.B,q.H);this.schiebt=true;
@@ -362,7 +364,7 @@ export class Labor{
     return r;
   }
   p_allerlei(){
-    const a=aktiv(this.s),bau={puzzle:neuesPuzzle,marke:neueMarke,karte:neueKarte,streifen:neuerStreifen,plakat:neuesPlakat,zeitung:neueZeitung,zeichnung:neueZeichnung},nimm=k=>{this.s.effekt=k||'ohne';if(k) this.s[k]??=bau[k]();this.teil=-1;this.fest();this.panel()};
+    const a=aktiv(this.s),bau={puzzle:neuesPuzzle,marke:neueMarke,karte:neueKarte,streifen:neuerStreifen,plakat:neuesPlakat,zeitung:neueZeitung,zeichnung:neueZeichnung,steckbrief:neuerSteckbrief,comic:neuerComic},nimm=k=>{this.s.effekt=k||'ohne';if(k) this.s[k]??=bau[k]();this.teil=-1;this.fest();this.panel()};
     const r=[this.kopf('Allerlei'),this.reihe(this.knopf('Ohne',()=>nimm(null),{an:!a}),...Object.entries(EFFEKTE).map(([k,t])=>this.knopf(t,()=>nimm(k),{an:a===k})))];
     if(!a) return [...r,el('p',{className:'klein',textContent:'Macht aus deinem fertigen Foto etwas Neues. Dein Foto und deine Bearbeitung bleiben dabei erhalten.'})];
     return [...r,this.kopf(EFFEKTE[a],()=>{this.s[a]=bau[a]();this.teil=-1}),...this['a_'+a]()];
@@ -396,7 +398,16 @@ export class Labor{
   }
   a_zeitung(){
     const P=this.s.zeitung,V=vorgabe(P);return [this.feld(P,'held','Wer ist der Star?','Zum Beispiel: Pepi'),this.feld(P,'titel','Schlagzeile',V.titel),this.feld(P,'unter','Zeile darunter',V.unter,160),this.feld(P,'bildtext','Text unter dem Bild',V.bildtext,160),this.feld(P,'text','Dein Artikel','Leer lassen, dann schreibt die Redaktion einen lustigen Artikel.',4000),
-      this.feld(P,'kasten','Kasten unten rechts (ein - lässt ihn weg)',V.kasten,300),this.feld(P,'name','Name der Zeitung'),this.feld(P,'datum','Datum'),this.reihe(this.knopf('Bild in Farbe',()=>{P.farbig=!P.farbig;this.fest();this.panel()},{an:P.farbig})),this.schieber('Alter',P.alter,0,100,1,40,v=>P.alter=v),...this.tisch(P)];
+      this.feld(P,'kasten','Kasten unten rechts (ein - lässt ihn weg)',V.kasten,300),this.feld(P,'name','Name der Zeitung'),this.feld(P,'datum','Datum'),this.reihe(this.knopf('Bild in Farbe',()=>{P.farbig=!P.farbig;this.fest();this.panel()},{an:P.farbig})),this.schieber('Vergilbt',P.alter,0,100,1,40,v=>P.alter=v),...this.spuren(P,true),...this.tisch(P)];
+  }
+  spuren(P,kaffee){ // gemeinsame Regler für benutztes Papier
+    P.spuren??=50;P.kaffee??=kaffee;return [this.kopf('Gebrauchsspuren'),this.schieber('Knitter, Risse und Flecken',P.spuren,0,100,1,50,v=>P.spuren=v),this.reihe(this.knopf('Kaffeefleck',()=>{P.kaffee=!P.kaffee;this.fest();this.panel()},{an:!!P.kaffee}),this.knopf('Pfotenabdrücke',()=>{P.pfoten=!P.pfoten;this.fest();this.panel()},{an:!!P.pfoten}),this.knopf('Andere Spuren',()=>{P.saat=P.saat%97+1;this.fest();this.mal()}))]}
+  a_steckbrief(){
+    const P=this.s.steckbrief;return [this.feld(P,'kopf','Überschrift','GESUCHT'),this.feld(P,'name','Name',STECK.name),this.feld(P,'grund1','Weswegen?',STECK.grund1),this.feld(P,'lohn','Belohnung',STECK.lohn),this.feld(P,'unten','Kleine Zeile unten',STECK.unten,120),
+      this.reihe(this.knopf(this.s.motiv?'Anderen Gesuchten antippen':'Gesuchten im Foto antippen',()=>{this.nachWahl='allerlei';this.reiter='ebenen';this.einpassen();this.waehleMotiv()}),this.knopf('Nagel',()=>{P.nagel=!P.nagel;this.fest();this.panel()},{an:P.nagel})),...this.spuren(P,false),...this.tisch(P)];
+  }
+  a_comic(){
+    const P=this.s.comic;return [this.feld(P,'oben','Kasten oben links'),this.feld(P,'blase','Sprechblase','Leer lassen für keine',120),this.feld(P,'knall','Knall-Wort','Zum Beispiel: WUFF!'),el('p',{className:'klein',textContent:'Sprechblase und Knall-Wort kannst du im Bild mit dem Finger verschieben.'}),this.schieber('Druckpunkte',P.punkte,0,100,1,55,v=>P.punkte=v),...this.tisch(P)];
   }
   a_zeichnung(){
     const P=this.s.zeichnung;return [this.reihe(...Object.entries(STIFTE).map(([k,t])=>this.knopf(t,()=>{P.art=k;this.fest();this.panel()},{an:P.art===k}))),
