@@ -2,6 +2,7 @@
 import {FARBEN,ZAHLEN,neu,MASKENREGLER} from './xmp.js';
 import {Werkbank,geometrie,punkt,umkehr,kurve,ohneBearbeitung,legeEbenen,ebenenmass,MISCHEN,MAXMASKEN,MAXFLECKEN} from './entwickeln.js';
 import {mitStil,istStil} from './ordnung.js';
+import {tippe,motiv,himmel,packe,entpacke} from './auswahl.js';
 const $=q=>document.querySelector(q), el=(t,a={},...k)=>{const e=document.createElement(t);for(const n in a) n in e&&n!=='style'&&n!=='list'?e[n]=a[n]:e.setAttribute(n,a[n]);e.append(...k);return e};
 const klemm=(v,a,b)=>Math.max(a,Math.min(b,v)), kopie=x=>JSON.parse(JSON.stringify(x));
 const NAMEN={Red:'Rot',Orange:'Orange',Yellow:'Gelb',Green:'Grün',Aqua:'Türkis',Blue:'Blau',Purple:'Lila',Magenta:'Magenta'};
@@ -12,7 +13,7 @@ const WARM='linear-gradient(90deg,#4a7fd0,#777,#e2b23c)',TOEN='linear-gradient(9
 export class Labor{
   constructor(rufe){
     this.rufe=rufe;this.w=new Werkbank();this.w.neuLaden=()=>this.rufe.neuLaden();this.c=$('#bild');this.x=this.c.getContext('2d');this.reiter='licht';this.bilder=new Map();this.zoom=1;this.m=[.5,.5];
-    this.wahl={maske:-1,fleck:-1,ebene:-1};this.pinsel={r:.05,weich:.6,weg:false};this.fleckart={r:.02,art:'reparatur'};this.verh='frei';this.farbreiter='Hue';this.kanal='rgb';
+    this.wahl={maske:-1,fleck:-1,ebene:-1};this.pinsel={r:.05,weich:.6,weg:false};this.kimodus='dazu';this.fleckart={r:.02,art:'reparatur'};this.verh='frei';this.farbreiter='Hue';this.kanal='rgb';
     for(const [k,t] of [['licht','Licht'],['farbe','Farbe'],['detail','Details'],['schnitt','Zuschnitt'],['masken','Masken'],['retusche','Retusche'],['ebenen','Ebenen'],['info','Info']]) $('#reiter').append(el('button',{textContent:t,onclick:()=>{this.reiter=k;this.einpassen();this.panel()}},));
     new ResizeObserver(()=>this.mal()).observe($('#buehne'));this.zeiger();
     $('#undo').onclick=()=>this.zurueck(-1);$('#redo').onclick=()=>this.zurueck(1);
@@ -81,7 +82,7 @@ export class Labor{
       if(M.art==='linear'){const a=this.ausQuelle(M.x0,M.y0),b=this.ausQuelle(M.x1,M.y1),l=Math.hypot(b[0]-a[0],b[1]-a[1])||1,n=[-(b[1]-a[1])/l*3000,(b[0]-a[0])/l*3000];for(const p of [a,b]) strich(()=>{x.moveTo(p[0]-n[0],p[1]-n[1]);x.lineTo(p[0]+n[0],p[1]+n[1])});strich(()=>{x.moveTo(...a);x.lineTo(...b)});griff([(a[0]+b[0])/2,(a[1]+b[1])/2],'alles');griff(a,'0');griff(b,'1',true)}
       if(M.art==='radial'){const A=(M.w||0)*Math.PI/180,W=this.w.w,H=this.w.h,P=t=>{const u=Math.cos(t)*M.rx*this.w.w,v=Math.sin(t)*M.ry*this.w.h;return this.ausQuelle(M.x+(u*Math.cos(A)-v*Math.sin(A))/W,M.y+(u*Math.sin(A)+v*Math.cos(A))/H)};
         strich(()=>{for(let i=0;i<=60;i++){const p=P(i/60*6.28319);i?x.lineTo(...p):x.moveTo(...p)}});griff(this.ausQuelle(M.x,M.y),'alles',true);griff(P(0),'rx');griff(P(Math.PI/2),'ry')}
-      if(M.art==='pinsel'&&this.zeigt) {const r=this.pinsel.r*this.w.w/this.G.w*this.B;x.save();strich(()=>x.arc(...this.zeigt,r,0,7));x.restore()}
+      if(this.malt(M)&&this.zeigt) {const r=this.pinsel.r*this.w.w/this.G.w*this.B;x.save();strich(()=>x.arc(...this.zeigt,r,0,7));x.restore()}
     }
     if(this.reiter==='retusche') this.s.flecken.forEach((f,i)=>{const r=f.r*this.w.w/this.G.w*this.B,a=this.ausQuelle(f.x,f.y),b=this.ausQuelle(f.qx,f.qy),an=i===this.wahl.fleck;
       if(an){strich(()=>{x.moveTo(...a);x.lineTo(...b)});x.setLineDash([5*d,4*d]);strich(()=>x.arc(...b,r,0,7));x.setLineDash([]);this.griffe.push({p:b,was:[i,'q'],r})}
@@ -99,7 +100,7 @@ export class Labor{
     c.addEventListener('pointermove',e=>{this.zeigt=px(e);if(finger.has(e.pointerId)) finger.set(e.pointerId,[e.clientX,e.clientY]);
       if(finger.size===2&&alt){const n=this.zwei(finger),r=c.getBoundingClientRect(),z=this.zoom;const vorher=[this.V.x+(alt.x-r.left)/r.width*this.V.w,this.V.y+(alt.y-r.top)/r.height*this.V.h];
         this.zoom=klemm(z*n.d/alt.d,1,24);const f=z/this.zoom;this.m=[vorher[0]-((n.x-r.left)/r.width-.5)*this.V.w*f,vorher[1]-((n.y-r.top)/r.height-.5)*this.V.h*f];alt=n;this.jetzt();return}
-      if(zug){zug.zieh(e,px(e));this.mal()}else if(this.reiter==='masken'&&this.s?.masken[this.wahl.maske]?.art==='pinsel') this.mal()});
+      if(zug){zug.zieh(e,px(e));this.mal()}else if(this.reiter==='masken'&&this.malt(this.s?.masken[this.wahl.maske])) this.mal()});
     const ende=e=>{finger.delete(e.pointerId);if(finger.size<2) alt=null;if(zug&&!finger.size){zug.ende?.();zug=null;this.fest()}this.mal()};
     c.addEventListener('pointerup',ende);c.addEventListener('pointercancel',ende);c.addEventListener('pointerleave',()=>{this.zeigt=null;this.mal()});
     c.addEventListener('wheel',e=>{if(!this.bereit||!this.V) return;e.preventDefault();const a=this.aufBild(e);if(!e.ctrlKey&&this.zoom>1&&!e.metaKey&&Math.abs(e.deltaX)+Math.abs(e.deltaY)<60&&e.deltaMode===0){this.m=[this.m[0]+e.deltaX/c.clientWidth*this.V.w,this.m[1]+e.deltaY/c.clientHeight*this.V.h];this.mal();return}
@@ -114,7 +115,8 @@ export class Labor{
     if(this.reiter==='schnitt'){const r0=this.schnittRect(),innen=a0[0]>r0.x&&a0[0]<r0.x+r0.w&&a0[1]>r0.y&&a0[1]<r0.y+r0.h;if(!g&&!innen) return null;
       return {abbruch,zieh:e=>{const a=this.aufBild(e),dx=a[0]-a0[0],dy=a[1]-a0[1];if(g) this.zieheEcke(r0,g.was,dx,dy);else{for(const [x,y] of [[dx,dy],[dx,0],[0,dy]]) if(this.setzeSchnitt({...r0,x:r0.x+x,y:r0.y+y})) break}}}}
     if(this.reiter==='masken'){const M=s.masken[this.wahl.maske];
-      if(M?.art==='pinsel'){const z={r:this.pinsel.r,weich:this.pinsel.weich,weg:this.pinsel.weg,p:[q0]};(M.striche??=[]).push(z);this.mal();return {abbruch,zieh:e=>{const n=q(e),l=z.p[z.p.length-1];if(Math.hypot(n[0]-l[0],n[1]-l[1])>z.r*.12) z.p.push(n.map(v=>+v.toFixed(4)))}}}
+      if(M&&(this.pipette||M.art==='ki'&&!this.malt(M))){let weit=false;const pan=this.schwenk(e);return {zieh:n=>{if(Math.hypot(n.clientX-e.clientX,n.clientY-e.clientY)>9) weit=true;if(weit) pan?.zieh(n)},ende:()=>{if(!weit) this.pipette?this.nimmFarbe(M,q0):this.tippeAn(M,q0)}}}
+      if(this.malt(M)){const z={r:this.pinsel.r,weich:this.pinsel.weich,weg:M.art==='ki'?this.kimodus==='radieren':this.pinsel.weg,p:[q0]};(M.striche??=[]).push(z);this.mal();return {abbruch,zieh:e=>{const n=q(e),l=z.p[z.p.length-1];if(Math.hypot(n[0]-l[0],n[1]-l[1])>z.r*.12) z.p.push(n.map(v=>+v.toFixed(4)))}}}
       if(M&&g){const m0=kopie(M);return {abbruch,zieh:e=>{const n=q(e),dx=n[0]-q0[0],dy=n[1]-q0[1];
         if(g.was==='alles'){if(M.art==='linear'){M.x0=m0.x0+dx;M.x1=m0.x1+dx;M.y0=m0.y0+dy;M.y1=m0.y1+dy}else{M.x=m0.x+dx;M.y=m0.y+dy}}
         else if(g.was==='0'||g.was==='1'){M['x'+g.was]=n[0];M['y'+g.was]=n[1]}
@@ -132,9 +134,37 @@ export class Labor{
         if(Math.abs(X*Math.cos(w)-Y*Math.sin(w))<b/2&&Math.abs(X*Math.sin(w)+Y*Math.cos(w))<h/2){if(this.wahl.ebene!==i){this.wahl.ebene=i;this.panel()}e1=k;const o=[k.x,k.y];return {abbruch,zieh:e=>{const a=this.aufBild(e);e1.x=o[0]+a[0]-a0[0];e1.y=o[1]+a[1]-a0[1]}}}}
       this.wahl.ebene=-1;this.panel();
     }
+    return this.schwenk(e);
+  }
+  schwenk(e){
     if(this.zoom>1){const m0=[...this.m],r=this.c.getBoundingClientRect(),V={...this.V};return {zieh:n=>{this.m=[m0[0]-(n.clientX-e.clientX)/r.width*V.w,m0[1]-(n.clientY-e.clientY)/r.height*V.h]}}}
     return null;
   }
+  malt(M){return M?.art==='pinsel'||M?.art==='ki'&&/malen|radieren/.test(this.kimodus)}
+  // ---- Motiv, Himmel, Farbe
+  aufrecht(){ // ganzes Foto aufrecht, ausgewogen belichtet und ohne Bearbeitung
+    const W=this.w.w,H=this.w.h,G=geometrie(null,W,H,this.foto.drehung),z=Math.min(1,768/Math.max(W,H)),c=el('canvas',{width:Math.round(G.w*z),height:Math.round(G.h*z)}),n=neu(),a=this.w.auto();n.Exposure2012=Math.max(0,a.Exposure2012);n.Shadows2012=20;
+    this.w.zeichne(n,{breite:c.width,hoehe:c.height,dreh:this.foto.drehung});c.getContext('2d',{willReadFrequently:true}).drawImage(this.w.c,0,0);this.mal();return {c,G};
+  }
+  inLage(m,c,G){ // aufrechte Maske in die Lage des Originals bringen
+    const quer=this.foto.drehung>=5,w=quer?c.height:c.width,h=quer?c.width:c.height;if((this.foto.drehung||1)===1) return {m,w,h};const u=umkehr(G.m),a=new Float32Array(w*h);
+    for(let y=0;y<h;y++)for(let x=0;x<w;x++){const p=punkt(u,(x+.5)/w,(y+.5)/h);a[y*w+x]=m[klemm(Math.floor(p[1]*c.height),0,c.height-1)*c.width+klemm(Math.floor(p[0]*c.width),0,c.width-1)]}return {m:a,w,h};
+  }
+  async suche(text,f){
+    if(this.sucht||!this.bereit) return null;this.sucht=true;const foto=this.foto;this.rufe.melde(text,120000);
+    try{await new Promise(r=>setTimeout(r,30));const {c,G}=this.aufrecht(),m=await f(c,G);if(this.foto!==foto) return null;this.rufe.melde(m?'Fertig.':'Hier habe ich nichts Passendes gefunden.',m?900:3500);return m&&this.inLage(m,c,G)}
+    catch(e){this.rufe.fehler(navigator.onLine?'Die Erkennung klappt auf diesem Gerät nicht.':'Beim ersten Mal braucht die Erkennung Internet.',e);return null}finally{this.sucht=false}
+  }
+  async findeMotiv(){const a=await this.suche('Sucht das Motiv … Beim ersten Mal dauert es etwas länger.',motiv);if(a){this.kimodus='dazu';this.neueMaske({art:'ki',name:'Motiv',ki:packe(a.m,a.w,a.h)})}}
+  async findeHimmel(){const a=await this.suche('Sucht den Himmel …',himmel);if(a){this.kimodus='dazu';this.neueMaske({art:'ki',name:'Himmel',ki:packe(a.m,a.w,a.h)})}}
+  async tippeAn(M,q){
+    const weg=this.kimodus==='weg',a=await this.suche('Sucht das angetippte Motiv …',(c,G)=>{const p=punkt(umkehr(G.m),...q);return p.every(v=>v>=0&&v<=1)?tippe(c,...p):null});if(!a||!this.s.masken.includes(M)) return;
+    const alt=entpacke(M.ki);if(M.ki.w!==a.w||M.ki.h!==a.h){const {w,h}=M.ki,n=new Uint8Array(a.w*a.h);for(let y=0;y<a.h;y++)for(let x=0;x<a.w;x++) n[y*a.w+x]=alt[Math.floor(y/a.h*h)*w+Math.floor(x/a.w*w)];M.ki=packe(a.m.map((v,i)=>weg?Math.min(n[i]/255,1-v):Math.max(n[i]/255,v)),a.w,a.h)}
+    else M.ki=packe(a.m.map((v,i)=>weg?Math.min(alt[i]/255,1-v):Math.max(alt[i]/255,v)),a.w,a.h);
+    this.maskeZeigen=true;this.fest();this.panel();
+  }
+  nimmFarbe(M,q){if(q.some(v=>v<0||v>1)) return;M.bereich={art:'farbe',tol:M.bereich?.tol||.22,c:this.w.farbe(...q)};this.pipette=false;this.maskeZeigen=true;this.fest();this.panel()}
+  neueMaske(m){const s=this.s;if(s.masken.length>=MAXMASKEN){this.rufe.melde(`Mehr als ${MAXMASKEN} Masken gehen pro Foto noch nicht.`);return}s.masken.push({werte:{},...m});this.wahl.maske=s.masken.length-1;this.maskeZeigen=true;this.pipette=false;this.fest();this.panel()}
   // ---- Zuschnitt: Rechteck in der gedrehten Gesamtansicht
   schnittRect(){const G=this.geo(),c=geometrie(this.s.crop,this.w.w,this.w.h,this.foto.drehung),m=umkehr(G.m),a=punkt(m,...punkt(c.m,0,0)),b=punkt(m,...punkt(c.m,1,1));return {x:Math.min(a[0],b[0]),y:Math.min(a[1],b[1]),w:Math.abs(b[0]-a[0]),h:Math.abs(b[1]-a[1])}}
   setzeSchnitt(r){
@@ -220,11 +250,16 @@ export class Labor{
       this.schieber('Gerade ausrichten',-(this.s.crop?.w||0),-45,45,.1,0,v=>{if(this.bereit) this.winkel(-v)},{fertig:()=>this.winkelAb=null}),this.reihe(this.knopf('Links drehen',()=>dreh(1)),this.knopf('Rechts drehen',()=>dreh(0)),this.knopf('Spiegeln',spiegel))];
   }
   p_masken(){
-    const s=this.s,w=this.wahl,M=s.masken[w.maske],neuM=m=>{if(s.masken.length>=MAXMASKEN){this.rufe.melde(`Mehr als ${MAXMASKEN} Masken gehen pro Foto noch nicht.`);return}s.masken.push({werte:{},...m});w.maske=s.masken.length-1;this.maskeZeigen=true;this.fest();this.panel()};
-    const r=[this.kopf('Masken'),el('p',{className:'klein',textContent:'Nur einen Teil des Fotos bearbeiten: Verlauf für Himmel, Ellipse für ein Gesicht, Pinsel für alles andere.'}),this.reihe(this.knopf('+ Verlauf',()=>neuM({art:'linear',name:'Verlauf',...this.quer([.5,.5],[.5,.15])})),this.knopf('+ Ellipse',()=>neuM({art:'radial',name:'Ellipse',x:.5,y:.5,rx:.2,ry:.2*this.w.w/this.w.h,w:0,weich:.6})),this.knopf('+ Pinsel',()=>neuM({art:'pinsel',name:'Pinsel',striche:[]})))];
-    s.masken.forEach((m,i)=>r.push(el('div',{className:'eintrag'},this.knopf(`${i+1}. ${m.name}`,()=>{w.maske=w.maske===i?-1:i;this.panel()},{an:w.maske===i}),this.knopf(m.aus?'Ein':'Aus',()=>{m.aus=!m.aus;this.fest();this.panel()}),this.knopf('Löschen',()=>{s.masken.splice(i,1);w.maske=-1;this.fest();this.panel()}))));
+    const s=this.s,w=this.wahl,M=s.masken[w.maske],neuM=m=>this.neueMaske(m);if(!M) this.pipette=false;
+    const r=[this.kopf('Masken'),el('p',{className:'klein',textContent:'Nur einen Teil des Fotos bearbeiten. Motiv und Himmel findet die App selbst, der Rest geht von Hand.'}),this.reihe(this.knopf('+ Motiv',()=>this.findeMotiv()),this.knopf('+ Himmel',()=>this.findeHimmel()),this.knopf('+ Farbe',()=>{neuM({art:'alles',name:'Farbe',bereich:{art:'farbe',tol:.22,c:this.w.farbe(...punkt(this.geo().m,.5,.5))}});this.pipette=true;this.panel()}),this.knopf('+ Helligkeit',()=>neuM({art:'alles',name:'Helligkeit',bereich:{art:'hell',a:.65,b:1,s:.15}}))),this.reihe(this.knopf('+ Verlauf',()=>neuM({art:'linear',name:'Verlauf',...this.quer([.5,.5],[.5,.15])})),this.knopf('+ Ellipse',()=>neuM({art:'radial',name:'Ellipse',x:.5,y:.5,rx:.2,ry:.2*this.w.w/this.w.h,w:0,weich:.6})),this.knopf('+ Pinsel',()=>neuM({art:'pinsel',name:'Pinsel',striche:[]})))];
+    s.masken.forEach((m,i)=>r.push(el('div',{className:'eintrag'},this.knopf(`${i+1}. ${m.name}`,()=>{w.maske=w.maske===i?-1:i;this.pipette=false;this.panel()},{an:w.maske===i}),this.knopf(m.aus?'Ein':'Aus',()=>{m.aus=!m.aus;this.fest();this.panel()}),this.knopf('Löschen',()=>{s.masken.splice(i,1);w.maske=-1;this.fest();this.panel()}))));
     if(M){r.push(this.reihe(this.knopf('Maske rot zeigen',()=>{this.maskeZeigen=!this.maskeZeigen;this.panel()},{an:!!this.maskeZeigen}),this.knopf('Umkehren',()=>{M.um=!M.um;this.fest();this.panel()},{an:!!M.um})));
-      if(M.art==='pinsel') r.push(this.reihe(this.knopf('Malen',()=>{this.pinsel.weg=false;this.panel()},{an:!this.pinsel.weg}),this.knopf('Radieren',()=>{this.pinsel.weg=true;this.panel()},{an:this.pinsel.weg})),this.schieber('Pinselgröße',this.pinsel.r*100,.5,30,.1,5,v=>this.pinsel.r=v/100),this.schieber('Weiche Kante',this.pinsel.weich*100,0,100,1,60,v=>this.pinsel.weich=v/100));
+      if(M.art==='ki') r.push(el('p',{className:'klein',textContent:'Tippe im Foto auf weitere Personen oder Dinge, um sie dazuzunehmen oder wegzunehmen. Feinheiten gehen mit Malen und Radieren.'}),this.reihe(...[['dazu','Dazu tippen'],['weg','Weg tippen'],['malen','Malen'],['radieren','Radieren']].map(([k,t])=>this.knopf(t,()=>{this.kimodus=k;this.panel()},{an:this.kimodus===k}))));
+      if(M.art!=='alles') r.push(this.reihe(this.waehl([['','Überall in der Maske'],['hell','Nur bestimmte Helligkeit'],['farbe','Nur eine Farbe']],M.bereich?.art||'',v=>{if(v==='hell') M.bereich={art:'hell',a:.5,b:1,s:.15};else if(v==='farbe') M.bereich={art:'farbe',tol:.22,c:this.w.farbe(.5,.5)};else delete M.bereich;this.pipette=v==='farbe';this.maskeZeigen=true;this.fest();this.panel()},'Maske begrenzen')));
+      const B=M.bereich;if(B?.art==='hell') r.push(this.schieber('Helligkeit von',B.a*100,0,100,1,50,v=>{B.a=Math.min(v/100,B.b)}),this.schieber('Helligkeit bis',B.b*100,0,100,1,100,v=>{B.b=Math.max(v/100,B.a)}),this.schieber('Weicher Übergang',B.s*100,1,50,1,15,v=>B.s=v/100));
+      if(B?.art==='farbe') r.push(this.reihe(el('span',{className:'farbfeld',style:`background:rgb(${B.c.map(v=>Math.round(v*255))})`,title:'Gewählte Farbe'}),this.knopf(this.pipette?'Jetzt ins Foto tippen':'Farbe im Foto antippen',()=>{this.pipette=!this.pipette;this.panel()},{an:!!this.pipette})),this.schieber('Ähnliche Farben',B.tol*100,3,60,1,22,v=>B.tol=v/100));
+      if(M.art==='pinsel') r.push(this.reihe(this.knopf('Malen',()=>{this.pinsel.weg=false;this.panel()},{an:!this.pinsel.weg}),this.knopf('Radieren',()=>{this.pinsel.weg=true;this.panel()},{an:this.pinsel.weg})));
+      if(this.malt(M)) r.push(this.schieber('Pinselgröße',this.pinsel.r*100,.5,30,.1,5,v=>this.pinsel.r=v/100),this.schieber('Weiche Kante',this.pinsel.weich*100,0,100,1,60,v=>this.pinsel.weich=v/100));
       if(M.art==='radial') r.push(this.schieber('Weiche Kante',M.weich*100,0,100,1,60,v=>M.weich=v/100));
       r.push(this.kopf('Wirkung',()=>M.werte={}));for(const k in MASKENREGLER) r.push(this.schieber(TITEL[k],M.werte[k]||0,k==='Exposure2012'?-4:-100,k==='Exposure2012'?4:100,k==='Exposure2012'?.01:1,0,v=>{M.werte[k]=v;if(this.maskeZeigen){this.maskeZeigen=false;this.maskenknopf()}},k==='Temperature'?{bahn:WARM}:k==='Tint'?{bahn:TOEN}:{}))}
     return r;

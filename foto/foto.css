@@ -45,6 +45,7 @@ input[type=range]::-webkit-slider-runnable-track{height:4px;border-radius:2px;ba
 input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:20px;height:20px;border-radius:50%;background:#dcdcdc;border:3px solid var(--g1);margin-top:-8px}input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:50%;background:#dcdcdc;border:3px solid var(--g1)}
 .knoepfe{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}.knoepfe button,.knoepfe select{font-size:13px;min-height:34px;padding:3px 10px}.knoepfe select{max-width:100%}
 .eintrag{display:flex;gap:6px;margin:4px 0}.eintrag button:first-child{flex:1;text-align:left;overflow:hidden;text-overflow:ellipsis}
+.farbfeld{width:34px;height:34px;border-radius:7px;border:1px solid var(--g3)}
 #kurve{width:100%;aspect-ratio:1;background:var(--g0);border-radius:6px;touch-action:none;display:block}
 textarea,.voll{width:100%}textarea{min-height:64px;resize:vertical}
 dl{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:13.5px;margin:6px 0}dt{color:var(--t2)}dd{margin:0;overflow-wrap:anywhere}

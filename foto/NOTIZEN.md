@@ -37,6 +37,13 @@ Diese Datei hält fest, was besprochen und gebaut wurde. Sie ist öffentlich, de
 - Fotobuch: Fotos werden nie beschnitten. Jede PDF-Seite ist ein JPEG mit 300 dpi in sRGB, ohne Beschnittzugabe. Dieselbe Zeichenroutine macht Vorschau und Druck.
 - Die App merkt sich ein Buch je Gerät; Buch und Wasserzeichen gehen weder in den Abgleich noch in die Sicherung.
 
+## Masken (`auswahl.js`)
+- „Motiv“ sucht selbst und lässt sich durch Antippen ergänzen oder verkleinern, danach malen und radieren. MediaPipe rechnet auf dem Gerät; die rund 18 MB werden erst beim ersten Gebrauch geladen.
+- MediaPipe bewusst in Fassung 0.10.21: Neuere schicken Nutzungsdaten an Google. Vor einem Wechsel prüfen.
+- „Himmel“ ist ein eigenes Verfahren ohne KI (glatte Fläche vom oberen Rand abwärts). Dunstiges Wasser ohne klaren Horizont nimmt es mit, und in Innenräumen trifft es auch mal die Decke.
+- „Farbe“ und „Helligkeit“ rechnen je Bildpunkt nach dem unbearbeiteten Foto. Beides kann auch jede andere Maske begrenzen.
+- Gefundene Flächen stehen als Text in den Einstellungen und gehen deshalb beim Abgleich, in der Sicherung und in der .xmp mit. Lightroom zeigt sie nicht an.
+
 ## Abgleich zwischen Geräten (`abgleich.js`)
 - Gewünscht: automatisch zwischen Mac und iPad. Einmal mit einem 12-stelligen Code koppeln, danach verbinden sich die Geräte von selbst.
 - Direkt über WebRTC, zusätzlich mit einem Schlüssel aus dem Code verschlüsselt. Übertragen werden Bearbeitungen, Bewertungen, Stichwörter, Ebenenbilder und kleine Vorschauen, nie Originale.
@@ -64,4 +71,4 @@ Pinsel-, KI- und zusammengesetzte Masken, Bereichsreparatur, Objektivprofile, Pe
 3. Pinselmasken und Bereichsreparatur aus Lightroom.
 4. Freistellen, Ebenenmasken, PSD öffnen.
 5. Objektivkorrektur und Perspektive.
-Vereinbarte Reihenfolge der Ausbaupakete: Ordnen (fertig), Zeigen (fertig), bessere Masken (Motiv, Himmel, Farbe, Helligkeit), gerade Linien.
+Vereinbarte Reihenfolge der Ausbaupakete: Ordnen (fertig), Zeigen (fertig), bessere Masken (fertig), gerade Linien.

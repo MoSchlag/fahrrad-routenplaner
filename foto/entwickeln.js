@@ -1,6 +1,7 @@
 // Nicht-destruktive Entwicklung auf der Grafikkarte (WebGL 2).
 import {FARBEN,ZAHLEN,neu} from './xmp.js';
 import {planck} from './datei.js';
+import {entpacke} from './auswahl.js';
 export const MAXMASKEN=8, MAXFLECKEN=24;
 const VS=`#version 300 es
 in vec2 p;out vec2 v;void main(){v=vec2(p.x,1.-p.y);gl_Position=vec4(p*2.-1.,0,1);}`;
@@ -12,7 +13,7 @@ uniform mat3 uSicht,uGeo;uniform vec2 uGr;uniform float uLod;uniform bool uRoh,u
 uniform vec3 uWB;uniform float uEV,uKon,uLi,uTi,uWe,uSw,uTex,uKla,uDun,uDyn,uSat;
 uniform float uSch,uSchR,uRau,uFRau;uniform vec4 uVig;uniform vec2 uKorn;
 uniform bool uSW;uniform vec3 uHSL[8];uniform float uGrau[8];uniform vec3 uTonS,uTonM,uTonL;
-uniform int uMZ;uniform vec3 uMA[8],uMB[8],uMC[8];
+uniform int uMZ;uniform vec3 uMA[8],uMB[8],uMC[8],uMF[8];uniform vec4 uMR[8];uniform bool uMBer;
 uniform int uFZ;uniform vec4 uFl[24],uFq[24];uniform vec3 uFg[24];
 vec2 fo;float fm;vec3 fg;
 const vec3 L=vec3(.2126,.7152,.0722);
@@ -26,6 +27,11 @@ vec3 hsl(vec3 c){float a=max(c.r,max(c.g,c.b)),b=min(c.r,min(c.g,c.b)),d=a-b,h=0
 vec3 rgb(vec3 h){vec3 k=clamp(abs(mod(h.x/60.+vec3(0,4,2),6.)-3.)-1.,0.,1.);return h.z+h.y*(k-.5)*(1.-abs(2.*h.z-1.));}
 float hash(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 float rausch(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);}
+// Bereich einer Maske: 1 Helligkeit von..bis, 2 Ähnlichkeit zu einer Farbe; negativ heißt umgekehrt
+float bereich(vec4 r,vec3 f,vec3 c){float w,y=dot(c,L);
+ if(abs(r.x)<1.5)w=smoothstep(r.y-r.w,r.y,y)*(1.-smoothstep(r.z,r.z+r.w,y));
+ else{float d=length(c/(c.r+c.g+c.b+.12)-f/(f.r+f.g+f.b+.12))*2.2+abs(y-dot(f,L))*.3;w=1.-smoothstep(r.y*.55,r.y,d);}
+ return r.x<0.?1.-w:w;}
 void main(){
  vec2 a=(uSicht*vec3(v,1)).xy;vec2 u=(uGeo*vec3(a,1)).xy;
  if(any(lessThan(a,vec2(0)))||any(greaterThan(a,vec2(1)))){o=vec4(0);return;}
@@ -46,7 +52,8 @@ void main(){
  if(uTex!=0.){float m=0.;vec2 r=px*max(3.,uGr.x/900.);for(int i=0;i<8;i++){float w=float(i)*.7854;m+=lg(q(u+vec2(cos(w),sin(w))*r));}
   fd+=clamp(l0-m*.125,-.8,.8)*uTex*.9;}
  float ev=uEV,kon=uKon,li=uLi,ti=uTi,sat=uSat,kla=uKla,dun=uDun,zeig=0.;vec3 wb=uWB;
- for(int i=0;i<uMZ;i++){float w=texture(uMasken,vec3(u,float(i))).r;if(i==uZeig)zeig=w;
+ vec3 ur=vec3(0);if(uMBer){ur=textureLod(uBild,u,uLod+1.2).rgb;if(uRoh){ur*=ur*1.6;ur=ur*(1.+ur/2.56)/(1.+ur);}ur=srgb(ur);}
+ for(int i=0;i<uMZ;i++){float w=texture(uMasken,vec3(u,float(i))).r;if(uMR[i].x!=0.)w*=bereich(uMR[i],uMF[i],ur);if(i==uZeig)zeig=w;
   ev+=uMA[i].x*w;kon+=uMA[i].y*w;li+=uMA[i].z*w;ti+=uMB[i].x*w;sat+=uMB[i].y*w;kla+=uMB[i].z*w;
   float t=uMC[i].x*w,n=uMC[i].y*w;wb*=exp2(vec3(t*.45,-n*.35,-t*.45));dun+=uMC[i].z*w;}
  vec4 k=texture(uKarte,u);float b1=k.x*l0+k.y,b2=k.z*l0+k.w;
@@ -174,7 +181,8 @@ export class Werkbank{
   }
   maskenbild(m){ // Maske als Graustufen in Originallage
     const f=1024/Math.max(this.w,this.h),w=this.mw=Math.round(this.w*f),h=this.mh=Math.round(this.h*f),c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d',{willReadFrequently:true});
-    x.fillStyle='#000';x.fillRect(0,0,w,h);
+    x.fillStyle=m.art==='alles'?'#fff':'#000';x.fillRect(0,0,w,h);
+    if(m.art==='ki'&&m.ki){const q=entpacke(m.ki),t=document.createElement('canvas');t.width=m.ki.w;t.height=m.ki.h;const I=new ImageData(t.width,t.height);for(let i=0;i<q.length;i++){I.data[i*4]=I.data[i*4+1]=I.data[i*4+2]=q[i];I.data[i*4+3]=255}t.getContext('2d').putImageData(I,0,0);x.imageSmoothingQuality='high';x.drawImage(t,0,0,w,h)}
     const st=(g,um)=>{for(let i=0;i<=16;i++){let t=i/16;t=t*t*(3-2*t);const v=Math.round(255*(um?1-t:t));g.addColorStop(i/16,`rgb(${v},${v},${v})`)}return g};
     if(m.art==='linear'){x.fillStyle=st(x.createLinearGradient(m.x0*w,m.y0*h,m.x1*w,m.y1*h));x.fillRect(0,0,w,h)}
     else if(m.art==='radial'){x.save();x.translate(m.x*w,m.y*h);x.rotate((m.w||0)*Math.PI/180);x.scale(Math.max(.001,m.rx)*w,Math.max(.001,m.ry)*h);x.fillStyle=st(x.createRadialGradient(0,0,Math.max(0,1-m.weich)*.98,0,0,1),true);x.beginPath();x.arc(0,0,1,0,7);x.fill();x.restore()}
@@ -185,21 +193,25 @@ export class Werkbank{
       if(z.weg){y.globalCompositeOperation='source-in';y.globalAlpha=1;y.fillStyle='#000';y.fillRect(0,0,w,h)}
       x.drawImage(t,0,0);
     }
-    const d=x.getImageData(0,0,w,h).data,a=new Uint8Array(w*h);for(let i=0;i<a.length;i++) a[i]=m.um?255-d[i*4]:d[i*4];return a;
+    const d=x.getImageData(0,0,w,h).data,a=new Uint8Array(w*h);for(let i=0;i<a.length;i++) a[i]=m.um&&m.art!=='alles'?255-d[i*4]:d[i*4];return a;
   }
   setzeMasken(s){
-    const g=this.g,ms=s.masken.slice(0,MAXMASKEN),st=JSON.stringify(ms.map(({werte,name,...r})=>r))+this.w;
+    const g=this.g,ms=s.masken.slice(0,MAXMASKEN),st=JSON.stringify(ms.map(({werte,name,bereich,aus,...r})=>r))+this.w;
     if(st!==this.maskenstand){
-      const alt=this.einzeln||[], neuE=ms.map(({werte,name,...r})=>{const k=JSON.stringify(r)+this.w+'x'+this.h;return alt.find(e=>e.k===k)||{k,d:this.maskenbild(r)}});this.einzeln=neuE;
+      const alt=this.einzeln||[], neuE=ms.map(({werte,name,bereich,aus,...r})=>{const k=JSON.stringify(r)+this.w+'x'+this.h;return alt.find(e=>e.k===k)||{k,d:this.maskenbild(r)}});this.einzeln=neuE;
       this.tex('uMasken',3,g.TEXTURE_2D_ARRAY);g.pixelStorei(g.UNPACK_ALIGNMENT,1);const w=ms.length?this.mw:1,h=ms.length?this.mh:1;
       g.texImage3D(g.TEXTURE_2D_ARRAY,0,g.R8,w,h,Math.max(1,ms.length),0,g.RED,g.UNSIGNED_BYTE,null);neuE.forEach((e,i)=>g.texSubImage3D(g.TEXTURE_2D_ARRAY,0,0,0,i,w,h,1,g.RED,g.UNSIGNED_BYTE,e.d));g.pixelStorei(g.UNPACK_ALIGNMENT,4);this.maskenstand=st;
     }
     g.uniform1i(this.u('uMZ'),ms.length);if(!ms.length) return;
+    g.uniform1i(this.u('uMBer'),ms.some(m=>m.bereich));g.uniform4fv(this.u('uMR'),ms.flatMap(({bereich:b,um,art})=>!b?[0,0,0,0]:[(b.art==='hell'?1:2)*(um&&art==='alles'?-1:1),b.art==='hell'?b.a:b.tol,b.art==='hell'?b.b:0,Math.max(.01,b.s||0)]));g.uniform3fv(this.u('uMF'),ms.flatMap(m=>m.bereich?.c||[0,0,0]));
     const k=(m,n)=>(m.werte[n]||0)/100,an=m=>m.aus?0:1;
     g.uniform3fv(this.u('uMA'),ms.flatMap(m=>[(m.werte.Exposure2012||0)*an(m),k(m,'Contrast2012')*an(m),k(m,'Highlights2012')*an(m)]));
     g.uniform3fv(this.u('uMB'),ms.flatMap(m=>[k(m,'Shadows2012')*an(m),k(m,'Saturation')*an(m),k(m,'Clarity2012')*an(m)]));
     g.uniform3fv(this.u('uMC'),ms.flatMap(m=>[k(m,'Temperature')*an(m),k(m,'Tint')*an(m),k(m,'Dehaze')*an(m)]));
   }
+  farbe(x,y){ // Farbe an einer Stelle des Originals, so wie der Farbbereich im Shader sie sieht
+    const {w,h,F}=this.klein,s=[0,0,0];for(let j=-1;j<2;j++)for(let i=-1;i<2;i++){const X=Math.max(0,Math.min(w-1,Math.floor(x*w)+i)),Y=Math.max(0,Math.min(h-1,Math.floor(y*h)+j));for(let k=0;k<3;k++) s[k]+=F[(Y*w+X)*3+k]/9}
+    return s.map(v=>{if(this.roh){v*=1.6;v=v*(1+v/2.56)/(1+v)}return +(v<=.0031308?v*12.92:1.055*v**(1/2.4)-.055).toFixed(4)})}
   ring(x,y,r){ // mittlere Farbe am Rand eines Kreises
     const {w,h,F}=this.klein,s=[0,0,0];for(let i=0;i<24;i++){const a=i/24*6.2832,X=Math.max(0,Math.min(w-1,Math.round((x+Math.cos(a)*r)*w))),Y=Math.max(0,Math.min(h-1,Math.round((y+Math.sin(a)*r*this.w/this.h)*h))),o=(Y*w+X)*3;for(let k=0;k<3;k++) s[k]+=F[o+k]/24}return s.map(v=>v+.002);
   }
