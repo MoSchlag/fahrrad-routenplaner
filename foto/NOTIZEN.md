@@ -11,6 +11,7 @@ Diese Datei hält fest, was besprochen und gebaut wurde. Sie ist öffentlich, de
 ## Entscheidungen
 - Web-App ohne Server, wie die anderen Apps hier. Originale werden nie verändert und gehen nur auf eigenen Wunsch an eigene Geräte.
 - Regler heißen intern wie in Lightroom (`xmp.js`), damit Werte ohne Umrechnung hin und her gehen.
+- Von Lightroom exportierte JPEG tragen `crs:AlreadyApplied`. Ihre Einstellungen sind schon im Bild und werden nicht noch einmal angewendet.
 - Beim Sichern für Lightroom wird in die vorhandene .xmp geschrieben; alles Unbekannte darin bleibt stehen.
 - Eigene Retusche, Masken und Texte stehen dort zusätzlich unter `fw:Arbeit`; Lightroom zeigt sie nicht an.
 - Eine eigene Bearbeitung in der App geht vor einer später geänderten Lightroom-Datei (Hinweis unter „Info“).
@@ -145,3 +146,11 @@ Vereinbarte Reihenfolge der Ausbaupakete: Ordnen (fertig), Zeigen (fertig), bess
 - Die App fragt erst („Arbeit übernehmen …“ in der Hinweiszeile). Übernommen werden Sterne, Markierung, Farbe, Stichwörter, Einstellungen, Sammlungen und das Fotobuch. Dateien werden nie gelöscht.
 - Die kleinen verschwinden aus der Liste und kommen beim nächsten Einlesen nicht wieder (`ersetzt`), solange die große Fassung da ist.
 - Im Zweifel kein Treffer: anderes Seitenverhältnis, andere Aufnahmezeit, mehrere gleiche Namen ohne Aufnahmezeit und RAW bleiben außen vor.
+
+## Panorama und HDR (`serie.js`, `naht.js`)
+- Gewünscht: Panoramen zusammensetzen wie in Lightroom, auch mit HDR-Look. Zwei bis 30 Fotos auswählen, dann „Panorama“ oder „HDR“.
+- `naht.js` rechnet als Worker ohne fremde Bibliothek: Punkte suchen, zuordnen, Drehungen und Brennweite gemeinsam verfeinern, Horizont richten, Helligkeit angleichen, Nähte durch ähnliche Stellen, in mehreren Feinheiten überblenden.
+- HDR verschmilzt eine Belichtungsreihe direkt zu einem normalen Bild, ohne 32-Bit-Zwischendatei. Was sich zwischen den Fotos bewegt hat, kommt aus dem mittleren Foto.
+- „HDR-Look“ ist ein gewöhnlicher Stil und lässt sich wieder abschalten.
+- RAW geht mit der eingebauten Kamera-Vorschau ein. Das Ergebnis ist ein JPEG im App-Speicher (Ordner „Panoramen“ oder „HDR“) und kommt über „Kopieren & senden“ aufs NAS.
+- Grenze: Die Kamera muss sich auf der Stelle drehen. Seitliches Gehen und sehr nahe Dinge geben Versatz.

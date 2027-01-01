@@ -78,9 +78,11 @@ export function lies(text){
   const look=knoten(CRS,'Look'); if(look){const li=kind(look,RDF,'Description')||look;const n=wert(li,CRS,'Name'); if(n&&!/^Adobe /.test(n)) fehlt.push('Profil „'+n+'“')}
   const stern=zahl(hole(XMP,'Rating')), o=zahl(hole(TIFF,'Orientation'));
   const bag=knoten(DC,'subject');
-  return {settings:s,hat,fehlt,sterne:stern===null?null:Math.max(-1,Math.min(5,stern)),farbe:hole(XMP,'Label')||'',
+  // In fertig exportierten JPEG stehen die Einstellungen nur noch zur Erinnerung, im Bild sind sie schon enthalten
+  const schon=!eigen&&/^true$/i.test(hole(CRS,'AlreadyApplied')||'')?s:null,aus={settings:s,hat,fehlt,sterne:stern===null?null:Math.max(-1,Math.min(5,stern)),farbe:hole(XMP,'Label')||'',
     woerter:bag?[...bag.getElementsByTagNameNS(RDF,'li')].map(l=>l.textContent.trim()).filter(Boolean):[],
     drehung:o,datum:hole(EXIF,'DateTimeOriginal')||hole(XMP,'CreateDate')||null};
+  return schon?{...aus,settings:neu(),hat:false,fehlt:[],schon}:aus;
 }
 
 // Lineare und radiale Masken aus Lightroom übernehmen; Pinsel- und KI-Masken werden als fehlend gemeldet.
@@ -119,6 +121,7 @@ export function schreibe(alt,foto,ausgang){
   const liste=(ns,n,art,ws)=>{weg(ns,n);if(!ws.length) return;
     const e=doc.createElementNS(ns,PREFIX[ns]+':'+n),b=doc.createElementNS(RDF,'rdf:'+art);e.append(b);d.append(e);
     for(const w of ws){const l=doc.createElementNS(RDF,'rdf:li');l.textContent=w;b.append(l)}};
+  if(ds.some(x=>/^true$/i.test(wert(x,CRS,'AlreadyApplied')||''))) for(const x of ds){for(const a of [...x.attributes]) if(a.namespaceURI===CRS) x.removeAttributeNode(a);for(const c of [...x.children]) if(c.namespaceURI===CRS) c.remove()}
   const steht=(ns,n)=>ds.some(x=>wert(x,ns,n)!==null);
   for(const k in ZAHLEN){
     if(/^Incremental/.test(k)&&foto.raw) continue;

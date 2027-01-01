@@ -9,6 +9,7 @@ import {diashow,stempel as praege,ORTE,WZ,Buch,tauscheImBuch} from './zeigen.js'
 import {paare,gleicheLage} from './gross.js';
 import {Werkstatt,da,datei,STANDARD,sauber,ordnerVon} from './werkstatt.js';
 import {Ansicht} from './ansicht.js';
+import {Serie} from './serie.js';
 import * as sp from './speicher.js';
 import {zip,sichere} from './paket.js';
 import {Abgleich,ich,neuerCode,rein,gueltig,schoen} from './abgleich.js';
@@ -60,7 +61,9 @@ const schlange=[];let laeuft=0,zaehl=0;
 function pumpe(){while(laeuft<8&&schlange.length){laeuft++;lese(schlange.shift()).catch(e=>console.warn(e)).finally(()=>{laeuft--;if(!schlange.length&&!laeuft){rawNamen=null;zeige();hinweis()}else if(++zaehl%60===0) $('#anzahl').textContent=`liest ${schlange.length} …`;pumpe()})}}
 async function lese(f){
   const b=beiwerk(f),neuer=b&&b.file.lastModified>(f.zeit||0);if(f.gelesen&&!neuer){ // früher eingelesene RAW: Maße und kleine Vorschau nachholen, sonst nichts anfassen
-    if(f.raw&&da(f)&&f.info?.w===undefined){const i=await infos(await datei(f));f.info={...f.info,w:i.w||0,h:i.h||0};merkeSpaeter(f,i.mini);if(!f.url){f.ohneBild=false;erneuere(f)}}return}
+    if(f.raw&&da(f)&&f.info?.w===undefined){const i=await infos(await datei(f));f.info={...f.info,w:i.w||0,h:i.h||0};merkeSpaeter(f,i.mini);if(!f.url){f.ohneBild=false;erneuere(f)}}
+    // früher wurden Einstellungen in exportierten JPEG ein zweites Mal angewendet
+    if(!f.raw&&f.ausLr&&da(f)&&!f.info?.ap){const x=lies((await infos(await datei(f))).xmp||''),gl=o=>JSON.stringify(Object.keys(neu()).map(k=>o[k]??null));f.info={...f.info,ap:1};if(x?.schon&&gl(x.schon)===gl(f.settings)){f.settings=neu();f.hat=f.ausLr=false;f.fehlt=[];f.alt=true;erneuere(f)}merkeSpaeter(f)}return}
   const d=f.gelesen?null:await datei(f),i=d?await infos(d):null;
   if(i){const {bilder,xmp,drehOrt,exifOrt,mini,...k}=i;f.info=k;f.drehung=i.drehung>=1&&i.drehung<=8?i.drehung:1;f.datum=i.datum||'';}
   const text=b&&!(f.eigen&&!neuer)?await b.file.text():null;
@@ -168,8 +171,9 @@ $('#raster').onclick=e=>{const b=e.target.closest('.foto');if(!b) return;const f
   else oeffne(f)};
 function setzeWaehlen(an){waehlen=an;$('#auswahlknopf').setAttribute('aria-pressed',an);$('#auswahlknopf').textContent=an?'Fertig':'Auswählen';if(!an){auswahl.clear();for(const x of liste) if(x.k) klassen(x,x.k)}sammel()}
 $('#auswahlknopf').onclick=()=>setzeWaehlen(!waehlen);
-function sammel(){$('#sammel').hidden=ansicht.an?!auswahl.size:!waehlen;$('#sammel b').textContent=`${auswahl.size} ausgewählt`;$$('#sammel button').forEach(b=>b.disabled=b.dataset.s==='vergleich'?auswahl.size<2||auswahl.size>4:!auswahl.size&&b.dataset.s!=='alle');const sg=sammlung();$('#sammel [data-s=heraus]').hidden=!sg||!!sg.regel}
+function sammel(){$('#sammel').hidden=ansicht.an?!auswahl.size:!waehlen;$('#sammel b').textContent=`${auswahl.size} ausgewählt`;$$('#sammel button').forEach(b=>b.disabled=b.dataset.s==='vergleich'?auswahl.size<2||auswahl.size>4:/^(pano|hdr)$/.test(b.dataset.s)?auswahl.size<2:!auswahl.size&&b.dataset.s!=='alle');const sg=sammlung();$('#sammel [data-s=heraus]').hidden=!sg||!!sg.regel}
 $('#sammel').onclick=e=>{const s=e.target.dataset.s,f=[...auswahl].map(k=>fotos.get(k)).filter(Boolean);
+  if(s==='pano'||s==='hdr') serie.frage(s,f);
   if(s==='alle'){for(const x of liste) auswahl.add(x.key);zeige()}
   if(s==='einfuegen'){if(!ablage) return melde('Öffne zuerst ein Foto und tippe dort auf „Einstellungen kopieren“.');for(const x of f) fuegeEin(x);zeige();melde(`In ${f.length} Fotos eingefügt.`)}
   if(s==='stil') dialog('Stil anwenden',d=>d.append(el('p',{textContent:`Licht, Farbe und Schärfe von ${f.length===1?'einem Foto':f.length+' Fotos'} werden auf den Stil eingestellt, auch wenn sie schon in Lightroom oder hier bearbeitet sind. Zuschnitt, Masken, Retusche und Ebenen bleiben.`}),stapel(...alleStile().map(t=>[t.name,()=>{for(const x of f){x.settings=mitStil(x.settings,t.w);geaendert(x)}zeige();melde(`Stil „${t.name}“ auf ${f.length===1?'ein Foto':f.length+' Fotos'} angewendet.`)}]))));
@@ -472,6 +476,11 @@ const werkstatt=new Werkstatt({dialog,stapel,melde,fehler,merke,merkeOrdner,umbe
   async raus(f){clearTimeout(f.mz);fotos.delete(f.key);entfernt.set(f.key,Date.now());merkeEntfernt();if(f.lokal) await sp.weg('original',f.lokal);await sp.weg('fotos',f.key);await sp.weg('bilder',f.key)},
   geraete:()=>abgleich.geraete,an:(id,m)=>abgleich.an(id,m),neu(){fotoknopf();ordnerliste();if(!offen&&$('#gegenueber').hidden) zeige();hinweis()},
   async empfangen(key,name,gr,ordner){if(entfernt.delete(key)) merkeEntfernt();const f=fotos.get(key)||neuesFoto(name,gr);f.lokal=key;f.ohneBild=false;f.alt=true;if(!f.file) f.pfad=ordner+'/'+name;else if(f.ausOrdner) f.nas=f.pfad;await merke(f);if(!f.gelesen) await lese(f);clearTimeout(werkstatt.z);werkstatt.z=setTimeout(()=>{ordnerliste();if(!offen&&$('#gegenueber').hidden) zeige();hinweis()},300)}});
+// ---- Panorama und HDR
+const serie=new Serie({dialog,stapel,melde,fehler,da,neu,grossbild:(f,m)=>grossbild(f,m),async ablegen(name,blob,ordner,look){
+  const key=name+'|'+blob.size;if(!await werkstatt.platz(blob.size)) throw new Error('Zu wenig Speicherplatz.');navigator.storage?.persist?.().catch(()=>{});await werkstatt.lege(key,name,await blob.arrayBuffer(),'image/jpeg');
+  if(entfernt.delete(key)) merkeEntfernt();const f=neuesFoto(name,blob.size);f.lokal=key;f.pfad=ordner+'/'+name;f.alt=true;await lese(f);if(look){f.settings=mitStil(f.settings,STILE['HDR-Look']);geaendert(f)}await merke(f);if(offen) return ordnerliste();
+  ordnerliste();for(const q of ['#fordner','#fsammlung','#fstatus','#ffarbe','#suche']) $(q).value='';$('#fsammlung').alt='';$('#fsterne').value='0';if(waehlen) setzeWaehlen(false);zeige();hinweis();if(ansicht.an){ansicht.setze(f);ansicht.stelle('lupe')}else oeffne(f)}});
 // ---- Zielordner für gesendete Fotos: einmal einstellen, gilt bis zum nächsten Wechsel
 const fremdeOrdner=new Set();let ziel=STANDARD,eigeneZiele=[];
 const meineOrdner=()=>[...new Set([...fotos.values()].filter(f=>(f.pfad||'').includes('/')&&da(f)).map(ordnerVon))].slice(0,60);
