@@ -29,10 +29,10 @@ void main(){
  float s1=lage(smoothstep(.06,.95,t),strich(q,.82,dicht),w),s2=lage(smoothstep(.34,1.05,t),strich(q+3.,.55,dicht*1.1),w),s3=lage(smoothstep(.52,1.12,t),strich(q+7.,-.70,dicht*.95),w);
  float D=(1.-.46*s1)*(1.-.44*s2)*(1.-.50*s3)*(1.-.34*pow(t,1.3))*(1.-kohle*.30*smoothstep(.35,.95,t));
  float ink=(1.-D)*(.62+.66*k)+clamp(linie,0.,1.)*(.35+.5*k)*(1.-.35*t);ink*=.78+.40*n2(q*vec2(520.,500.));ink=clamp(ink,0.,.96);
- if(uR>0.){vec2 m=min(q,uE-q);float d=min(m.x,m.y)-uR0-.004-uR*.55*fbm(q*5.)-uR*.30*strich(q,.82,60.);ink*=smoothstep(0.,uR*.35+.004,d);}
  vec3 papier=vec3(.972,.957,.922)*(.975+.035*fbm(q*9.)+.018*n2(q*380.));
  vec3 stift=mix(vec3(.20,.20,.225),vec3(.075,.07,.07),kohle);
  if(uArt==1){vec3 c=pow(max(mix(ca,cf,.5),0.),vec3(uG));float y=dot(c,L);c=clamp(y+(c-y)*1.55,0.,1.);stift=mix(c*.78,stift,clamp(linie*.5,0.,.7));ink=clamp(ink*1.05+.46*smoothstep(.015,.20,length(c-y))*(.5+.85*strich(q,.82,dicht)),0.,.96);}
+ if(uR>0.){vec2 m=min(q,uE-q);float d=min(m.x,m.y)-uR0-.004-uR*.55*fbm(q*5.)-uR*.30*strich(q,.82,60.);ink*=smoothstep(0.,uR*.35+.004,d);}
  o=vec4(mix(papier,stift,ink),1);
 }`;
 let werk;
