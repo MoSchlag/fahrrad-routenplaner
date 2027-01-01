@@ -20,7 +20,7 @@ for(const f of FARBEN){ZAHLEN['HueAdjustment'+f]=0;ZAHLEN['SaturationAdjustment'
 const KURVEN={ToneCurvePV2012:'rgb',ToneCurvePV2012Red:'r',ToneCurvePV2012Green:'g',ToneCurvePV2012Blue:'b'};
 const LINEAR=()=>[[0,0],[255,255]];
 export const neu=()=>({...ZAHLEN,Temperature:null,Tint:null,ConvertToGrayscale:false,
-  kurven:{rgb:LINEAR(),r:LINEAR(),g:LINEAR(),b:LINEAR()},crop:null,form:null,motiv:null,rahmen:null,effekt:null,puzzle:null,marke:null,karte:null,streifen:null,plakat:null,masken:[],flecken:[],ebenen:[]});
+  kurven:{rgb:LINEAR(),r:LINEAR(),g:LINEAR(),b:LINEAR()},crop:null,form:null,motiv:null,rahmen:null,effekt:null,puzzle:null,marke:null,karte:null,streifen:null,plakat:null,zeitung:null,zeichnung:null,masken:[],flecken:[],ebenen:[]});
 export const MASKENREGLER={Exposure2012:4,Contrast2012:100,Highlights2012:100,Shadows2012:100,Temperature:100,Tint:100,Saturation:100,Clarity2012:100,Dehaze:100};
 
 const zahl=v=>{const n=parseFloat(v);return Number.isFinite(n)?n:null};
@@ -67,7 +67,7 @@ export function lies(text){
   }
   // eigene Angaben dieser App (gehen vor)
   let eigen=null; try{eigen=JSON.parse(hole(FW,'Arbeit')||'null')}catch{}
-  if(eigen){s.flecken=eigen.flecken||[];s.ebenen=eigen.ebenen||[];s.form=eigen.form||null;s.motiv=eigen.motiv||null;s.rahmen=eigen.rahmen||null;for(const k of ['effekt','puzzle','marke','karte','streifen','plakat']) s[k]=eigen[k]||null;hat=true}
+  if(eigen){s.flecken=eigen.flecken||[];s.ebenen=eigen.ebenen||[];s.form=eigen.form||null;s.motiv=eigen.motiv||null;s.rahmen=eigen.rahmen||null;for(const k of ['effekt','puzzle','marke','karte','streifen','plakat','zeitung','zeichnung']) s[k]=eigen[k]||null;hat=true}
   if(eigen?.masken) s.masken=eigen.masken; else masken(knoten,s,fehlt);
   if(s.masken.length) hat=true;
   if(!eigen&&eintraege(knoten(CRS,'RetouchAreas')).length) fehlt.push('Bereichsreparatur');
@@ -136,11 +136,11 @@ export function schreibe(alt,foto,ausgang){
   setze(XMP,'Rating',foto.sterne||0); if(foto.farbe) setze(XMP,'Label',foto.farbe); else weg(XMP,'Label');
   liste(DC,'subject','Bag',foto.woerter||[]);
   if(foto.drehung) setze(TIFF,'Orientation',foto.drehung);
-  const eigen={masken:s.masken,flecken:s.flecken,ebenen:s.ebenen.filter(e=>e.art==='text'),...Object.fromEntries(['form','motiv','rahmen','effekt','puzzle','marke','karte','streifen','plakat'].filter(k=>s[k]).map(k=>[k,s[k]]))};
+  const eigen={masken:s.masken,flecken:s.flecken,ebenen:s.ebenen.filter(e=>e.art==='text'),...Object.fromEntries(['form','motiv','rahmen','effekt','puzzle','marke','karte','streifen','plakat','zeitung','zeichnung'].filter(k=>s[k]).map(k=>[k,s[k]]))};
   // unveränderte Lightroom-Masken nicht doppelt ablegen, sonst gingen spätere Änderungen in Lightroom verloren
   const lr={masken:[]};masken((ns,n)=>{for(const x of ds){const k=kind(x,ns,n);if(k) return k}},lr,[]);
   const gleich=JSON.stringify(lr.masken)===JSON.stringify(s.masken);if(gleich) delete eigen.masken;
-  if(!gleich||eigen.flecken.length||eigen.ebenen.length||s.form||s.motiv||s.rahmen||s.puzzle||s.marke||s.karte||s.streifen||s.plakat||steht(FW,'Arbeit')) setze(FW,'Arbeit',JSON.stringify(eigen));
+  if(!gleich||eigen.flecken.length||eigen.ebenen.length||s.form||s.motiv||s.rahmen||s.puzzle||s.marke||s.karte||s.streifen||s.plakat||s.zeitung||s.zeichnung||steht(FW,'Arbeit')) setze(FW,'Arbeit',JSON.stringify(eigen));
   const text=new XMLSerializer().serializeToString(doc.documentElement);
   return '<?xpacket begin="\ufeff" id="W5M0MpCehiHzreSzNTczkc9d"?>\n'+text+'\n<?xpacket end="w"?>\n';
 }

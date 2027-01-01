@@ -2,17 +2,18 @@
 // settings.puzzle = {teile,rand,grund,farbe,saat,fuge,lose:[{i,x,y,w}]}; x,y: Mitte des Teils in Anteilen des Fotos, w: Drehung in Grad
 import {rahme,faktor as rahmenfaktor,untergrund} from './rahmen.js';
 import {filmstreifen,streifenmass,filmplakat,plakatmass} from './film.js';
+import {zeitung,zeitungmass,zeichnung,zeichnungmass} from './papier.js';
 import {briefmarke,markenmass,postkarte,kartenmass} from './post.js';
 export const neuesPuzzle=()=>({teile:48,rand:25,grund:'papier',farbe:'#2b3a4a',saat:1,fuge:50,lose:[]});
 export function raster(teile,B,H){let best=null;for(let c=2;c<=40;c++)for(let r=2;r<=40;r++){const f=Math.abs(Math.log(B/c/(H/r)))*.9+Math.abs(Math.log(c*r/teile));if(!best||f<best.f) best={c,r,f}}return best}
 // Größe mit dem Platz rundherum
 export const puzzlemass=(p,B,H)=>{const m=p?p.rand/100*Math.min(B,H):0;return {m,W:B+2*m,H:H+2*m}};
 // Es wirkt immer nur ein Effekt (settings.effekt); die Einstellungen der anderen bleiben liegen
-export const EFFEKTE={puzzle:'Puzzle',marke:'Briefmarke',karte:'Postkarte',streifen:'Filmstreifen',plakat:'Filmplakat'};
-export const brauchtMotiv=s=>aktiv(s)==='plakat'&&!!s.motiv&&!s.plakat.motivId;
+export const EFFEKTE={puzzle:'Puzzle',marke:'Briefmarke',karte:'Postkarte',streifen:'Filmstreifen',plakat:'Filmplakat',zeitung:'Zeitungsseite',zeichnung:'Zeichnung'};
+export const brauchtMotiv=s=>!!s.motiv&&(aktiv(s)==='plakat'&&!s.plakat.motivId||aktiv(s)==='zeichnung'&&s.zeichnung.nur);
 export const aktiv=s=>s.effekt==='ohne'?null:s.effekt?(s[s.effekt]?s.effekt:null):s.puzzle?'puzzle':null;
-export const effektmass=(s,B,H)=>{const a=aktiv(s);return a==='marke'?markenmass(s.marke,B,H):a==='karte'?kartenmass(s.karte,B,H):a==='streifen'?streifenmass(s.streifen,B,H):a==='plakat'?plakatmass(s.plakat,B,H):puzzlemass(a?s.puzzle:null,B,H)};
-export function effekt(c,s,o){const a=aktiv(s);return a==='marke'?briefmarke(c,s.marke,o):a==='karte'?postkarte(c,s.karte,o):a==='streifen'?filmstreifen(c,s.streifen,o):a==='plakat'?filmplakat(c,s.plakat,o):a?puzzle(c,s.puzzle,o):c}
+export const effektmass=(s,B,H)=>{const a=aktiv(s);return a==='marke'?markenmass(s.marke,B,H):a==='karte'?kartenmass(s.karte,B,H):a==='streifen'?streifenmass(s.streifen,B,H):a==='plakat'?plakatmass(s.plakat,B,H):a==='zeitung'?zeitungmass(s.zeitung,B,H):a==='zeichnung'?zeichnungmass(s.zeichnung,B,H):puzzlemass(a?s.puzzle:null,B,H)};
+export function effekt(c,s,o){const a=aktiv(s);return a==='marke'?briefmarke(c,s.marke,o):a==='karte'?postkarte(c,s.karte,o):a==='streifen'?filmstreifen(c,s.streifen,o):a==='plakat'?filmplakat(c,s.plakat,o):a==='zeitung'?zeitung(c,s.zeitung,o):a==='zeichnung'?zeichnung(c,s.zeichnung,o):a?puzzle(c,s.puzzle,o):c}
 export const hatSchluss=s=>!!(aktiv(s)||s.rahmen);
 export function gesamtfaktor(s,B,H){const p=effektmass(s,B,H),f=Math.max(p.W,p.H)/Math.max(B,H);return s.rahmen?f*rahmenfaktor(s.rahmen,p.W,p.H):f}
 // letzter Schritt für Vorschau, Übersicht, Buch und Export: erst der Effekt, dann der Rahmen

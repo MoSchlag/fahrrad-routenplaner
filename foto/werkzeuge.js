@@ -7,6 +7,7 @@ import {form,neueForm,ohneForm,schrumpfe,groesster,strecken,aufrichten} from './
 import {RAHMEN,GRUND,NADELN,neuerRahmen,bildRahmen,ecke,mass,rahme} from './rahmen.js';
 import {neuesPuzzle,puzzlemass,puzzle,treffer,streue,teile as puzzleteile,EFFEKTE,aktiv,effektmass,effekt,brauchtMotiv} from './allerlei.js';
 import {neuerStreifen,neuesPlakat,TOENE,PLAKATE} from './film.js';
+import {neueZeitung,neueZeichnung,STIFTE,vorgabe} from './papier.js';
 import {neueMarke,neueKarte,SEITEN,stempelradius} from './post.js';
 const $=q=>document.querySelector(q), el=(t,a={},...k)=>{const e=document.createElement(t);for(const n in a) n in e&&n!=='style'&&n!=='list'?e[n]=a[n]:e.setAttribute(n,a[n]);e.append(...k);return e};
 const klemm=(v,a,b)=>Math.max(a,Math.min(b,v)), kopie=x=>JSON.parse(JSON.stringify(x));
@@ -361,7 +362,7 @@ export class Labor{
     return r;
   }
   p_allerlei(){
-    const a=aktiv(this.s),bau={puzzle:neuesPuzzle,marke:neueMarke,karte:neueKarte,streifen:neuerStreifen,plakat:neuesPlakat},nimm=k=>{this.s.effekt=k||'ohne';if(k) this.s[k]??=bau[k]();this.teil=-1;this.fest();this.panel()};
+    const a=aktiv(this.s),bau={puzzle:neuesPuzzle,marke:neueMarke,karte:neueKarte,streifen:neuerStreifen,plakat:neuesPlakat,zeitung:neueZeitung,zeichnung:neueZeichnung},nimm=k=>{this.s.effekt=k||'ohne';if(k) this.s[k]??=bau[k]();this.teil=-1;this.fest();this.panel()};
     const r=[this.kopf('Allerlei'),this.reihe(this.knopf('Ohne',()=>nimm(null),{an:!a}),...Object.entries(EFFEKTE).map(([k,t])=>this.knopf(t,()=>nimm(k),{an:a===k})))];
     if(!a) return [...r,el('p',{className:'klein',textContent:'Macht aus deinem fertigen Foto etwas Neues. Dein Foto und deine Bearbeitung bleiben dabei erhalten.'})];
     return [...r,this.kopf(EFFEKTE[a],()=>{this.s[a]=bau[a]();this.teil=-1}),...this['a_'+a]()];
@@ -392,6 +393,15 @@ export class Labor{
       this.reihe(this.knopf(this.s.motiv?'Anderen Star antippen':'Star im Foto antippen',()=>{P.motivId=null;this.nachWahl='allerlei';this.reiter='ebenen';this.einpassen();this.waehleMotiv()}),...(ab&&P.motivId!==ab.id?[this.knopf('Kopiertes Motiv nehmen',async()=>{await this.ladeAblage(ab);P.motivId=ab.id;this.fest();this.panel()})]:[]),...(P.motivId?[this.knopf('Star aus diesem Foto',()=>{P.motivId=null;this.fest();this.panel()})]:[])),
       this.schieber('Größe',P.mg,30,220,1,100,v=>P.mg=v),el('p',{className:'klein',textContent:'Den Star kannst du im Bild mit dem Finger verschieben.'}),
       this.kopf('Schrift'),this.feld(P,'titel','Filmtitel',P.bild?'Ohne Titel':A.titel),this.feld(P,'oben','Zeile oben',P.bild?'':A.oben),this.feld(P,'unten','Zeile unten',P.bild?'':'Ein Film der FOTOWERKSTATT …'),this.schieber('Alter',P.alter,0,100,1,45,v=>P.alter=v),...this.tisch(P)];
+  }
+  a_zeitung(){
+    const P=this.s.zeitung,V=vorgabe(P);return [this.feld(P,'held','Wer ist der Star?','Zum Beispiel: Pepi'),this.feld(P,'titel','Schlagzeile',V.titel),this.feld(P,'unter','Zeile darunter',V.unter,160),this.feld(P,'bildtext','Text unter dem Bild',V.bildtext,160),this.feld(P,'text','Dein Artikel','Leer lassen, dann schreibt die Redaktion einen lustigen Artikel.',4000),
+      this.feld(P,'kasten','Kasten unten rechts (ein - lässt ihn weg)',V.kasten,300),this.feld(P,'name','Name der Zeitung'),this.feld(P,'datum','Datum'),this.reihe(this.knopf('Bild in Farbe',()=>{P.farbig=!P.farbig;this.fest();this.panel()},{an:P.farbig})),this.schieber('Alter',P.alter,0,100,1,40,v=>P.alter=v),...this.tisch(P)];
+  }
+  a_zeichnung(){
+    const P=this.s.zeichnung;return [this.reihe(...Object.entries(STIFTE).map(([k,t])=>this.knopf(t,()=>{P.art=k;this.fest();this.panel()},{an:P.art===k}))),
+      this.reihe(this.knopf('Nur das Motiv zeichnen',()=>{if(this.s.motiv) P.nur=!P.nur;else{P.nur=true;this.nachWahl='allerlei';this.reiter='ebenen';this.einpassen();return this.waehleMotiv()}this.fest();this.panel()},{an:P.nur&&!!this.s.motiv}),...(this.s.motiv?[this.knopf('Anderes Motiv antippen',()=>{this.nachWahl='allerlei';this.reiter='ebenen';this.einpassen();this.waehleMotiv()})]:[])),
+      this.schieber('Kräftiger Strich',P.kraft,0,100,1,55,v=>P.kraft=v),this.schieber('Heller oder dunkler',P.hell,-60,60,1,0,v=>P.hell=v),...(P.nur&&this.s.motiv?[]:[this.schieber('Auslaufende Ränder',P.auslauf,0,100,1,40,v=>P.auslauf=v)]),this.schieber('Papierrand',P.rand2,0,25,.5,7,v=>P.rand2=v),this.feld(P,'name','Unterschrift','Dein Name'),this.reihe(this.knopf('Anders schraffieren',()=>{P.saat=P.saat%97+1;this.fest();this.mal()})),...this.tisch(P)];
   }
   async ladeAblage(ab){if(!this.bilder.has(ab.id)) await this.rufe.ladeBild(ab.id)}
   a_puzzle(){

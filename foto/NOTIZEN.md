@@ -68,6 +68,8 @@ Diese Datei hält fest, was besprochen und gebaut wurde. Sie ist öffentlich, de
 - Puzzleteile sollen deutlich dreidimensional aussehen: gewölbte Kanten mit Licht (WebGL aus einer Höhenkarte), Pappdicke und Schatten, Stärke über „Plastisch (3D)“.
 - Filmstreifen (`film.js`): 2 bis 8 Bilder, auch weitere Fotos, Sepia, Schwarzweiß oder Farbe, gewellt, Kratzer, hochkant.
 - Filmplakat (`film.js`): gewünscht waren alte Filme zum Aussuchen, in die man den Hund einsetzt. Echte Plakate sind meist geschützt, darum sieben eigene Zeichnungen im alten Stil (Monster, Western, Grusel, Weltraum, Krimi, Abenteuer, Liebe) und „Eigenes Plakat laden“. Der Star ist das freigestellte Motiv.
+- Zeitungsseite (`papier.js`): Schlagzeile, gerastertes Bild, Artikel in Spalten, kurze Meldungen und Kasten. Ohne eigenen Text schreibt die App einen erfundenen, harmlosen Artikel über den eingetragenen Star.
+- Zeichnung (`papier.js`): Bleistift, Buntstift, Kohle, mit Unterschrift. „Nur das Motiv zeichnen“ lässt den Hintergrund weiß, gedacht für dunkle Fotos. Dunkle Bilder werden vorher von selbst aufgehellt.
 - „Motiv kopieren“ legt das freigestellte Motiv ab, „+ Kopiertes Motiv“ setzt es als Ebene in jedes andere Foto.
 - Es wirkt immer nur ein Effekt (`effekt`), die Einstellungen der anderen bleiben gemerkt. Mit Effekt oder Rahmen ist der Export höchstens 7000 Pixel lang.
 - Reihenfolge am Schluss: Foto mit Ebenen, dann der Effekt, dann Rahmen (`fertige`). Zu sehen ist der Effekt in „Allerlei“, „Rahmen“, Übersicht, Buch, Diashow und Export.
