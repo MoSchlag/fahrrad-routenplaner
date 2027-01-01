@@ -6,7 +6,7 @@ import {Labor,$,el,kopie} from './werkzeuge.js';
 import {STILE} from './stile.js';
 import {FARBMARKEN,farbmarke,farbwort,leer as leereOrdnung,merge,liste as benannt,drin,neueId,spaeter,stilAus,mitStil} from './ordnung.js';
 import {diashow,stempel as praege,ORTE,WZ,Buch} from './zeigen.js';
-import {Werkstatt,da,datei} from './werkstatt.js';
+import {Werkstatt,da,datei,STANDARD,sauber,ordnerVon} from './werkstatt.js';
 import * as sp from './speicher.js';
 import {zip,sichere} from './paket.js';
 import {Abgleich,ich,neuerCode,rein,gueltig,schoen} from './abgleich.js';
@@ -85,7 +85,10 @@ for(const q of ['#ordnerwahl','#fotowahl']) $(q).onchange=e=>{const d=[...e.targ
 addEventListener('dragover',e=>e.preventDefault());addEventListener('drop',e=>{e.preventDefault();const l=[...e.dataTransfer.files];if(l.length) nimm(l.map(file=>({file,pfad:file.name})))});
 
 // ---- Bibliothek
-function ordnerliste(){const o=[...new Set([...fotos.values()].map(f=>teil(f.pfad||'')).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'de',{numeric:true})),s=$('#fordner'),v=s.value;s.replaceChildren(el('option',{value:'',textContent:'Alle Ordner'}),...o.map(p=>el('option',{value:p,textContent:p})));s.value=o.includes(v)?v:'';s.hidden=!o.length}
+function ordnerliste(){const mitUnter=new Map(),direkt=new Set([...fotos.values()].map(f=>teil(f.pfad||'')).filter(Boolean));
+  // obere Ordner mit anbieten, wenn mehrere Unterordner darin liegen
+  for(const p of direkt){const t=p.split('/');for(let i=1;i<t.length;i++){const a=t.slice(0,i).join('/');mitUnter.set(a,(mitUnter.get(a)||new Set()).add(t[i]))}}for(const [a,k] of mitUnter) if(k.size>1) direkt.add(a);
+  const o=[...direkt].sort((a,b)=>a.localeCompare(b,'de',{numeric:true})),s=$('#fordner'),v=s.value;s.replaceChildren(el('option',{value:'',textContent:'Alle Ordner'}),...o.map(p=>el('option',{value:p,textContent:p})));s.value=o.includes(v)?v:'';s.hidden=!o.length}
 const passt=(f,{q,st,z,fa})=>f.sterne>=(st||0)&&(!fa||farbmarke(f)===fa)&&(!z||(z==='gut'?f.flagge>0:z==='weg'?f.flagge<0:z==='offen'?!f.flagge:f.hat))&&(!q||[f.name,f.pfad,f.info?.kamera,f.info?.objektiv,...(f.woerter||[])].join(' ').toLowerCase().includes(q));
 function zeige(){
   const q=$('#suche').value.trim().toLowerCase(),st=+$('#fsterne').value,z=$('#fstatus').value,fa=$('#ffarbe').value,sg=sammlung(),o=$('#fordner').value,so=$('#sortieren').value;
@@ -373,14 +376,25 @@ const abgleich=new Abgleich({
   ordnung:()=>ordnung,
   ordnungDa(o){const n=merge(ordnung,o);if(n) ordnungNeu(null);return n},
   datei:(von,m)=>werkstatt.nimm(von,m),
+  ordner:()=>meineOrdner(),ordnerDa(l){for(const o of l) fremdeOrdner.add(sauber(o));zielordner()},
   lage(){const b=$('#abgleichknopf'),n=abgleich.namen;b.classList.toggle('an',!!n.length);b.textContent=!abgleich.code?'Abgleich':n.length?'Verbunden':'Abgleich wartet';b.title=n.length?'Verbunden mit '+n.join(', '):'';if(n.length) for(const f of fotos.values()) if(f.sichtbar&&!f.url&&!da(f)) bildchen(f);const t=$('#abgleichlage');if(t) t.textContent=lagetext();fotoknopf();hinweis();if(n.length) werkstatt.post()},
 });
-const werkstatt=new Werkstatt({dialog,stapel,melde,fehler,merke,merkeOrdner,umbenennen,istFoto,foto:k=>fotos.get(k),alle:()=>[...fotos.values()],code:()=>abgleich.code,veraltet:()=>abgleich.veraltet,
+const werkstatt=new Werkstatt({dialog,stapel,melde,fehler,merke,merkeOrdner,umbenennen,istFoto,zielIst:o=>{ziel=o;zielordner()},foto:k=>fotos.get(k),alle:()=>[...fotos.values()],code:()=>abgleich.code,veraltet:()=>abgleich.veraltet,
   // gesendet und drüben geprüft: hier aufräumen, das Foto bleibt in der Fotomediathek
   async raus(f){clearTimeout(f.mz);fotos.delete(f.key);entfernt.set(f.key,Date.now());merkeEntfernt();if(f.lokal) await sp.weg('original',f.lokal);await sp.weg('fotos',f.key);await sp.weg('bilder',f.key)},
   geraete:()=>abgleich.geraete,an:(id,m)=>abgleich.an(id,m),neu(){fotoknopf();ordnerliste();if(!offen&&$('#gegenueber').hidden) zeige();hinweis()},
   async empfangen(key,name,gr,ordner){if(entfernt.delete(key)) merkeEntfernt();const f=fotos.get(key)||neuesFoto(name,gr);f.lokal=key;f.ohneBild=false;f.alt=true;if(!f.file) f.pfad=ordner+'/'+name;else if(f.ausOrdner) f.nas=f.pfad;await merke(f);if(!f.gelesen) await lese(f);clearTimeout(werkstatt.z);werkstatt.z=setTimeout(()=>{ordnerliste();if(!offen&&$('#gegenueber').hidden) zeige();hinweis()},300)}});
-function fotoknopf(){$('#fotoknopf').textContent=werkstatt.aktiv?`Fotos ans ${werkstatt.an.replace('Mac','MacBook')} senden`.replace('ans MacBook','an den Mac'):'Fotos wählen';$('#fotoknopf').classList.toggle('go',werkstatt.aktiv)}
+// ---- Zielordner für gesendete Fotos: einmal einstellen, gilt bis zum nächsten Wechsel
+const fremdeOrdner=new Set();let ziel=STANDARD,eigeneZiele=[];
+const meineOrdner=()=>[...new Set([...fotos.values()].filter(f=>(f.pfad||'').includes('/')&&da(f)).map(ordnerVon))].slice(0,60);
+function zielordner(){
+  const z=$('#zielzeile'),s=$('#zielordner');z.hidden=!werkstatt.aktiv;if(z.hidden) return;$('#zielzeile label').textContent=werkstatt.an==='Mac'?'Ordner auf dem Mac':'Ordner auf dem '+werkstatt.an;
+  const l=[...new Set([STANDARD,ziel,...eigeneZiele,...fremdeOrdner])].sort((a,b)=>a.localeCompare(b,'de',{numeric:true}));s.replaceChildren(...l.map(o=>el('option',{value:o,textContent:o})),el('option',{value:'+',textContent:'Neuer Ordner …'}));s.value=ziel;
+}
+function waehleZiel(o){ziel=sauber(o);if(!eigeneZiele.includes(ziel)) eigeneZiele=[ziel,...eigeneZiele].slice(0,30);sp.setze('sonst','werkstattordner',ziel).catch(()=>{});sp.setze('sonst','eigeneZiele',eigeneZiele).catch(()=>{});zielordner();melde(`Neue Fotos kommen in „${ziel}“.`)}
+$('#zielordner').onchange=e=>{const v=e.target.value;if(v!=='+') return waehleZiel(v);e.target.value=ziel;
+  dialog('Neuer Ordner',d=>{const i=namensfeld('Zum Beispiel: Radfahren'),los=()=>{if(!i.value.trim()) return i.focus();$('#dialog').close();waehleZiel(i.value)};i.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();los()}};d.append(el('label',{},i),el('div',{className:'stapel'},el('button',{type:'button',className:'go',textContent:'Ordner anlegen',onclick:los})))})};
+function fotoknopf(){zielordner();$('#fotoknopf').textContent=werkstatt.aktiv?`Fotos ans ${werkstatt.an.replace('Mac','MacBook')} senden`.replace('ans MacBook','an den Mac'):'Fotos wählen';$('#fotoknopf').classList.toggle('go',werkstatt.aktiv)}
 const lagetext=()=>abgleich.namen.length?`Verbunden mit: ${abgleich.namen.join(', ')}. Änderungen erscheinen dort nach wenigen Augenblicken.`:navigator.onLine?'Sucht das andere Gerät. Öffne dort auch die Fotowerkstatt, dann verbinden sich beide von selbst.':'Kein Internet. Sobald es wieder da ist, geht es von selbst weiter.';
 async function koppeln(c){await sp.setze('sonst','abgleich',c);abgleichDialog(c);await abgleich.start(c)}
 function abgleichDialog(code=abgleich.code){
@@ -405,6 +419,6 @@ addEventListener('keydown',e=>{
   if(tu){e.preventDefault();tu()}
 });
 (async()=>{
-  try{for(const [k,f] of await sp.alle('fotos')) fotos.set(k,{...f,settings:{...neu(),...f.settings},alt:true});ordnerAlle=await sp.hole('sonst','ordnerAlle')||[await sp.hole('sonst','ordner')].filter(Boolean);entfernt=await sp.hole('sonst','entfernt')||new Map();merge(ordnung,await sp.hole('sonst','ordnung'));wz={...wz,...await sp.hole('sonst','wasserzeichen')};motivAblage=await sp.hole('sonst','motivablage')||null;sammlungsliste();await werkstatt.ladeEinstellung(ich);const c=await sp.hole('sonst','abgleich');if(c) abgleich.start(c).catch(e=>console.warn(e))}catch(e){fehler('Der Speicher im Browser ist nicht erreichbar.',e)}
+  try{for(const [k,f] of await sp.alle('fotos')) fotos.set(k,{...f,settings:{...neu(),...f.settings},alt:true});ordnerAlle=await sp.hole('sonst','ordnerAlle')||[await sp.hole('sonst','ordner')].filter(Boolean);entfernt=await sp.hole('sonst','entfernt')||new Map();merge(ordnung,await sp.hole('sonst','ordnung'));wz={...wz,...await sp.hole('sonst','wasserzeichen')};motivAblage=await sp.hole('sonst','motivablage')||null;sammlungsliste();await werkstatt.ladeEinstellung(ich);ziel=await sp.hole('sonst','werkstattordner')||STANDARD;eigeneZiele=await sp.hole('sonst','eigeneZiele')||[];const c=await sp.hole('sonst','abgleich');if(c) abgleich.start(c).catch(e=>console.warn(e))}catch(e){fehler('Der Speicher im Browser ist nicht erreichbar.',e)}
   ordnerliste();zeige();hinweis();if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(()=>{});
 })();

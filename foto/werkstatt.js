@@ -14,8 +14,8 @@ export async function datei(f){
 }
 const MB=n=>n>=1e9?(n/1e9).toFixed(1)+' GB':Math.max(1,Math.round(n/1e6))+' MB',viele=n=>n===1?'ein Foto':n+' Fotos',Viele=n=>n===1?'Ein Foto':n+' Fotos';
 const hash=async b=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',b))].map(x=>x.toString(16).padStart(2,'0')).join('');
-const sauber=t=>t.replace(/[\/\\:*?"<>|]/g,' ').replace(/\s+/g,' ').replace(/^[. ]+|[. ]+$/g,'').slice(0,60)||STANDARD;
-const ordnerVon=f=>(f.pfad||'').includes('/')?f.pfad.split('/').slice(-2)[0]:STANDARD;
+export const sauber=t=>t.replace(/[\/\\:*?"<>|]/g,' ').replace(/\s+/g,' ').replace(/^[. ]+|[. ]+$/g,'').slice(0,60)||STANDARD;
+export const ordnerVon=f=>(f.pfad||'').includes('/')?f.pfad.split('/').slice(-2)[0]:STANDARD;
 const zu64=b=>{let s='';for(let i=0;i<b.length;i+=32768) s+=String.fromCharCode(...b.subarray(i,i+32768));return btoa(s)},von64=t=>Uint8Array.from(atob(t),c=>c.charCodeAt(0));
 function balken(){const t=el('span',{role:'status'}),b=el('button',{type:'button',textContent:'Abbrechen'}),d=el('div',{className:'druckstand'},t,b),z={aus:false,text:s=>t.textContent=s,zu(){d.remove();z.wach?.release?.().catch(()=>{})}};b.onclick=()=>{z.aus=true;t.textContent='Wird abgebrochen …'};document.body.append(d);navigator.wakeLock?.request('screen').then(w=>z.wach=w,()=>{});return z}
 
@@ -52,7 +52,7 @@ export class Werkstatt{
     for(const f of l){if(b.aus) break;b.text(`Kopiert ${n+1} von ${l.length} …`);
       try{const d=f.file,a=await d.arrayBuffer();if(a.byteLength!==f.groesse) throw new Error('unvollständig');await this.lege(f.key,f.name,a,d.type,d.lastModified);f.lokal=f.key;if(f.dir||f.ausOrdner) f.nas=f.pfad;else{f.pfad=ordner+'/'+f.name;if(f.gelesen) f.file=null}await this.r.merke(f);n++}
       catch(e){console.warn(f.name,e);schief.push(f.name);if(e?.name==='QuotaExceededError') break}}
-    b.zu();this.r.neu();sp.setze('sonst','werkstattordner',ordner).catch(()=>{});if(!leise||schief.length) this.r.melde(`${Viele(n)} in der Werkstatt.${schief.length?` Nicht geklappt: ${schief.slice(0,3).join(', ')}${schief.length>3?' und weitere':''}. Vielleicht ist der Speicher voll.`:''}`,schief.length?9000:3500);
+    b.zu();this.r.neu();sp.setze('sonst','werkstattordner',ordner).catch(()=>{});this.r.zielIst(ordner);if(!leise||schief.length) this.r.melde(`${Viele(n)} in der Werkstatt.${schief.length?` Nicht geklappt: ${schief.slice(0,3).join(', ')}${schief.length>3?' und weitere':''}. Vielleicht ist der Speicher voll.`:''}`,schief.length?9000:3500);
   }
   async frage(l){ // nach dem Auswählen einzelner Fotos
     if(this.aktiv) return this.gleichSenden(l);l=l.filter(f=>f.file&&!f.lokal);if(!l.length) return;const o=el('input',{type:'text',className:'voll',maxLength:60,value:await sp.hole('sonst','werkstattordner').catch(()=>'')||STANDARD}),g=this.r.geraete();
@@ -97,10 +97,11 @@ export class Werkstatt{
   // iPad, iPhone und Safari: Apple lässt nur das Teilen-Menü zu
   async teile(l){
     const namen=new Set();for(const f of l){let name=f.name;for(let k=2;namen.has(name.toLowerCase());k++) name=f.name.replace(/(\.[^.]+)?$/,`-${k}$1`);namen.add(name.toLowerCase());if(name!==f.name) this.r.umbenennen(f,name)}
-    const teile=[[]];let summe=0;for(const f of l){if(teile[teile.length-1].length&&(teile[teile.length-1].length>=20||summe+f.groesse>150e6)){teile.push([]);summe=0}teile[teile.length-1].push(f);summe+=f.groesse||0}
+    l=[...l].sort((a,b)=>ordnerVon(a).localeCompare(ordnerVon(b),'de')); // jede Runde gehört in genau einen Ordner
+    const teile=[[]];let summe=0;for(const f of l){if(teile[teile.length-1].length&&(ordnerVon(teile[teile.length-1][0])!==ordnerVon(f)||teile[teile.length-1].length>=20||summe+f.groesse>150e6)){teile.push([]);summe=0}teile[teile.length-1].push(f);summe+=f.groesse||0}
     const zeige=async i=>{const t=teile[i],d=[];this.r.melde('Bereitet die Fotos vor …',60000);try{for(const f of t) d.push(await datei(f))}catch(e){return this.r.fehler('Die Fotos lassen sich nicht lesen.',e)}$('#meldung').classList.remove('da');
       const teilbar=navigator.canShare?.({files:d}),danach=()=>this.r.dialog('Sind alle angekommen?',m=>m.append(el('p',{textContent:'Die App kann auf diesem Gerät nicht selbst nachsehen. Prüfe kurz in „Dateien“, ob die Fotos im Ordner auf dem NAS liegen.'}),this.r.stapel(['Ja, alle sind da',async()=>{for(const f of t){f.nas='NAS (von dir bestätigt)';await this.r.merke(f)}this.r.neu();if(teile[i+1]) zeige(i+1);else this.r.melde('Fertig. Wenn du den Ordner vom NAS später öffnest, sind deine Bearbeitungen wieder da.',7000)},'go'],['Nein, noch einmal',()=>zeige(i)])));
-      this.r.dialog(teile.length>1?`Auf das NAS kopieren, Teil ${i+1} von ${teile.length}`:'Auf das NAS kopieren',m=>m.append(el('p',{textContent:`${Viele(t.length)}, ${MB(t.reduce((s,f)=>s+(f.groesse||0),0))}.`}),teilbar?el('ol',{},el('li',{textContent:'Unten auf „Teilen“ tippen.'}),el('li',{textContent:'„In Dateien sichern“ wählen.'}),el('li',{textContent:'Dein NAS und den Ordner aussuchen und sichern.'})):el('p',{className:'klein',textContent:'Dieser Browser kann die Fotos nicht teilen. Du bekommst sie als ZIP-Datei, die du auf dem NAS auspackst.'}),
+      this.r.dialog(teile.length>1?`Auf das NAS kopieren, Teil ${i+1} von ${teile.length}`:'Auf das NAS kopieren',m=>m.append(el('p',{textContent:`${Viele(t.length)}, ${MB(t.reduce((s,f)=>s+(f.groesse||0),0))}.`}),teilbar?el('ol',{},el('li',{textContent:'Unten auf „Teilen“ tippen.'}),el('li',{textContent:'„In Dateien sichern“ wählen.'}),el('li',{textContent:`Auf deinem NAS den Ordner „${ordnerVon(t[0])}“ aussuchen und sichern.`})):el('p',{className:'klein',textContent:'Dieser Browser kann die Fotos nicht teilen. Du bekommst sie als ZIP-Datei, die du auf dem NAS auspackst.'}),
         this.r.stapel(...(teilbar?[['Teilen',()=>navigator.share({files:d}).then(danach,e=>{if(e.name!=='AbortError') this.r.fehler('Teilen klappt nicht.',e);else zeige(i)}),'go']]:[]),['Als ZIP sichern',async()=>{sichere(d.length>1?await zip(d):d[0]);danach()},teilbar?'':'go'])))};
     zeige(0);
   }

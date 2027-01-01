@@ -43,7 +43,7 @@ export class Abgleich{
   }
   leitung(c,ok){
     const l={c,da:false,name:'Gerät',seit:Date.now(),rein:Promise.resolve(),raus:Promise.resolve()};
-    c.on('open',()=>{if(!ok()) return c.close();this.leitungen.set(c.connectionId,l);this.sende(l,{t:'hallo',name:ich,id:this.ich,l:this.rufe.liste()})});
+    c.on('open',()=>{if(!ok()) return c.close();this.leitungen.set(c.connectionId,l);this.sende(l,{t:'hallo',name:ich,id:this.ich,ordner:this.rufe.ordner(),l:this.rufe.liste()})});
     c.on('data',d=>{l.rein=l.rein.then(async()=>{if(!ok()) return;let m;
       try{const b=new Uint8Array(d.buffer?d.buffer.slice(d.byteOffset,d.byteOffset+d.byteLength):d);m=JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:b.slice(0,12)},this.schluessel,b.slice(12))))}catch{return c.close()} // falscher Schlüssel
       l.seit=Date.now();await this.nimm(l,m)}).catch(e=>console.warn('Abgleich',e))});
@@ -53,13 +53,14 @@ export class Abgleich{
   alle(m,ausser){for(const l of this.leitungen.values()) if(l!==ausser&&l.da) this.sende(l,m)}
   async nimm(l,m){
     if(m.t==='hallo'||m.t==='liste'){
-      if(m.t==='hallo'){l.da=true;l.name=String(m.name||'Gerät').slice(0,20);l.id=typeof m.id==='string'?m.id.slice(0,20):null;this.rufe.lage();this.sagGeraete()}
+      if(m.t==='hallo'){l.da=true;l.name=String(m.name||'Gerät').slice(0,20);l.id=typeof m.id==='string'?m.id.slice(0,20):null;if(Array.isArray(m.ordner)) this.rufe.ordnerDa(m.ordner.filter(o=>typeof o==='string').slice(0,60));this.rufe.lage();this.sagGeraete()}
       const neuer=this.rufe.neuerAls(new Map(m.l));for(let i=0;i<neuer.length;i+=40) await this.sende(l,{t:'fotos',l:neuer.slice(i,i+40)});
     }
     if(m.t==='hallo') this.sende(l,{t:'ordnung',o:this.rufe.ordnung()});
     if(!l.da) return;
     if(m.t==='datei'){if(m.an===this.ich) await this.rufe.datei(m.abs,m);else if(this.rolle==='halter') this.an(m.an,m);return}
     if(m.t==='geraete'&&Array.isArray(m.l)) this.andere=m.l.filter(x=>typeof x?.id==='string').map(x=>({id:x.id,name:String(x.name).slice(0,20)}));
+    if(m.t==='ordner'&&Array.isArray(m.l)){this.rufe.ordnerDa(m.l.filter(o=>typeof o==='string').slice(0,60));if(this.rolle==='halter') this.alle(m,l)}
     if(m.t==='frage') this.sende(l,{t:'liste',l:this.rufe.liste()});
     if(m.t==='fotos'){const neu=await this.rufe.uebernimm(m.l);if(neu.length) this.alle({t:'fotos',l:neu},l)}
     if(m.t==='ordnung'&&this.rufe.ordnungDa(m.o)) this.alle(m,l);
