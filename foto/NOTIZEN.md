@@ -44,6 +44,14 @@ Diese Datei hält fest, was besprochen und gebaut wurde. Sie ist öffentlich, de
 - „Farbe“ und „Helligkeit“ rechnen je Bildpunkt nach dem unbearbeiteten Foto. Beides kann auch jede andere Maske begrenzen.
 - Gefundene Flächen stehen als Text in den Einstellungen und gehen deshalb beim Abgleich, in der Sicherung und in der .xmp mit. Lightroom zeigt sie nicht an.
 
+## Gerade Linien (`linien.js`)
+- Unter „Zuschnitt“: Senkrechte automatisch aufrichten, auf Wunsch auch Waagerechte, dazu Regler für Kippen, Drehen, Wölbung und Größe sowie ein Raster.
+- Gerechnet wird wie bei einer echten Kamera (drehen, neigen, schief halten). Für „Senkrecht und waagerecht“ schätzt die Automatik die Brennweite mit (`form.b`).
+- Leere Ecken schneidet die App weg und behält dabei das Seitenverhältnis des Fotos. Ein selbst gewählter Ausschnitt wird höchstens kleiner.
+- Masken und Retusche hängen am Original und wandern deshalb mit.
+- Die Werte gehören der App (`form` in `fw:Arbeit`). Lightrooms eigene Perspektive und Objektivprofile werden weiter nur als fehlend gemeldet, weil ihre Skala nicht bekannt ist. In Lightroom ist umgekehrt nur der Zuschnitt zu sehen, nicht die Begradigung.
+- Wird nicht mit „Einstellungen kopieren“ oder Stilen übertragen.
+
 ## Abgleich zwischen Geräten (`abgleich.js`)
 - Gewünscht: automatisch zwischen Mac und iPad. Einmal mit einem 12-stelligen Code koppeln, danach verbinden sich die Geräte von selbst.
 - Direkt über WebRTC, zusätzlich mit einem Schlüssel aus dem Code verschlüsselt. Übertragen werden Bearbeitungen, Bewertungen, Stichwörter, Ebenenbilder und kleine Vorschauen, nie Originale.
@@ -70,5 +78,5 @@ Pinsel-, KI- und zusammengesetzte Masken, Bereichsreparatur, Objektivprofile, Pe
 2. Lightroom-Katalog (.lrcat) direkt lesen, samt Sammlungen.
 3. Pinselmasken und Bereichsreparatur aus Lightroom.
 4. Freistellen, Ebenenmasken, PSD öffnen.
-5. Objektivkorrektur und Perspektive.
-Vereinbarte Reihenfolge der Ausbaupakete: Ordnen (fertig), Zeigen (fertig), bessere Masken (fertig), gerade Linien.
+5. Objektivprofile (Verzeichnung, Randabschattung und Farbsäume automatisch nach Objektiv).
+Vereinbarte Reihenfolge der Ausbaupakete: Ordnen (fertig), Zeigen (fertig), bessere Masken (fertig), gerade Linien (fertig).

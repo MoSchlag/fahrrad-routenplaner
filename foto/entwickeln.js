@@ -2,6 +2,7 @@
 import {FARBEN,ZAHLEN,neu} from './xmp.js';
 import {planck} from './datei.js';
 import {entpacke} from './auswahl.js';
+import {form} from './linien.js';
 export const MAXMASKEN=8, MAXFLECKEN=24;
 const VS=`#version 300 es
 in vec2 p;out vec2 v;void main(){v=vec2(p.x,1.-p.y);gl_Position=vec4(p*2.-1.,0,1);}`;
@@ -9,7 +10,7 @@ const FS=`#version 300 es
 precision highp float;precision highp sampler2DArray;
 in vec2 v;out vec4 o;
 uniform sampler2D uBild,uKarte,uDunst,uKurve;uniform sampler2DArray uMasken;
-uniform mat3 uSicht,uGeo;uniform vec2 uGr;uniform float uLod;uniform bool uRoh,uWarn;uniform int uZeig;
+uniform mat3 uSicht,uGeo,uForm;uniform vec3 uWoelb;uniform bool uGeformt;uniform vec2 uGr;uniform float uLod;uniform bool uRoh,uWarn;uniform int uZeig;
 uniform vec3 uWB;uniform float uEV,uKon,uLi,uTi,uWe,uSw,uTex,uKla,uDun,uDyn,uSat;
 uniform float uSch,uSchR,uRau,uFRau;uniform vec4 uVig;uniform vec2 uKorn;
 uniform bool uSW;uniform vec3 uHSL[8];uniform float uGrau[8];uniform vec3 uTonS,uTonM,uTonL;
@@ -27,13 +28,15 @@ vec3 hsl(vec3 c){float a=max(c.r,max(c.g,c.b)),b=min(c.r,min(c.g,c.b)),d=a-b,h=0
 vec3 rgb(vec3 h){vec3 k=clamp(abs(mod(h.x/60.+vec3(0,4,2),6.)-3.)-1.,0.,1.);return h.z+h.y*(k-.5)*(1.-abs(2.*h.z-1.));}
 float hash(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 float rausch(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);}
+// begradigtes Bild → Original, siehe linien.js
+vec2 zurueck(vec2 g){if(!uGeformt)return g;vec3 p=uForm*vec3((g-.5)*uWoelb.xy,1);if(p.z<.05)return vec2(-9);vec2 n=p.xy/p.z;return n*(1.-uWoelb.z*min(dot(n,n),1.6))/uWoelb.xy+.5;}
 // Bereich einer Maske: 1 Helligkeit von..bis, 2 Ähnlichkeit zu einer Farbe; negativ heißt umgekehrt
 float bereich(vec4 r,vec3 f,vec3 c){float w,y=dot(c,L);
  if(abs(r.x)<1.5)w=smoothstep(r.y-r.w,r.y,y)*(1.-smoothstep(r.z,r.z+r.w,y));
  else{float d=length(c/(c.r+c.g+c.b+.12)-f/(f.r+f.g+f.b+.12))*2.2+abs(y-dot(f,L))*.3;w=1.-smoothstep(r.y*.55,r.y,d);}
  return r.x<0.?1.-w:w;}
 void main(){
- vec2 a=(uSicht*vec3(v,1)).xy;vec2 u=(uGeo*vec3(a,1)).xy;
+ vec2 a=(uSicht*vec3(v,1)).xy;vec2 u=zurueck((uGeo*vec3(a,1)).xy);
  if(any(lessThan(a,vec2(0)))||any(greaterThan(a,vec2(1)))){o=vec4(0);return;}
  if(any(lessThan(u,vec2(-.0005)))||any(greaterThan(u,vec2(1.0005)))){o=vec4(1);return;}
  fm=0.;fo=vec2(0);fg=vec3(1);
@@ -232,6 +235,7 @@ export class Werkbank{
     if(this.c.width!==breite||this.c.height!==hoehe){this.c.width=breite;this.c.height=hoehe}
     g.viewport(0,0,breite,hoehe);g.useProgram(this.p);this.setzeMasken(s);this.setzeFlecken(s);this.setzeKurve(s);
     g.uniformMatrix3fv(this.u('uSicht'),false,[sicht.w,0,0,0,sicht.h,0,sicht.x,sicht.y,1]);g.uniformMatrix3fv(this.u('uGeo'),false,G.m);
+    const F=form(s.form,this.w,this.h);g.uniform1i(this.u('uGeformt'),!F.leer);if(!F.leer){const m=F.P;g.uniformMatrix3fv(this.u('uForm'),false,[m[0],m[3],m[6],m[1],m[4],m[7],m[2],m[5],m[8]]);g.uniform3f(this.u('uWoelb'),...F.skala,F.k)}
     g.uniform2f(this.u('uGr'),this.w,this.h);f('uLod',Math.max(0,Math.log2(G.w*sicht.w/breite)));g.uniform1i(this.u('uRoh'),this.roh);g.uniform1i(this.u('uWarn'),warn);g.uniform1i(this.u('uZeig'),zeig);
     g.uniform3fv(this.u('uWB'),this.weissabgleich(s));f('uEV',s.Exposure2012);
     for(const [n,k] of [['uKon','Contrast2012'],['uLi','Highlights2012'],['uTi','Shadows2012'],['uWe','Whites2012'],['uSw','Blacks2012'],['uTex','Texture'],['uKla','Clarity2012'],['uDun','Dehaze'],['uDyn','Vibrance'],['uSat','Saturation'],['uSch','Sharpness'],['uRau','LuminanceSmoothing'],['uFRau','ColorNoiseReduction']]) f(n,s[k]/100);
@@ -244,7 +248,7 @@ export class Werkbank{
   }
   frei(){this.g.getExtension('WEBGL_lose_context')?.loseContext()}
 }
-export const ohneBearbeitung=s=>({...neu(),crop:s.crop});
+export const ohneBearbeitung=s=>({...neu(),crop:s.crop,form:s.form});
 
 // Ebenen (Text und Bilder) über das entwickelte Foto legen. B/H: Ausgabegröße in Pixeln des Zielfelds
 export const MISCHEN={'source-over':'Normal',multiply:'Multiplizieren',screen:'Negativ multiplizieren',overlay:'Ineinanderkopieren','soft-light':'Weiches Licht','hard-light':'Hartes Licht',darken:'Abdunkeln',lighten:'Aufhellen','color-dodge':'Farbig abwedeln','color-burn':'Farbig nachbelichten',luminosity:'Luminanz',color:'Farbe'};
