@@ -63,8 +63,11 @@ Diese Datei hält fest, was besprochen und gebaut wurde. Sie ist öffentlich, de
 ## Allerlei (`allerlei.js`)
 - Gewünscht: ein Reiter für Spielereien mit dem fertigen Foto, das Puzzle ist der erste, weitere sollen folgen.
 - Puzzle: 6 bis 500 Teile, einzelne herausziehen und daneben ablegen, drehen, zufällig verteilen. Nah am Platz rasten sie wieder ein. Rundherum kommt einstellbarer Platz dazu, als Untergrund Farbe, altes Papier oder Holz.
-- Reihenfolge am Schluss: Foto mit Ebenen, dann Puzzle, dann Rahmen (`fertige`). Zu sehen ist das Puzzle in „Allerlei“, „Rahmen“, Übersicht, Buch, Diashow und Export.
-- Eine andere Teilezahl legt alle Teile zurück. „Einstellungen kopieren“ und Stile nehmen das Puzzle nicht mit.
+- Briefmarke (`post.js`): Zähnung, Wert, Schriften und ein Poststempel zum Verschieben. Die Schrift ist frei, Vorgabe „FOTOPOST“, damit sie nicht wie eine echte Marke eines Landes aussieht.
+- Postkarte (`post.js`): Vorderseite mit „Grüße aus …“, Rückseite mit Nachricht, Anschrift und dem Foto als Briefmarke, oder beide Seiten zusammen auf dem Tisch.
+- Es wirkt immer nur ein Effekt (`effekt`), die Einstellungen der anderen bleiben gemerkt. Mit Effekt oder Rahmen ist der Export höchstens 7000 Pixel lang.
+- Reihenfolge am Schluss: Foto mit Ebenen, dann der Effekt, dann Rahmen (`fertige`). Zu sehen ist der Effekt in „Allerlei“, „Rahmen“, Übersicht, Buch, Diashow und Export.
+- Eine andere Teilezahl legt alle Teile zurück. „Einstellungen kopieren“ und Stile nehmen die Effekte nicht mit.
 
 ## Werkstattordner (`werkstatt.js`)
 - Gewünscht: Fotos vom iPhone auswählen, auf dem iPad immer greifbar haben und von dort in einen NAS-Ordner kopieren.

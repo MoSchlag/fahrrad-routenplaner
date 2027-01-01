@@ -1,14 +1,21 @@
 // Allerlei: Effekte, die aus dem fertigen Foto etwas Neues machen. Den Anfang macht das Puzzle.
 // settings.puzzle = {teile,rand,grund,farbe,saat,fuge,lose:[{i,x,y,w}]}; x,y: Mitte des Teils in Anteilen des Fotos, w: Drehung in Grad
 import {rahme,faktor as rahmenfaktor,untergrund} from './rahmen.js';
+import {briefmarke,markenmass,postkarte,kartenmass} from './post.js';
 export const neuesPuzzle=()=>({teile:48,rand:25,grund:'papier',farbe:'#2b3a4a',saat:1,fuge:50,lose:[]});
 export function raster(teile,B,H){let best=null;for(let c=2;c<=40;c++)for(let r=2;r<=40;r++){const f=Math.abs(Math.log(B/c/(H/r)))*.9+Math.abs(Math.log(c*r/teile));if(!best||f<best.f) best={c,r,f}}return best}
 // Größe mit dem Platz rundherum
 export const puzzlemass=(p,B,H)=>{const m=p?p.rand/100*Math.min(B,H):0;return {m,W:B+2*m,H:H+2*m}};
-export function gesamtfaktor(s,B,H){const p=puzzlemass(s.puzzle,B,H),f=Math.max(p.W,p.H)/Math.max(B,H);return s.rahmen?f*rahmenfaktor(s.rahmen,p.W,p.H):f}
-// letzter Schritt für Vorschau, Übersicht, Buch und Export: erst Puzzle, dann Rahmen
+// Es wirkt immer nur ein Effekt (settings.effekt); die Einstellungen der anderen bleiben liegen
+export const EFFEKTE={puzzle:'Puzzle',marke:'Briefmarke',karte:'Postkarte'};
+export const aktiv=s=>s.effekt==='ohne'?null:s.effekt?(s[s.effekt]?s.effekt:null):s.puzzle?'puzzle':null;
+export const effektmass=(s,B,H)=>{const a=aktiv(s);return a==='marke'?markenmass(s.marke,B,H):a==='karte'?kartenmass(s.karte,B,H):puzzlemass(a?s.puzzle:null,B,H)};
+export function effekt(c,s,o){const a=aktiv(s);return a==='marke'?briefmarke(c,s.marke,o):a==='karte'?postkarte(c,s.karte,o):a?puzzle(c,s.puzzle,o):c}
+export const hatSchluss=s=>!!(aktiv(s)||s.rahmen);
+export function gesamtfaktor(s,B,H){const p=effektmass(s,B,H),f=Math.max(p.W,p.H)/Math.max(B,H);return s.rahmen?f*rahmenfaktor(s.rahmen,p.W,p.H):f}
+// letzter Schritt für Vorschau, Übersicht, Buch und Export: erst der Effekt, dann der Rahmen
 export function fertige(c,s,{leer}={}){
-  if(s.puzzle){const q=puzzle(c,s.puzzle,{leer:leer&&!s.rahmen});c.width=c.height=1;c=q}
+  if(aktiv(s)){const q=effekt(c,s,{leer:leer&&!s.rahmen});c.width=c.height=1;c=q}
   if(s.rahmen){const q=rahme(c,s.rahmen,{leer});c.width=c.height=1;c=q}return c;
 }
 

@@ -5,7 +5,8 @@ import {mitStil,istStil} from './ordnung.js';
 import {tippe,motiv,himmel,packe,entpacke} from './auswahl.js';
 import {form,neueForm,ohneForm,schrumpfe,groesster,strecken,aufrichten} from './linien.js';
 import {RAHMEN,GRUND,NADELN,neuerRahmen,bildRahmen,ecke,mass,rahme} from './rahmen.js';
-import {neuesPuzzle,puzzlemass,puzzle,treffer,streue,teile as puzzleteile} from './allerlei.js';
+import {neuesPuzzle,puzzlemass,puzzle,treffer,streue,teile as puzzleteile,EFFEKTE,aktiv,effektmass,effekt} from './allerlei.js';
+import {neueMarke,neueKarte,SEITEN,stempelradius} from './post.js';
 const $=q=>document.querySelector(q), el=(t,a={},...k)=>{const e=document.createElement(t);for(const n in a) n in e&&n!=='style'&&n!=='list'?e[n]=a[n]:e.setAttribute(n,a[n]);e.append(...k);return e};
 const klemm=(v,a,b)=>Math.max(a,Math.min(b,v)), kopie=x=>JSON.parse(JSON.stringify(x));
 const NAMEN={Red:'Rot',Orange:'Orange',Yellow:'Gelb',Green:'Grün',Aqua:'Türkis',Blue:'Blau',Purple:'Lila',Magenta:'Magenta'};
@@ -68,15 +69,15 @@ export class Labor{
     male(0);if(hatHinter(this.s)){legeEbenen(y,this.s,this.bilder,b,h,'hinten');male(1)}legeEbenen(y,this.s,this.bilder,b,h,'vorn');return o;
   }
   puzzlebild(){
-    const m=this.mass(),G=this.G=geometrie(this.s.crop,this.w.w,this.w.h,this.foto.drehung),P=this.s.puzzle,p=puzzlemass(P,G.w,G.h),z=Math.min((m.b-24*m.d)/p.W,(m.h-24*m.d)/p.H);
+    const m=this.mass(),G=this.G=geometrie(this.s.crop,this.w.w,this.w.h,this.foto.drehung),A=aktiv(this.s),p=effektmass(this.s,G.w,G.h),z=Math.min((m.b-24*m.d)/p.W,(m.h-24*m.d)/p.H);
     // beim Schieben eines Teils bleibt das Foto gleich und wird nicht neu gerechnet
-    const o=this.schiebt&&this.zwischen?this.zwischen:this.fotofertig(G,z),e=P?puzzle(o,P,{leer:true,gewaehlt:this.teil??-1}):o;
+    const o=this.schiebt&&this.zwischen?this.zwischen:this.fotofertig(G,z),e=A==='puzzle'?puzzle(o,this.s.puzzle,{leer:true,gewaehlt:this.teil??-1}):A?effekt(o,this.s,{leer:true}):o;
     if(this.c.width!==m.b||this.c.height!==m.h){this.c.width=m.b;this.c.height=m.h}const x=this.x,X=Math.round((m.b-e.width)/2),Y=Math.round((m.h-e.height)/2);x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,m.b,m.h);x.drawImage(e,X,Y);this.V={x:0,y:0,w:1,h:1,b:m.b,h2:m.h,d:m.d};this.B=m.b;this.H=m.h;this.griffe=[];this.pz={X,Y,B:o.width,H:o.height,W:e.width,G:e.height};
     clearTimeout(this.hz);this.hz=setTimeout(()=>this.histogramm(),60);
   }
   rahmenbild(){ // fertiges Bild mit Rand, eingepasst
-    const m=this.mass(),G=this.G=geometrie(this.s.crop,this.w.w,this.w.h,this.foto.drehung),R=this.s.rahmen,p=puzzlemass(this.s.puzzle,G.w,G.h),f=R?mass(R,p.W,p.H):null,W=f?f.W*f.k:p.W,H=f?f.H*f.k:p.H,z=Math.min((m.b-24*m.d)/W,(m.h-24*m.d)/H);
-    let o=this.fotofertig(G,z);if(this.s.puzzle) o=puzzle(o,this.s.puzzle,{leer:!R});
+    const m=this.mass(),G=this.G=geometrie(this.s.crop,this.w.w,this.w.h,this.foto.drehung),R=this.s.rahmen,p=effektmass(this.s,G.w,G.h),f=R?mass(R,p.W,p.H):null,W=f?f.W*f.k:p.W,H=f?f.H*f.k:p.H,z=Math.min((m.b-24*m.d)/W,(m.h-24*m.d)/H);
+    let o=this.fotofertig(G,z);if(aktiv(this.s)) o=effekt(o,this.s,{leer:!R});
     let e=o;if(R) try{e=rahme(o,R,{leer:true})}catch(x){if(!this.rahmenfehler) this.rufe.fehler('Der Rahmen klappt auf diesem Gerät nicht.',x);this.rahmenfehler=true}
     if(this.c.width!==m.b||this.c.height!==m.h){this.c.width=m.b;this.c.height=m.h}const x=this.x,X=(m.b-e.width)/2,Y=(m.h-e.height)/2;x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,m.b,m.h);x.drawImage(e,X,Y);this.V={x:0,y:0,w:1,h:1,b:m.b,h2:m.h,d:m.d};this.B=m.b;this.H=m.h;this.griffe=[];
     clearTimeout(this.hz);this.hz=setTimeout(()=>this.histogramm(),60);if(!R) return;
@@ -142,7 +143,10 @@ export class Labor{
     const q=e=>this.F.hin(...punkt(this.G.m,...this.aufBild(e)));
     if(this.reiter==='schnitt'){const r0=this.schnittRect(),innen=a0[0]>r0.x&&a0[0]<r0.x+r0.w&&a0[1]>r0.y&&a0[1]<r0.y+r0.h;if(!g&&!innen) return null;
       return {abbruch,zieh:e=>{const a=this.aufBild(e),dx=a[0]-a0[0],dy=a[1]-a0[1];if(g) this.zieheEcke(r0,g.was,dx,dy);else{for(const [x,y] of [[dx,dy],[dx,0],[0,dy]]) if(this.setzeSchnitt({...r0,x:r0.x+x,y:r0.y+y})) break}}}}
-    if(this.reiter==='allerlei'){const P=s.puzzle,q=this.pz;if(!P||!q) return null;const t=treffer(P,q.B,q.H,p[0]-q.X,p[1]-q.Y);if(!t){if(this.teil>=0){this.teil=-1;this.panel()}return null}
+    if(this.reiter==='allerlei'&&/marke|karte/.test(aktiv(s))){const q=this.pz,K=aktiv(s)==='karte',P=s[aktiv(s)];if(!q||(K?P.seite==='hinten':!P.stempel)) return null;const R=stempelradius(q.B,q.H);
+      if(!K&&Math.hypot(p[0]-q.X-P.sx*q.W,p[1]-q.Y-P.sy*q.G)>R*1.5) return null;const a=K?[P.gx,P.gy]:[P.sx,P.sy];this.schiebt=true;
+      return {abbruch:()=>{this.schiebt=false;abbruch()},zieh:(_,n)=>{const x=a[0]+(n[0]-p[0])/(K?q.B:q.W),y=a[1]+(n[1]-p[1])/(K?q.H:q.G);if(K){P.gx=klemm(x,0,1);P.gy=klemm(y,.05,.95)}else{P.sx=klemm(x,.02,.98);P.sy=klemm(y,.02,.98)}},ende:()=>{this.schiebt=false}}}
+    if(this.reiter==='allerlei'){const P=aktiv(s)==='puzzle'&&s.puzzle,q=this.pz;if(!P||!q) return null;const t=treffer(P,q.B,q.H,p[0]-q.X,p[1]-q.Y);if(!t){if(this.teil>=0){this.teil=-1;this.panel()}return null}
       const T=puzzleteile(P,q.B,q.H),heim=T.l[t.i];let l=t.lose>=0?P.lose[t.lose]:null,weit=false;const x0=l?l.x:heim.x/q.B,y0=l?l.y:heim.y/q.H,M=puzzlemass(P,q.B,q.H);this.schiebt=true;
       const fertig=()=>{this.schiebt=false};return {abbruch:()=>{fertig();abbruch()},zieh:(_,n)=>{const dx=n[0]-p[0],dy=n[1]-p[1];if(!weit&&Math.hypot(dx,dy)<7*this.V.d) return;weit=true;if(l) P.lose.splice(P.lose.indexOf(l),1);else l={i:t.i,x:x0,y:y0,w:0};P.lose.push(l);this.teil=t.i;
           const halb=Math.max(T.w,T.h)*.72,ux=Math.max(0,M.m-halb)/q.B,uy=Math.max(0,M.m-halb)/q.H;l.x=klemm(x0+dx/q.B,-ux,1+ux);l.y=klemm(y0+dy/q.H,-uy,1+uy)},
@@ -348,8 +352,26 @@ export class Labor{
     return r;
   }
   p_allerlei(){
-    const P=this.s.puzzle,r=[this.kopf('Puzzle',P?()=>{this.s.puzzle=null;this.teil=-1}:null)];
-    if(!P) return [...r,el('p',{className:'klein',textContent:'Zerlegt das Foto in Puzzleteile. Einzelne kannst du herausnehmen und daneben ablegen, das Bild bekommt dafür rundherum Platz.'}),this.reihe(this.knopf('Puzzle machen',()=>{this.s.puzzle=neuesPuzzle();this.teil=-1;this.fest();this.panel()}))];
+    const a=aktiv(this.s),bau={puzzle:neuesPuzzle,marke:neueMarke,karte:neueKarte},nimm=k=>{this.s.effekt=k||'ohne';if(k) this.s[k]??=bau[k]();this.teil=-1;this.fest();this.panel()};
+    const r=[this.kopf('Allerlei'),this.reihe(this.knopf('Ohne',()=>nimm(null),{an:!a}),...Object.entries(EFFEKTE).map(([k,t])=>this.knopf(t,()=>nimm(k),{an:a===k})))];
+    if(!a) return [...r,el('p',{className:'klein',textContent:'Macht aus deinem fertigen Foto etwas Neues. Dein Foto und deine Bearbeitung bleiben dabei erhalten.'})];
+    return [...r,this.kopf(EFFEKTE[a],()=>{this.s[a]=bau[a]();this.teil=-1}),...this['a_'+a]()];
+  }
+  feld(P,k,t,platz='',lang){const i=el(lang?'textarea':'input',{...(lang?{}:{type:'text',className:'voll'}),maxLength:lang||60,value:P[k]||'',placeholder:platz});i.oninput=()=>{P[k]=i.value;this.mal()};i.onchange=()=>this.fest();return el('label',{className:'feld'},t,i)}
+  farbfeld(P,k,t){const f=el('input',{type:'color',value:P[k],'aria-label':t});f.oninput=()=>{P[k]=f.value;this.mal()};f.onchange=()=>this.fest();return f}
+  tisch(P){return [this.kopf('Untergrund'),this.reihe(this.waehl(Object.entries(GRUND),P.grund,x=>{P.grund=x;this.fest();this.panel()},'Untergrund'),...(P.grund==='farbe'?[this.farbfeld(P,'grundfarbe','Farbe des Untergrunds')]:[])),this.schieber('Platz rundherum',P.rand,0,60,1,12,v=>P.rand=v),this.schieber('Schief liegen',P.schief,-15,15,.5,0,v=>P.schief=v)]}
+  a_marke(){
+    const P=this.s.marke;return [this.feld(P,'wert','Wert','80'),this.feld(P,'land','Schrift unten links','FOTOPOST'),this.feld(P,'text','Schrift unten rechts','Zum Beispiel: Pepi 2027'),this.reihe(el('span',{className:'klein',textContent:'Schriftfarbe'}),this.farbfeld(P,'farbe','Schriftfarbe')),
+      this.kopf('Poststempel'),this.reihe(this.knopf('Stempel',()=>{P.stempel=!P.stempel;this.fest();this.panel()},{an:P.stempel}),...(P.stempel?[...[['#15151c','Schwarz'],['#9c1f1f','Rot'],['#1c3f8f','Blau'],['#f2f2f2','Weiß']].map(([f,n])=>el('button',{type:'button',className:'tupfer',title:n,'aria-label':'Stempelfarbe '+n,'aria-pressed':P.tinte===f,style:'--f:'+f,onclick:()=>{P.tinte=f;this.fest();this.panel()}}))]:[])),
+      ...(P.stempel?[el('p',{className:'klein',textContent:'Den Stempel kannst du im Bild mit dem Finger verschieben.'}),this.feld(P,'ort','Ort im Stempel','FOTOWERKSTATT'),this.feld(P,'datum','Datum im Stempel')]:[]),...this.tisch(P)];
+  }
+  a_karte(){
+    const P=this.s.karte,v=P.seite!=='hinten',h=P.seite!=='vorn';return [this.reihe(...Object.entries(SEITEN).map(([k,t])=>this.knopf(t,()=>{P.seite=k;this.fest();this.panel()},{an:P.seite===k}))),
+      this.feld(P,'gruss','Gruß','Grüße aus'),this.feld(P,'ort','Ort oder Name','Zum Beispiel: Oberhausen'),...(v?[this.reihe(el('span',{className:'klein',textContent:'Schriftfarbe'}),this.farbfeld(P,'farbe','Schriftfarbe')),this.schieber('Schriftgröße',P.gr,40,200,1,100,x=>P.gr=x),el('p',{className:'klein',textContent:'Die Schrift kannst du im Bild mit dem Finger verschieben.'}),this.schieber('Weißer Rand',P.weiss,0,12,.5,4,x=>P.weiss=x)]:[]),
+      ...(h?[this.kopf('Rückseite'),this.feld(P,'text','Deine Nachricht','Liebe Grüße!',600),this.feld(P,'adresse','Anschrift, eine Zeile je Angabe','Name',200),this.feld(P,'wert','Wert der Briefmarke','95'),this.reihe(this.knopf('Poststempel',()=>{P.stempel=!P.stempel;this.fest();this.panel()},{an:P.stempel})),...(P.stempel?[this.feld(P,'datum','Datum im Stempel')]:[])]:[]),...this.tisch(P)];
+  }
+  a_puzzle(){
+    const P=this.s.puzzle,r=[];
     const G=this.bereit?geometrie(this.s.crop,this.w.w,this.w.h,this.foto.drehung):null,T=G?puzzleteile(P,G.w,G.h):null,l=P.lose.find(t=>t.i===this.teil);
     const zahl=el('p',{className:'klein',textContent:T?`${T.l.length} Teile (${T.c} × ${T.r})${P.lose.length?`, ${P.lose.length} herausgenommen`:''}.`:''});
     r.push(el('p',{className:'klein',textContent:'Zieh ein Teil im Bild heraus und leg es ab, wo du willst. Nah an seinem Platz rastet es wieder ein.'}),
