@@ -25,8 +25,10 @@
     <button id="zeigenknopf" aria-haspopup="dialog">Zeigen</button>
     <button id="abgleichknopf" aria-haspopup="dialog">Abgleich</button>
     <button id="mehrknopf" aria-haspopup="dialog">Mehr</button>
+    <nav class="module" aria-label="Bereiche"></nav>
   </header>
   <div class="leiste" id="zielzeile" hidden><label for="zielordner">In den Ordner</label><select id="zielordner"></select></div>
+  <div id="koerper"><div id="links" class="tafel"></div><div id="mitte">
   <div class="leiste filter" id="filter" hidden>
     <input type="search" id="suche" placeholder="Name, Stichwort, Kamera" aria-label="Suchen">
     <select id="fordner" aria-label="Ordner"></select>
@@ -47,7 +49,8 @@
       <ul><li><b>Mac:</b> Im Finder „Gehe zu“, dann „Mit Server verbinden“, und smb:// mit dem Namen deines NAS eingeben. Danach erscheint es hier bei „Ordner öffnen“.</li><li><b>iPad:</b> In der App „Dateien“ oben auf die drei Punkte, dann „Mit Server verbinden“. Danach erscheint es hier beim Auswählen.</li></ul></details>
     <p class="klein">Deine Originale werden nie verändert, und alles rechnet auf deinem Gerät. An andere Geräte gehen Fotos nur, wenn du sie selbst an deine eigenen sendest.</p>
   </section>
-  <div id="raster"></div><div id="ende"></div>
+  <div id="rolle"><div id="raster"></div><div id="ende"></div></div><div id="lupe" hidden></div><div id="werkleiste"></div>
+  </div><div id="rechts" class="tafel re"></div></div>
   <div id="sammel" class="leiste" hidden><b></b>
     <button data-s="alle">Alle</button><button data-s="vergleich">Vergleichen</button><button data-s="zeigen">Zeigen</button><button data-s="sammlung">Zur Sammlung</button><button data-s="heraus" hidden>Aus Sammlung nehmen</button><button data-s="stil">Stil anwenden</button><button data-s="einfuegen">Einstellungen einfügen</button><button data-s="sterne">Bewerten</button><button data-s="farbe">Farbe</button><button data-s="woerter">Stichwörter</button><button data-s="export" class="go">Exportieren</button><button data-s="xmp">Für Lightroom sichern</button><button data-s="kopieren">Kopieren &amp; senden</button><button data-s="raus">Aus Liste nehmen</button></div>
 </main>
@@ -58,8 +61,10 @@
     <button id="undo" aria-label="Rückgängig" title="Rückgängig">↶</button><button id="redo" aria-label="Wiederholen" title="Wiederholen">↷</button>
     <button id="vergleich" title="Gedrückt halten">Vorher</button>
     <button id="exportknopf" class="go">Exportieren</button>
+    <nav class="module" aria-label="Bereiche"></nav>
   </header>
   <div class="arbeit">
+    <div id="lablinks" class="tafel"></div>
     <div id="buehne"><canvas id="bild" aria-label="Foto"></canvas>
       <div id="zoomleiste"><button data-z="ein">Einpassen</button><button data-z="eins">100 %</button></div></div>
     <aside>
@@ -85,6 +90,7 @@
   <div id="bseiten"></div>
 </main>
 <main id="diashow" hidden><div id="dbuehne"></div><div id="dleiste"><button id="dzurueck" aria-label="Voriges Foto">‹</button><button id="dpause">Pause</button><button id="dvor" aria-label="Nächstes Foto">›</button><span id="dstand"></span><button id="dende">Beenden</button></div></main>
+<div id="filmkopf"></div><div id="film" aria-label="Filmstreifen"><div id="filmrolle"></div></div>
 <dialog id="dialog"><form method="dialog"></form></dialog>
 <div id="meldung" role="status"></div>
 <input type="file" id="ordnerwahl" webkitdirectory multiple hidden>

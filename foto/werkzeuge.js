@@ -22,7 +22,7 @@ export class Labor{
   constructor(rufe){
     this.rufe=rufe;this.w=new Werkbank();this.w.neuLaden=()=>this.rufe.neuLaden();this.c=$('#bild');this.x=this.c.getContext('2d');this.reiter='licht';this.bilder=new Map();this.zoom=1;this.m=[.5,.5];
     this.wahl={maske:-1,fleck:-1,ebene:-1};this.pinsel={r:.05,weich:.6,weg:false};this.kimodus='dazu';this.fleckart={r:.02,art:'reparatur'};this.verh='frei';this.farbreiter='Hue';this.kanal='rgb';
-    for(const [k,t] of [['licht','Licht'],['farbe','Farbe'],['detail','Details'],['schnitt','Zuschnitt'],['masken','Masken'],['retusche','Retusche'],['ebenen','Ebenen'],['rahmen','Rahmen'],['allerlei','Allerlei'],['info','Info']]) $('#reiter').append(el('button',{textContent:t,onclick:()=>{this.reiter=k;this.nachWahl=null;this.alterPunkte=null;this.einpassen();this.panel()}},));
+    for(const [k,t] of [['grund','Entwickeln'],['licht','Licht'],['farbe','Farbe'],['detail','Details'],['schnitt','Zuschnitt'],['masken','Masken'],['retusche','Retusche'],['ebenen','Ebenen'],['rahmen','Rahmen'],['allerlei','Allerlei'],['info','Info']]) $('#reiter').append(el('button',{textContent:t,'data-r':k,onclick:()=>{this.reiter=k;this.nachWahl=null;this.alterPunkte=null;this.einpassen();this.panel()}},));
     new ResizeObserver(()=>this.mal()).observe($('#buehne'));this.zeiger();
     $('#undo').onclick=()=>this.zurueck(-1);$('#redo').onclick=()=>this.zurueck(1);
     const v=$('#vergleich');v.onpointerdown=e=>{v.setPointerCapture(e.pointerId);this.vorher=true;this.mal()};v.onpointerup=v.onpointercancel=()=>{this.vorher=false;this.mal()};
@@ -38,7 +38,7 @@ export class Labor{
   ersetze(s){this.foto.settings=s;this.wahl={maske:-1,fleck:-1,ebene:-1};this.fest();this.panel();this.mal()}
   // dasselbe Foto wurde auf einem anderen Gerät geändert; Rückgängig führt zum hiesigen Stand zurück
   vonAussen(){this.folge=this.folge.slice(0,this.stand+1);const j=JSON.stringify(this.s);if(j!==this.folge[this.stand]){this.folge.push(j);this.stand++}this.wahl={maske:-1,fleck:-1,ebene:-1};this.panel();this.mal()}
-  knoepfe(){$('#undo').disabled=this.stand<1;$('#redo').disabled=this.stand>=this.folge.length-1}
+  knoepfe(){this.rufe.schritt?.();$('#undo').disabled=this.stand<1;$('#redo').disabled=this.stand>=this.folge.length-1}
 
   // ---- Bühne
   geo(){
@@ -265,8 +265,20 @@ export class Labor{
   reihe(...k){return el('div',{className:'knoepfe'},...k)}
   waehl(opt,wert,f,name){const s=el('select',{'aria-label':name});for(const [v,t] of opt) s.append(el('option',{value:v,textContent:t}));s.value=wert;s.onchange=()=>f(s.value);return s}
   panel(){
-    const p=$('#regler'),y=this.altReiter===this.reiter?p.scrollTop:0;this.altReiter=this.reiter;this.winkelAb=null;this.formAb=undefined;[...$('#reiter').children].forEach((b,i)=>b.setAttribute('aria-pressed',['licht','farbe','detail','schnitt','masken','retusche','ebenen','rahmen','allerlei','info'][i]===this.reiter));
-    this.knoepfe();p.replaceChildren(...this['p_'+this.reiter]().filter(Boolean));p.scrollTop=y;this.mal();
+    const p=$('#regler'),y=this.altReiter===this.reiter?p.scrollTop:0;this.altReiter=this.reiter;this.winkelAb=null;this.formAb=undefined;[...$('#reiter').children].forEach(b=>b.setAttribute('aria-pressed',b.dataset.r===this.reiter));
+    this.knoepfe();p.replaceChildren(...this['p_'+this.reiter]().filter(Boolean));p.classList.toggle('gruppen',this.reiter==='grund');p.scrollTop=y;this.mal();
+  }
+  // große Ansicht: Licht, Farbe und Details untereinander, jeder Abschnitt zum Zuklappen
+  p_grund(){
+    const g=[];for(const k of [...this.p_licht(),...this.p_farbe(),...this.p_detail()].filter(Boolean)){if(k.matches('h3')||!g.length) g.push([]);g[g.length-1].push(k)}
+    const name=a=>a[0].firstChild.textContent,auto=g[0].pop(),folge=['Weißabgleich','Licht','Präsenz','Farbe','Gradationskurve'];g.shift();g.sort((a,b)=>{const i=folge.indexOf(name(a)),j=folge.indexOf(name(b));return (i<0?9:i)-(j<0?9:j)});
+    const zu=this.rufe.zu();return [auto,...g.map(a=>{const n=name(a),s=el('section',{className:zu.has(n)?'zu':''},...a);a[0].onclick=e=>{if(e.target!==a[0]) return;zu.has(n)?zu.delete(n):zu.add(n);s.classList.toggle('zu');this.rufe.zuGeaendert()};return s})];
+  }
+  umstellen(an){const r=this.reiter;if(an&&/^(licht|farbe|detail)$/.test(r)) this.reiter='grund';else if(!an&&r==='grund') this.reiter='licht';if(r!==this.reiter&&this.foto) this.panel();else if(this.foto) this.mal()}
+  stilliste(){return this.rufe.stile().map(t=>({name:t.name,an:istStil(this.s,t.w),f:()=>this.ersetze(mitStil(this.s,t.w))}))}
+  schritte(){ // Verlauf, neueste zuerst
+    const N={crop:'Zuschnitt',form:'Gerade Linien',motiv:'Motiv',rahmen:'Rahmen',alter:'Alter',effekt:'Effekt',masken:'Maske',flecken:'Retusche',ebenen:'Ebene',kurven:'Gradationskurve',ConvertToGrayscale:'Schwarzweiß',IncrementalTemperature:'Temperatur',IncrementalTint:'Tönung',Sharpness:'Schärfen',LuminanceSmoothing:'Rauschen verringern',ColorNoiseReduction:'Farbrauschen verringern'},art=k=>N[k]||TITEL[k]||EFFEKTE[k]||(/Adjustment|GrayMixer/.test(k)?'Farben einzeln':/SplitToning|ColorGrade/.test(k)?'Color-Grading':/Vignette/.test(k)?'Vignette':/Grain/.test(k)?'Körnung':/Parametric/.test(k)?'Gradationskurve':'Änderung'),o=this.folge.map(j=>JSON.parse(j));
+    return o.map((s,i)=>{let text='Geöffnet';if(i){const a=o[i-1],k=Object.keys(s).filter(k=>JSON.stringify(s[k])!==JSON.stringify(a[k])),n=[...new Set(k.map(art))],st=n.length>2&&this.rufe.stile().find(t=>istStil(s,t.w));text=st?`Stil: ${st.name}`:n.length>2?'Mehrere Einstellungen':n.join(', ');if(k.length===1&&typeof s[k[0]]==='number') text+=`  ${s[k[0]]>0?'+':''}${String(+s[k[0]].toFixed(2)).replace('.',',')}`}return {text,an:i===this.stand,f:()=>this.zurueck(i-this.stand)}}).reverse();
   }
   p_licht(){
     const L=['Exposure2012','Contrast2012','Highlights2012','Shadows2012','Whites2012','Blacks2012'];

@@ -126,3 +126,12 @@ Vereinbarte Reihenfolge der Ausbaupakete: Ordnen (fertig), Zeigen (fertig), bess
 - Unbearbeitete Fotos werden für die Übersicht nur gedreht, nicht entwickelt. JPEG werden gleich beim Öffnen verkleinert.
 - Ordner werden in Portionen zu 250 Dateien aufgenommen, `.xmp` und RAW immer zuerst, sonst stimmt die Zuordnung nicht.
 - Beim Einlesen wird gesammelt gespeichert (`merkeSpaeter`).
+
+## Große Ansicht (`ansicht.js`)
+- Gewünscht: aufgebaut wie Lightroom Classic, „dann fühl ich mich wie zuhause“. Ab 1200 Punkten Breite von selbst, abschaltbar unter „Mehr“ („Einfache Ansicht“). iPhone und schmale Fenster bleiben einfach.
+- Bibliothek: links Navigator, Katalog, Ordnerbaum, Sammlungen, Farben; Mitte Raster oder Lupe; rechts Histogramm, Auswahl, Ad-hoc-Entwicklung, Stichwörter, Metadaten; unten Werkzeugleiste und Filmstreifen.
+- Entwickeln: links Vorgaben und Verlauf, rechts Licht, Farbe und Details untereinander zum Zuklappen (`p_grund`).
+- Ein Klick wählt aus, Doppelklick öffnet die Lupe. Tasten wie gewohnt: G, E, C, D, R, Q, P, X, U, 0 bis 9, Pfeile.
+- Die Seitenleisten setzen nur die vorhandenen Auswahlfelder (`#fordner`, `#fsammlung` …), dort liegt der Zustand.
+- Kein Logo und keine Symbole von Adobe verwenden.
+- Stile „Hochzeit“ (warm, weich, weiße Kleider geschützt) und „Hochzeit Schwarzweiß“ gehören zu den mitgelieferten.

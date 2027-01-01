@@ -7,6 +7,7 @@ import {STILE} from './stile.js';
 import {FARBMARKEN,farbmarke,farbwort,leer as leereOrdnung,merge,liste as benannt,drin,neueId,spaeter,stilAus,mitStil} from './ordnung.js';
 import {diashow,stempel as praege,ORTE,WZ,Buch} from './zeigen.js';
 import {Werkstatt,da,datei,STANDARD,sauber,ordnerVon} from './werkstatt.js';
+import {Ansicht} from './ansicht.js';
 import * as sp from './speicher.js';
 import {zip,sichere} from './paket.js';
 import {Abgleich,ich,neuerCode,rein,gueltig,schoen} from './abgleich.js';
@@ -26,7 +27,7 @@ const stempel=f=>f.eigen?f.ez||f.zeit||1:0;
 // beim Einlesen vieler Fotos gesammelt schreiben
 const stapelF=new Map(),stapelM=new Map();let stapelUhr=0;
 function merkeSpaeter(f,mini){stapelF.set(f.key,f);if(mini) stapelM.set('mini|'+f.key,mini);stapelUhr||=setTimeout(async()=>{stapelUhr=0;const a=[...stapelF.values()].filter(f=>fotos.get(f.key)===f).map(f=>[f.key,satz(f)]),b=[...stapelM];stapelF.clear();stapelM.clear();try{await sp.viele('fotos',a);if(b.length) await sp.viele('bilder',b)}catch(e){fehler('Speichern klappt nicht.',e)}},300)}
-function geaendert(f){f.zeit=Date.now();f.ez=Math.max(f.zeit,stempel(f)+1);f.eigen=true;f.hat=veraendert(f.settings);clearTimeout(f.mz);f.mz=setTimeout(()=>{merke(f);abgleich.fotos([paket(f)])},250);f.alt=true;if($('#labor').hidden) erneuere(f)}
+function geaendert(f){f.zeit=Date.now();f.ez=Math.max(f.zeit,stempel(f)+1);f.eigen=true;f.hat=veraendert(f.settings);clearTimeout(f.mz);f.mz=setTimeout(()=>{merke(f);abgleich.fotos([paket(f)])},250);f.alt=true;if($('#labor').hidden) erneuere(f);else if(f.imStreifen){clearTimeout(f.sz);f.sz=setTimeout(()=>bildchen(f),500)}}
 
 // ---- Fotos aufnehmen
 function neuesFoto(name,groesse){const key=name+'|'+groesse,f={key,name,groesse,raw:RAW.test(name),sterne:0,flagge:0,farbe:'',woerter:[],drehung:1,settings:neu(),zeit:0,eigen:false,hat:false,fehlt:[],info:{},datum:'',gelesen:false};fotos.set(key,f);return f}
@@ -94,6 +95,7 @@ addEventListener('dragover',e=>e.preventDefault());addEventListener('drop',e=>{e
 function ordnerliste(){const mitUnter=new Map(),direkt=new Set([...fotos.values()].map(f=>teil(f.pfad||'')).filter(Boolean));
   // obere Ordner mit anbieten, wenn mehrere Unterordner darin liegen
   for(const p of direkt){const t=p.split('/');for(let i=1;i<t.length;i++){const a=t.slice(0,i).join('/');mitUnter.set(a,(mitUnter.get(a)||new Set()).add(t[i]))}}for(const [a,k] of mitUnter) if(k.size>1) direkt.add(a);
+  const jetzt=$('#fordner').value;if(jetzt&&[...direkt].some(p=>p.startsWith(jetzt+'/'))) direkt.add(jetzt);
   const o=[...direkt].sort((a,b)=>a.localeCompare(b,'de',{numeric:true})),s=$('#fordner'),v=s.value;s.replaceChildren(el('option',{value:'',textContent:'Alle Ordner'}),...o.map(p=>el('option',{value:p,textContent:p})));s.value=o.includes(v)?v:'';s.hidden=!o.length}
 const passt=(f,{q,st,z,fa})=>f.sterne>=(st||0)&&(!fa||farbmarke(f)===fa)&&(!z||(z==='gut'?f.flagge>0:z==='weg'?f.flagge<0:z==='offen'?!f.flagge:f.hat))&&(!q||[f.name,f.pfad,f.info?.kamera,f.info?.objektiv,...(f.woerter||[])].join(' ').toLowerCase().includes(q));
 function zeige(){
@@ -101,22 +103,26 @@ function zeige(){
   liste=[...fotos.values()].filter(f=>passt(f,{q,st,z,fa})&&(!sg||inSammlung(f,sg))&&(!o||(f.pfad||'').startsWith(o+'/')));
   liste.sort((a,b)=>so==='name'?a.name.localeCompare(b.name,'de',{numeric:true}):(so==='neu'?-1:1)*((a.datum||'')<(b.datum||'')?-1:(a.datum||'')>(b.datum||'')?1:0));
   $('#leer').hidden=!!fotos.size;$('#filter').hidden=!fotos.size;$('#anzahl').textContent=liste.length===fotos.size?`${liste.length} ${liste.length===1?'Foto':'Fotos'}`:`${liste.length} von ${fotos.size} Fotos`;
-  waechter.disconnect();$('#raster').replaceChildren();gezeigt=0;mehr();if(!liste.length&&fotos.size) $('#raster').append(el('p',{className:'klein',textContent:'Kein Foto passt zu diesem Filter.'}));sammel();
+  const rolle=$('#rolle'),y=rolle.scrollTop,n=gezeigt,gleich=zeige.q===(zeige.q=[q,st,z,fa,sg?.id,o,so].join('|'));waechter.disconnect();$('#raster').replaceChildren();gezeigt=0;mehr();if(ansicht.an&&gleich){while(gezeigt<Math.min(n,liste.length)) mehr();rolle.scrollTop=y}if(!liste.length&&fotos.size) $('#raster').append(el('p',{className:'klein',textContent:'Kein Foto passt zu diesem Filter.'}));sammel();ansicht.liste();
 }
 function mehr(){const s=document.createDocumentFragment();for(const f of liste.slice(gezeigt,gezeigt+200)){s.append(f.k=kachel(f))}gezeigt=Math.min(liste.length,gezeigt+200);$('#raster').append(s)}
-new IntersectionObserver(e=>{if(e[0].isIntersecting&&gezeigt<liste.length) mehr()},{rootMargin:'1200px'}).observe($('#ende'));
-const waechter=new IntersectionObserver(es=>{for(const e of es){const f=fotos.get(e.target.dataset.k);if(!f) continue;f.sichtbar=e.isIntersecting;if(f.sichtbar){const i=schlange.indexOf(f);if(i>0){schlange.splice(i,1);schlange.unshift(f)}bildchen(f)}}},{rootMargin:'300px'});
+// in der großen Ansicht rollt nur die Mitte, deshalb richten sich die Wächter nach ihr
+let endwaechter,waechter;
+function wache(root){endwaechter?.disconnect();waechter?.disconnect();
+  endwaechter=new IntersectionObserver(e=>{if(e[0].isIntersecting&&gezeigt<liste.length){mehr();endwaechter.unobserve($('#ende'));endwaechter.observe($('#ende'))}},{root,rootMargin:'1200px'});endwaechter.observe($('#ende'));
+  waechter=new IntersectionObserver(es=>{for(const e of es){const f=fotos.get(e.target.dataset.k);if(!f) continue;f.sichtbar=e.isIntersecting;if(f.sichtbar){const i=schlange.indexOf(f);if(i>0){schlange.splice(i,1);schlange.unshift(f)}bildchen(f)}}},{root,rootMargin:'300px'})}
+wache(null);
 function kachel(f){const b=el('button',{className:'foto','data-k':f.key,title:f.name});b.append(f.url?el('img',{src:f.url,alt:'',draggable:false}):el('span',{className:'ph',textContent:f.ohneBild?'Keine Vorschau':''}),el('small',{},el('i'),el('span',{textContent:f.name}),f.lokal&&!f.nas?el('em',{textContent:f.post?'wartet':'nur hier',title:f.post?'Wird gesendet, sobald das andere Gerät erreichbar ist':'Nur in der Werkstatt gespeichert, noch nicht auf dem NAS'}):'',el('b',{textContent:'★'.repeat(f.sterne)})));klassen(f,b);waechter.observe(b);return b}
-const klassen=(f,b)=>{const fa=FARBMARKEN.find(x=>x[0]===farbmarke(f)),i=b.querySelector('small i');i.hidden=!fa;if(fa) i.style.setProperty('--f',fa[2]);b.classList.toggle('gut',f.flagge>0);b.classList.toggle('weg',f.flagge<0);b.classList.toggle('hat',!!f.hat);b.classList.toggle('an',auswahl.has(f.key));b.setAttribute('aria-label',`${f.name}${f.sterne?`, ${f.sterne} Sterne`:''}${f.hat?', bearbeitet':''}${farbmarke(f)?', '+farbwort(farbmarke(f)):''}${auswahl.has(f.key)?', ausgewählt':''}`)};
-function erneuere(f){if(f.k?.isConnected){klassen(f,f.k);f.k.querySelector('small b').textContent='★'.repeat(f.sterne);if(f.sichtbar) bildchen(f)}}
+const klassen=(f,b)=>{const fa=FARBMARKEN.find(x=>x[0]===farbmarke(f)),i=b.querySelector('small i');i.hidden=!fa;if(fa) i.style.setProperty('--f',fa[2]);b.classList.toggle('gut',f.flagge>0);b.classList.toggle('weg',f.flagge<0);b.classList.toggle('hat',!!f.hat);b.classList.toggle('an',auswahl.has(f.key));b.classList.toggle('aktiv',ansicht.an&&ansicht.aktiv===f);b.setAttribute('aria-label',`${f.name}${f.sterne?`, ${f.sterne} Sterne`:''}${f.hat?', bearbeitet':''}${farbmarke(f)?', '+farbwort(farbmarke(f)):''}${auswahl.has(f.key)?', ausgewählt':''}`)};
+function erneuere(f){if(f.k?.isConnected){klassen(f,f.k);f.k.querySelector('small b').textContent='★'.repeat(f.sterne)}if(f.sichtbar&&f.k?.isConnected||f.imStreifen) bildchen(f)}
 // Vorschaubilder: mehrere zugleich, nur was gerade zu sehen ist; erst das grobe Bild aus dem Dateikopf, dann das feine
 const wunsch=new Set();let baut=0;
 function bildchen(f){if(f.url&&!f.alt&&!f.grob||f.inArbeit||f.ohneBild) return;wunsch.add(f);baue()}
 function baue(){
   while(baut<4&&wunsch.size){
-    let w=null;for(const f of wunsch){if(!f.sichtbar){wunsch.delete(f);continue}if(!w||!f.url&&w.url) w=f;if(!w.url) break}if(!w) return;
+    let w=null;for(const f of wunsch){if(!f.sichtbar&&!f.imStreifen){wunsch.delete(f);continue}if(!w||!f.url&&w.url) w=f;if(!w.url) break}if(!w) return;
     const f=w;wunsch.delete(f);baut++;f.inArbeit=true;
-    machBildchen(f).catch(e=>{console.warn(f.name,e);if(da(f)&&!f.grob) f.ohneBild=true;f.grob=false;const p=f.k?.querySelector('.ph');if(p&&da(f)) p.textContent='Keine Vorschau'}).finally(()=>{baut--;f.inArbeit=false;if((f.alt||f.grob)&&f.sichtbar) bildchen(f);baue()});
+    machBildchen(f).catch(e=>{console.warn(f.name,e);if(da(f)&&!f.grob) f.ohneBild=true;f.grob=false;const p=f.k?.querySelector('.ph');if(p&&da(f)) p.textContent='Keine Vorschau'}).finally(()=>{baut--;f.inArbeit=false;if((f.alt||f.grob)&&(f.sichtbar||f.imStreifen)) bildchen(f);baue()});
   }
 }
 async function grundlage(f){
@@ -141,15 +147,15 @@ async function machBildchen(f){
   const fertig=await sp.hole('bilder',f.key)||null,erst=!fertig&&!f.url;let q=null;f.alt=false;
   if(erst||!fertig&&!da(f)) q=await mini(f);const grob=!!q;
   if(!q){const g=fertig?new Blob([fertig],{type:'image/jpeg'}):await grundlage(f);if(!g){abgleich.will([['bilder',f.key]]);f.grob=false;return}q=await createImageBitmap(g)}
-  const c=f.hat||veraendert(f.settings)?await entwickelt(f,q,440):schlicht(f,q,440),j=await new Promise(r=>c.toBlob(r,'image/jpeg',.85));if(f.url) URL.revokeObjectURL(f.url);f.url=URL.createObjectURL(j);f.grob=grob&&da(f);if(grob&&!da(f)) abgleich.will([['bilder',f.key]]);
-  const a=f.k?.querySelector('img,.ph');a?.replaceWith(el('img',{src:f.url,alt:'',draggable:false}));
+  const c=f.hat||veraendert(f.settings)?await entwickelt(f,q,440):schlicht(f,q,440),j=await new Promise(r=>c.toBlob(r,'image/jpeg',.85));const alt=f.url,bild=el('img',{src:URL.createObjectURL(j),alt:'',draggable:false});await bild.decode().catch(()=>{});f.url=bild.src;if(alt) setTimeout(()=>URL.revokeObjectURL(alt),1000);f.grob=grob&&da(f);if(grob&&!da(f)) abgleich.will([['bilder',f.key]]);
+  const a=f.k?.querySelector('img,.ph');a?.replaceWith(bild);ansicht.bild(f);
 }
-$('#raster').onclick=e=>{const b=e.target.closest('.foto');if(!b) return;const f=fotos.get(b.dataset.k);
+$('#raster').onclick=e=>{const b=e.target.closest('.foto');if(!b) return;const f=fotos.get(b.dataset.k);if(ansicht.an) return ansicht.klick(f,e);
   if(waehlen||e.metaKey||e.ctrlKey||e.shiftKey){if(!waehlen) setzeWaehlen(true);if(e.shiftKey&&anker){const i=liste.indexOf(anker),j=liste.indexOf(f);for(const x of liste.slice(Math.min(i,j),Math.max(i,j)+1)) auswahl.add(x.key)}else auswahl.has(f.key)?auswahl.delete(f.key):auswahl.add(f.key);anker=f;for(const x of liste) if(x.k?.isConnected) klassen(x,x.k);sammel()}
   else oeffne(f)};
 function setzeWaehlen(an){waehlen=an;$('#auswahlknopf').setAttribute('aria-pressed',an);$('#auswahlknopf').textContent=an?'Fertig':'Auswählen';if(!an){auswahl.clear();for(const x of liste) if(x.k) klassen(x,x.k)}sammel()}
 $('#auswahlknopf').onclick=()=>setzeWaehlen(!waehlen);
-function sammel(){$('#sammel').hidden=!waehlen;$('#sammel b').textContent=`${auswahl.size} ausgewählt`;$$('#sammel button').forEach(b=>b.disabled=b.dataset.s==='vergleich'?auswahl.size<2||auswahl.size>4:!auswahl.size&&b.dataset.s!=='alle');const sg=sammlung();$('#sammel [data-s=heraus]').hidden=!sg||!!sg.regel}
+function sammel(){$('#sammel').hidden=ansicht.an?!auswahl.size:!waehlen;$('#sammel b').textContent=`${auswahl.size} ausgewählt`;$$('#sammel button').forEach(b=>b.disabled=b.dataset.s==='vergleich'?auswahl.size<2||auswahl.size>4:!auswahl.size&&b.dataset.s!=='alle');const sg=sammlung();$('#sammel [data-s=heraus]').hidden=!sg||!!sg.regel}
 $('#sammel').onclick=e=>{const s=e.target.dataset.s,f=[...auswahl].map(k=>fotos.get(k)).filter(Boolean);
   if(s==='alle'){for(const x of liste) auswahl.add(x.key);zeige()}
   if(s==='einfuegen'){if(!ablage) return melde('Öffne zuerst ein Foto und tippe dort auf „Einstellungen kopieren“.');for(const x of f) fuegeEin(x);zeige();melde(`In ${f.length} Fotos eingefügt.`)}
@@ -177,8 +183,8 @@ const bildIds=s=>[...new Set([...s.ebenen.filter(e=>e.art==='bild').map(e=>e.id)
 async function ebenenbilder(f){const m=new Map();for(const e of bildIds(f.settings).map(id=>({id}))){const b=labor?.bilder.get(e.id);if(b) m.set(e.id,b);else{const a=await sp.hole('ebenen',e.id);if(a) m.set(e.id,await createImageBitmap(new Blob([a])));else abgleich.will([['ebenen',e.id]])}}return m}
 function begrenze(q,max){const z=max/Math.max(q.width,q.height);if(z>=1) return q;const c=el('canvas',{width:Math.round(q.width*z),height:Math.round(q.height*z)}),x=c.getContext('2d');x.imageSmoothingQuality='high';x.drawImage(q,0,0,c.width,c.height);q.close?.();return c}
 async function oeffne(f){
-  try{labor??=new Labor({stile:alleStile,stilMerken,geaendert,melde,fehler,info,bildEbene,motivAblegen,motivAblage:()=>motivAblage,ladeBild:async id=>{const a=await sp.hole('ebenen',id);if(a) labor.bilder.set(id,await createImageBitmap(new Blob([a])))},neuLaden:()=>offen&&oeffne(offen)})}catch(e){return fehler('Die Bearbeitung startet nicht.',e)}
-  const marke=oeffne.m=Symbol(),aktuell=()=>oeffne.m===marke&&!$('#labor').hidden;offen=f;if(!$('#labor').hidden||$('#bibliothek').hidden===false) oeffne.y??=scrollY;$('#bibliothek').hidden=true;$('#labor').hidden=false;$('#titel').textContent=f.name;bewertung();labor.oeffne(f);
+  try{labor??=new Labor({zu:()=>ansicht.zu,zuGeaendert:()=>ansicht.r.merkeZu([...ansicht.zu]),schritt:()=>ansicht.linksLabor(),stile:alleStile,stilMerken,geaendert,melde,fehler,info,bildEbene,motivAblegen,motivAblage:()=>motivAblage,ladeBild:async id=>{const a=await sp.hole('ebenen',id);if(a) labor.bilder.set(id,await createImageBitmap(new Blob([a])))},neuLaden:()=>offen&&oeffne(offen)})}catch(e){return fehler('Die Bearbeitung startet nicht.',e)}
+  const marke=oeffne.m=Symbol(),aktuell=()=>oeffne.m===marke&&!$('#labor').hidden;offen=f;if(!$('#labor').hidden||$('#bibliothek').hidden===false) oeffne.y??=scrollY;$('#bibliothek').hidden=true;$('#labor').hidden=false;$('#titel').textContent=f.name;bewertung();labor.umstellen(ansicht.an);labor.oeffne(f);ansicht.modul();
   const lage=t=>{if(aktuell()) $('#lage').textContent=t};
   if(!da(f)){const g=await sp.hole('bilder',f.key);if(g&&aktuell()) labor.lade(await createImageBitmap(new Blob([g])));return lage('Nur kleine Vorschau: Original ist nicht verbunden')}
   lage('Lädt …');
@@ -191,11 +197,11 @@ async function oeffne(f){
     else lage('');
   }catch(e){if(aktuell()){lage('');fehler(/\.hei[cf]$/i.test(f.name)?'HEIC-Fotos öffnet nur Safari.':'Das Foto lässt sich nicht öffnen.',/\.hei[cf]$/i.test(f.name)?null:e)}}
 }
-function schliesse(){$('#labor').hidden=true;$('#bibliothek').hidden=false;const f=offen;offen=null;oeffne.m=null;zeige();if(f) bildchen(f);scrollTo(0,oeffne.y||0);oeffne.y=undefined;hinweis()}
+function schliesse(){$('#labor').hidden=true;$('#bibliothek').hidden=false;const f=offen;offen=null;oeffne.m=null;zeige();if(f) bildchen(f);if(!ansicht.an) scrollTo(0,oeffne.y||0);oeffne.y=undefined;hinweis();ansicht.modul()}
 $('#zurueck').onclick=schliesse;
 const blaettern=n=>{const i=liste.indexOf(offen)+n;if(liste[i]) oeffne(liste[i])};$('#vor').onclick=()=>blaettern(-1);$('#nach').onclick=()=>blaettern(1);
 for(let n=1;n<=5;n++) $('#sterne').append(el('button',{textContent:'★','aria-label':`${n} Sterne`,onclick:()=>{offen.sterne=offen.sterne===n?0:n;geaendert(offen);bewertung()}}));
-function bewertung(){[...$('#sterne').children].forEach((b,i)=>b.classList.toggle('an',i<offen.sterne));$('#gut').setAttribute('aria-pressed',offen.flagge>0);$('#schlecht').setAttribute('aria-pressed',offen.flagge<0);$('#marken').replaceChildren(...markenknoepfe(offen,bewertung))}
+function bewertung(){ansicht.zellenstand();[...$('#sterne').children].forEach((b,i)=>b.classList.toggle('an',i<offen.sterne));$('#gut').setAttribute('aria-pressed',offen.flagge>0);$('#schlecht').setAttribute('aria-pressed',offen.flagge<0);$('#marken').replaceChildren(...markenknoepfe(offen,bewertung))}
 const flagge=n=>{offen.flagge=offen.flagge===n?0:n;geaendert(offen);bewertung()};$('#gut').onclick=()=>flagge(1);$('#schlecht').onclick=()=>flagge(-1);
 // Zuschnitt, Masken, Retusche und Ebenen gehören zum einzelnen Foto und werden nicht mitkopiert
 const OHNE=['crop','form','motiv','alter',...WIRKUNG,'masken','flecken','ebenen'];
@@ -274,7 +280,8 @@ $('#abgleichknopf').onclick=()=>abgleichDialog();
 $('#mehrknopf').onclick=()=>dialog('Mehr',d=>d.append(el('p',{className:'klein',textContent:'Die Sicherungsdatei hebt alle Bearbeitungen auf, falls ein Gerät verloren geht oder der Browser seine Daten löscht.'}),stapel(
   ['Alle Bearbeitungen sichern',async()=>{const l=[...fotos.values()].filter(f=>f.eigen).map(f=>{const {info,lokal,nas,post,...s}=satz(f);return s});if(!l.length&&!Object.keys(ordnung.sammlungen).length&&!Object.keys(ordnung.stile).length) return melde('Es gibt noch keine eigenen Bearbeitungen.');const bilder={};for(const f of l) for(const e of bildIds({ebenen:[],...f.settings}).map(id=>({id}))) if(!bilder[e.id]){const a=await sp.hole('ebenen',e.id);if(a) bilder[e.id]=zu64(new Uint8Array(a))}sichere(new File([JSON.stringify({app:'fotowerkstatt',stand:2,fotos:l,bilder,ordnung})],`fotowerkstatt-${new Date().toISOString().slice(0,10)}.json`,{type:'application/json'}))}],
   ['Sicherung laden',async()=>{const d=await waehleDatei('.json,application/json');if(!d) return;try{const j=JSON.parse(await d.text());if(j.app!=='fotowerkstatt'||!Array.isArray(j.fotos)) throw new Error('Das ist keine Sicherung dieser App.');for(const id in j.bilder||{}) await sp.setze('ebenen',id,Uint8Array.from(atob(j.bilder[id]),c=>c.charCodeAt(0)).buffer);if(merge(ordnung,j.ordnung)) ordnungNeu(ordnung);let n=0;for(const s of j.fotos){if(!s?.key||!s.settings) continue;const f=fotos.get(s.key);if(f&&stempel(f)>=stempel(s)) continue;const z={...(f||{info:{}}),...s,settings:{...neu(),...s.settings},lokal:f?.lokal,nas:f?.nas,info:f?.info||{},pfad:f?.pfad||s.pfad,alt:true,gelesen:!!f?.gelesen||!!s.gelesen};fotos.set(s.key,z);await merke(z);n++}abgleich.neuVergleichen();ordnerliste();zeige();hinweis();melde(`${n} Bearbeitungen übernommen.`)}catch(e){fehler('Laden klappt nicht.',e)}}],
-  ['Alle eigenen Bearbeitungen für Lightroom sichern',()=>{const l=[...fotos.values()].filter(f=>f.eigen&&da(f));l.length?xmpSichern(l):melde('Es gibt keine eigenen Bearbeitungen mit verbundenem Original.')}]
+  ['Alle eigenen Bearbeitungen für Lightroom sichern',()=>{const l=[...fotos.values()].filter(f=>f.eigen&&da(f));l.length?xmpSichern(l):melde('Es gibt keine eigenen Bearbeitungen mit verbundenem Original.')}],
+  ...(innerWidth>=1200?[[ansicht.wunsch==='einfach'?'Große Ansicht mit Seitenleisten':'Einfache Ansicht ohne Seitenleisten',()=>{const w=ansicht.wunsch==='einfach'?'studio':'einfach';sp.setze('sonst','ansicht',w).catch(()=>{});ansicht.pruefe(w)}]]:[])
 )));
 
 // ---- Zeigen: Wasserzeichen, Diashow, Fotobuch
@@ -308,13 +315,25 @@ function diaDialog(l){dialog('Diashow',d=>{
   d.append(el('label',{},'Titel am Anfang',t),el('label',{},'Jedes Foto zeigen',s),el('div',{className:'knoepfe'},h('zoom','Langsam zoomen'),h('schleife','Endlos wiederholen')),el('div',{className:'knoepfe'},m,ohneM),stapel(['Diashow starten',()=>{dia.titel=t.value.trim();dia.sek=+s.value;const y=scrollY;diashow(l,{...dia,musik},{bild:grossbild,melde,ende:()=>scrollTo(0,y)})},'go']));
 })}
 
+// ---- Große Ansicht
+const geheZu=k=>{$(`#reiter [data-r=${k}]`).click()};
+const ansicht=new Ansicht({fotos,auswahl,liste:()=>liste,offen:()=>offen,labor:()=>labor,zeige,oeffne,schliesse,bildchen,geaendert,grossbild,vergleiche,stile:()=>alleStile(),stilMerken:f=>stilMerken(f),verwalte:()=>verwalte(),exportiere:l=>exportDialog(l),buch:l=>zeigen(l),
+  dia:l=>l.length?diaDialog(l):melde('Hier ist noch kein Foto.'),sammlungen:()=>benannt(ordnung.sammlungen),inSammlung:(f,s)=>inSammlung(f,s),farbe:(f,k)=>setzeFarbe(f,k),
+  zeichneWahl(){for(const x of liste.slice(0,gezeigt)) if(x.k?.isConnected) klassen(x,x.k);sammel()},bis(i){while(gezeigt<=i&&gezeigt<liste.length) mehr()},
+  umgestellt(an){waehlen=false;auswahl.clear();$('#auswahlknopf').setAttribute('aria-pressed',false);$('#auswahlknopf').textContent='Auswählen';wache(an?$('#rolle'):null);if(bereit) zeige();ansicht.modul()},
+  merkeZu:l=>sp.setze('sonst','zugeklappt',l).catch(()=>{}),merkeGroesse:n=>sp.setze('sonst','miniaturen',n).catch(()=>{}),
+  wendeAn(l,t){const f=()=>{for(const x of l){x.settings=mitStil(x.settings,t.w);geaendert(x)}ansicht.nach();melde(`Stil „${t.name}“ auf ${l.length===1?'ein Foto':l.length+' Fotos'} angewendet.`)};if(!l.length) return;if(l.length<2) f();else dialog('Stil anwenden',d=>d.append(el('p',{textContent:`„${t.name}“ stellt Licht, Farbe und Schärfe von ${l.length} Fotos ein, auch wenn sie schon bearbeitet sind. Zuschnitt, Masken, Retusche und Ebenen bleiben.`}),stapel(['Anwenden',f,'go'])))},
+  regle(l,k,d,g){for(const f of l){f.settings={...f.settings,[k]:Math.max(-g,Math.min(g,+((f.settings[k]||0)+d).toFixed(2)))};geaendert(f)}if(ansicht.art==='lupe') ansicht.zeigLupe()},
+  daten(f){const i=f.info||{};return [['Datei',f.name],['Ordner',teil(f.pfad||'')],['Aufnahme',(f.datum||'').replace(/^(\d+):(\d+):(\d+)/,'$3.$2.$1')],['Größe',i.w&&i.h?`${i.w} × ${i.h}`:''],['Kamera',i.kamera],['Objektiv',i.objektiv]]}});
+let bereit=false;
+
 // ---- Sammlungen und eigene Stile
 const ordnung=leereOrdnung();
 const alleStile=()=>[...Object.entries(STILE).map(([name,w])=>({name,w})),...benannt(ordnung.stile)];
 function sammlung(){const id=$('#fsammlung').value,s=ordnung.sammlungen[id];return s&&!s.weg?Object.assign(Object.create(s),{id}):null}
 const inSammlung=(f,s)=>s.regel?passt(f,s.regel):drin(s,f.key);
 // teil: was sich geändert hat und an andere Geräte geht; null, wenn es von dort kam
-function ordnungNeu(teil){sp.setze('sonst','ordnung',ordnung).catch(e=>fehler('Speichern klappt nicht.',e));if(teil) abgleich.ordnung({sammlungen:{},stile:{},...teil});sammlungsliste();if(!offen&&!teil&&$('#gegenueber').hidden) zeige();if(offen&&labor&&!gedrueckt&&labor.reiter==='licht'&&!document.activeElement?.matches('input,textarea')) labor.panel()}
+function ordnungNeu(teil){sp.setze('sonst','ordnung',ordnung).catch(e=>fehler('Speichern klappt nicht.',e));if(teil) abgleich.ordnung({sammlungen:{},stile:{},...teil});sammlungsliste();if(!offen&&!teil&&$('#gegenueber').hidden) zeige();if(offen&&labor&&!gedrueckt&&/licht|grund/.test(labor.reiter)&&!document.activeElement?.matches('input,textarea')) labor.panel()}
 function sammlungsliste(){const s=$('#fsammlung'),v=s.value,l=benannt(ordnung.sammlungen);s.replaceChildren(el('option',{value:'',textContent:'Alle Sammlungen'}),...l.map(x=>el('option',{value:x.id,textContent:(x.regel?'⚙ ':'')+x.name})),el('option',{value:'+',textContent:'Sammlungen verwalten …'}));s.value=l.some(x=>x.id===v)?v:'';s.alt=s.value}
 $('#fsammlung').onchange=e=>{const s=e.target;if(s.value==='+'){s.value=s.alt||'';verwalte();return}s.alt=s.value;zeige()};
 function neueSammlung(name,mehr={}){const id=neueId();ordnung.sammlungen[id]={name,z:Date.now(),fotos:{},...mehr};return id}
@@ -354,7 +373,7 @@ function vergleiche(l){
     (async()=>{try{let q;if(da(f)){const D=await datei(f),v=await vorschau(D,await infos(D));if(v) q=begrenze(await bitmap(v),2400)}if(!q){const g=await grundlage(f);if(g) q=await createImageBitmap(g)}if(!q) throw new Error('kein Bild');const c=await entwickelt(f,q,2400);if(felder.includes(f)&&w.isConnected){w.replaceChildren(c);blicke()}}catch(e){console.warn(f.name,e);w.textContent='Dieses Foto lässt sich nicht anzeigen.'}})();
     return k}));
 }
-function endeVergleich(){felder=[];$('#gfelder').replaceChildren();$('#gegenueber').hidden=true;$('#bibliothek').hidden=false;zeige();scrollTo(0,oeffne.y||0);oeffne.y=undefined}
+function endeVergleich(){felder=[];$('#gfelder').replaceChildren();$('#gegenueber').hidden=true;$('#bibliothek').hidden=false;zeige();scrollTo(0,oeffne.y||0);oeffne.y=undefined;ansicht.zuSicht()}
 $('#gzurueck').onclick=endeVergleich;$('#gein').onclick=()=>stelle(1,0,0);$('#gnah').onclick=()=>stelle(blick.z*1.6,blick.x*1.6,blick.y*1.6);
 {const g=$('#gfelder'),finger=new Map();let alt=null;
   const lage=()=>{const p=[...finger.values()];return {x:p.reduce((s,a)=>s+a[0],0)/p.length,y:p.reduce((s,a)=>s+a[1],0)/p.length,d:p.length>1?Math.max(20,Math.hypot(p[0][0]-p[1][0],p[0][1]-p[1][1])):0}};
@@ -438,11 +457,11 @@ function abgleichDialog(code=abgleich.code){
 const fenster=()=>{const a=Math.max(screen.width,screen.height),b=Math.min(screen.width,screen.height),quer=innerWidth>innerHeight,[W,H]=quer?[a,b]:[b,a]; // ganz ausgefüllt fehlt nur die Statuszeile, rund 30 Punkte
   document.body.classList.toggle('fenster',ich==='iPad'&&(navigator.standalone||matchMedia('(display-mode:standalone)').matches)&&(innerWidth<W-20||innerHeight<H-45))};fenster();addEventListener('resize',fenster);
 addEventListener('keydown',e=>{
-  if(e.target.matches('input:not([type=range]),textarea,select')||$('#dialog').open||!offen) return;const b=e.metaKey||e.ctrlKey,k=e.key.toLowerCase();
-  const tu=b?{z:()=>labor.zurueck(e.shiftKey?1:-1),c:kopiere,v:einfuegen}[k]:/^[6-9]$/.test(k)?()=>setzeFarbe(offen,FARBMARKEN[k-6][0],bewertung):/^[0-5]$/.test(k)?()=>{offen.sterne=+k;geaendert(offen);bewertung()}:{g:schliesse,escape:schliesse,p:()=>flagge(1),x:()=>flagge(-1),arrowright:e.target.type==='range'?null:()=>blaettern(1),arrowleft:e.target.type==='range'?null:()=>blaettern(-1)}[k];
+  if(e.target.matches('input:not([type=range]),textarea,select')||$('#dialog').open) return;if(!offen){if(!(e.target.type==='range'&&/^Arrow/.test(e.key))&&ansicht.taste(e)) e.preventDefault();return}const b=e.metaKey||e.ctrlKey,k=e.key.toLowerCase();
+  const tu=b?{z:()=>labor.zurueck(e.shiftKey?1:-1),c:kopiere,v:einfuegen}[k]:/^[6-9]$/.test(k)?()=>setzeFarbe(offen,FARBMARKEN[k-6][0],bewertung):/^[0-5]$/.test(k)?()=>{offen.sterne=+k;geaendert(offen);bewertung()}:{...(ansicht.an?{e:()=>{schliesse();ansicht.stelle('lupe')},r:()=>geheZu('schnitt'),q:()=>geheZu('retusche')}:{}),g:()=>{schliesse();ansicht.stelle('raster')},escape:schliesse,p:()=>flagge(1),x:()=>flagge(-1),arrowright:e.target.type==='range'?null:()=>blaettern(1),arrowleft:e.target.type==='range'?null:()=>blaettern(-1)}[k];
   if(tu){e.preventDefault();tu()}
 });
 (async()=>{
   try{for(const [k,f] of await sp.alle('fotos')) fotos.set(k,{...f,settings:{...neu(),...f.settings},alt:true});ordnerAlle=await sp.hole('sonst','ordnerAlle')||[await sp.hole('sonst','ordner')].filter(Boolean);entfernt=await sp.hole('sonst','entfernt')||new Map();merge(ordnung,await sp.hole('sonst','ordnung'));wz={...wz,...await sp.hole('sonst','wasserzeichen')};motivAblage=await sp.hole('sonst','motivablage')||null;sammlungsliste();await werkstatt.ladeEinstellung(ich);ziel=await sp.hole('sonst','werkstattordner')||STANDARD;eigeneZiele=await sp.hole('sonst','eigeneZiele')||[];const c=await sp.hole('sonst','abgleich');if(c) abgleich.start(c).catch(e=>console.warn(e))}catch(e){fehler('Der Speicher im Browser ist nicht erreichbar.',e)}
-  ordnerliste();zeige();hinweis();if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(()=>{});
+  bereit=true;ansicht.zuVon(await sp.hole('sonst','zugeklappt').catch(()=>null));ansicht.groesse(await sp.hole('sonst','miniaturen').catch(()=>0));ordnerliste();zeige();ansicht.pruefe(await sp.hole('sonst','ansicht').catch(()=>'')||'studio');hinweis();if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(()=>{});
 })();
