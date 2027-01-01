@@ -40,6 +40,8 @@ async function tiff(l,basis,info){
       else if(tag===0x10f&&art==='ifd0') info.marke??=ascii(await lade());
       else if(tag===0x110&&art==='ifd0') info.kamera??=ascii(await lade());
       else if(tag===0x132&&art==='ifd0') info.geaendert??=ascii(await lade());
+      else if(tag===0xc716) info.vorApp??=ascii(await lade()).trim(); // wer die Vorschau gerechnet hat; Kameras lassen das weg
+      else if(tag===0xc620){const d=await z();if(d[0]>(info.rw||0)){info.rw=Math.round(d[0]);info.rh=Math.round(d[1])}}
       else if(tag===0x2bc&&len>100) info.xmp??=new TextDecoder().decode(await lade(8e6));
       else if(tag===0x8769) offen.push([(await z())[0],'exif']);
       else if(tag===0x14a) for(const x of await z()) offen.push([x,'sub']);
@@ -110,7 +112,7 @@ export async function infos(f){
       // CMT2 ist ein eigenes Verzeichnis mit den Aufnahmedaten
     }
     // RAW: nur echte Bilder behalten. Canon legt die Sensordaten in derselben Verpackung ab wie die Vorschau, sie gäben ein schwarzes Bild
-    if(RAW.test(f.name)){const gut=[];for(const x of info.bilder){const m=await jpegMass(l,x[0]);if(m) gut.push({x,m})}info.bilder=gut.map(g=>g.x);gut.sort((a,b)=>b.m.w-a.m.w);info.w=gut[0]?.m.w||0;info.h=gut[0]?.m.h||0;
+    if(RAW.test(f.name)){const gut=[];for(const x of info.bilder){const m=await jpegMass(l,x[0]);if(m) gut.push({x,m})}info.bilder=gut.map(g=>g.x);gut.sort((a,b)=>b.m.w-a.m.w);info.vw=gut[0]?.m.w||0;info.vh=gut[0]?.m.h||0;info.w=info.rw||info.vw;info.h=info.rh||info.vh;delete info.rw;delete info.rh;
       const m=gut[gut.length-1]?.x;if(m&&m[1]<60000){const b=await l.bytes(...m);if(b.length===m[1]) info.mini=b.slice().buffer}}
     // kleines Vorschaubild aus dem Kopf der Datei, meist 160 Punkte breit; kostet keinen weiteren Zugriff
     if(k[0]===0xff&&k[1]===0xd8){const m=info.bilder.find(x=>x[1]>900&&x[1]<60000);if(m){const b=await l.bytes(...m);if(b[0]===0xff&&b[1]===0xd8&&b.length===m[1]) info.mini=b.slice().buffer}}

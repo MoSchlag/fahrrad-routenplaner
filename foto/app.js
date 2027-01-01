@@ -59,9 +59,17 @@ let rawNamen=null;const paarRaw=f=>{rawNamen??=new Set([...fotos.values()].filte
 // erst sichtbare Fotos, dann der Rest im Hintergrund
 const schlange=[];let laeuft=0,zaehl=0;
 function pumpe(){while(laeuft<8&&schlange.length){laeuft++;lese(schlange.shift()).catch(e=>console.warn(e)).finally(()=>{laeuft--;if(!schlange.length&&!laeuft){rawNamen=null;zeige();hinweis()}else if(++zaehl%60===0) $('#anzahl').textContent=`liest ${schlange.length} …`;pumpe()})}}
+// DNG aus Lightroom: Die Vorschau darin ist schon fertig bearbeitet und zugeschnitten. lrs merkt sich, mit welchen Einstellungen
+const fassung=s=>{const t=Object.keys(neu()).map(k=>JSON.stringify(s[k]??null)).join('|');let h=5381;for(let i=0;i<t.length;i++) h=(h*33^t.charCodeAt(i))>>>0;return h};
+function merkeLr(f,text,x){
+  const i=f.info;delete i.lrs;if(!x?.hat||!i.vorApp||!i.vw||/fotowerkstatt\/1\.0/.test(text||'')) return;
+  // passt die Form nicht zum Zuschnitt, ist die Vorschau veraltet; dann zählt nur das RAW
+  const G=geometrie(x.settings.crop,i.w,i.h,1),a=G.w/G.h,b=i.vw/i.vh;i.lrs=fassung(x.settings);i.lralt=Math.abs(a-b)>.03*a;
+}
+const ausLightroom=f=>!!f.info?.lrs&&!f.info.aufBild, fertigeVorschau=f=>ausLightroom(f)&&!f.info.lralt&&fassung(f.settings)===f.info.lrs;
 async function lese(f){
   const b=beiwerk(f),neuer=b&&b.file.lastModified>(f.zeit||0);if(f.gelesen&&!neuer){ // früher eingelesene RAW: Maße und kleine Vorschau nachholen, sonst nichts anfassen
-    if(f.raw&&da(f)&&f.info?.w===undefined){const i=await infos(await datei(f));f.info={...f.info,w:i.w||0,h:i.h||0};merkeSpaeter(f,i.mini);if(!f.url){f.ohneBild=false;erneuere(f)}}
+    if(f.raw&&da(f)&&f.info?.vw===undefined){const i=await infos(await datei(f)),x=i.xmp&&lies(i.xmp);f.info={...f.info,w:i.w||0,h:i.h||0,vw:i.vw||0,vh:i.vh||0,vorApp:i.vorApp};merkeLr(f,i.xmp,x);merkeSpaeter(f,i.mini);if(f.info.lrs){f.alt=true;erneuere(f)}else if(!f.url){f.ohneBild=false;erneuere(f)}}
     // früher wurden Einstellungen in exportierten JPEG ein zweites Mal angewendet
     if(!f.raw&&f.ausLr&&da(f)&&!f.info?.ap){const x=lies((await infos(await datei(f))).xmp||''),gl=o=>JSON.stringify(Object.keys(neu()).map(k=>o[k]??null));f.info={...f.info,ap:1};if(x?.schon&&gl(x.schon)===gl(f.settings)){f.settings=neu();f.hat=f.ausLr=false;f.fehlt=[];f.alt=true;erneuere(f)}merkeSpaeter(f)}return}
   const d=f.gelesen?null:await datei(f),i=d?await infos(d):null;
@@ -69,7 +77,7 @@ async function lese(f){
   const text=b&&!(f.eigen&&!neuer)?await b.file.text():null;
   for(const t of [i?.xmp,text]){const x=t&&lies(t);if(!x) continue;
     if(f.eigen&&f.hat&&!confirmNeu(f)) break;
-    if(t===text||x.hat||!f.hat){f.settings=x.settings;f.hat=x.hat;f.fehlt=x.fehlt;f.ausLr=x.hat} if(x.sterne!==null){f.sterne=Math.max(0,x.sterne);f.flagge=x.sterne===-1?-1:f.flagge}
+    if(t===text||x.hat||!f.hat){f.settings=x.settings;f.hat=x.hat;f.fehlt=x.fehlt;f.ausLr=x.hat;if(t===i?.xmp) merkeLr(f,t,x)} if(x.sterne!==null){f.sterne=Math.max(0,x.sterne);f.flagge=x.sterne===-1?-1:f.flagge}
     f.farbe=x.farbe||f.farbe;if(x.woerter.length) f.woerter=x.woerter;if(x.drehung>=1&&x.drehung<=8) f.drehung=x.drehung;if(x.datum&&!f.datum) f.datum=x.datum.replace(/-/g,':').replace('T',' ').slice(0,19)}
   if(!f.datum&&d) f.datum=new Date(d.lastModified-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,19).replace(/-/g,':').replace('T',' ');
   f.gelesen=true;f.zeit=Math.max(f.zeit||0,b?b.file.lastModified:1);f.alt=true;if(f.lokal&&!f.dir&&!f.ausOrdner) f.file=null;merkeSpaeter(f,i?.mini);erneuere(f);
@@ -141,6 +149,15 @@ function baue(){
     machBildchen(f).catch(e=>{console.warn(f.name,e);if(da(f)&&!f.grob) f.ohneBild=true;f.grob=false;const p=f.k?.querySelector('.ph');if(p&&da(f)) p.textContent='Keine Vorschau'}).finally(()=>{baut--;f.inArbeit=false;if((f.alt||f.grob)&&(f.sichtbar||f.imStreifen)) bildchen(f);baue()});
   }
 }
+// RAW ohne jede Bearbeitung als gewöhnliches Bild, nicht gedreht
+async function rohbild(D,max){const r=await rohdaten(D,true);klein??=new Werkbank();klein.lade(r);const z=Math.min(1,max/Math.max(r.w,r.h)),b=Math.round(r.w*z),h=Math.round(r.h*z),c=el('canvas',{width:b,height:h});klein.zeichne(neu(),{breite:b,hoehe:h,dreh:1});c.getContext('2d').drawImage(klein.c,0,0);return c}
+// Bild und die Angabe, ob die Einstellungen darin schon enthalten sind
+async function basis(f,max){
+  if(fertigeVorschau(f)||!ausLightroom(f)) return null;
+  const k='roh|'+f.key;if(max<=640){const a=await sp.hole('bilder',k);if(a) return createImageBitmap(new Blob([a]))}if(!da(f)) return null;
+  try{const c=await rohbild(await datei(f),max<=640?640:max);if(max<=640){const j=await new Promise(r=>c.toBlob(r,'image/jpeg',.88));await sp.setze('bilder',k,await j.arrayBuffer()).catch(()=>{})}return c}catch(e){console.warn(f.name,e);return null}
+}
+const bringt=async(f,q,roh,max)=>ausLightroom(f)&&!roh?schlicht(f,q,max):entwickelt(f,q,max);
 async function grundlage(f){
   const g=await sp.hole('bilder',f.key);if(g) return new Blob([g],{type:'image/jpeg'});if(!da(f)) return null;
   const d=await datei(f),n=f.info||{};let q=null;
@@ -151,7 +168,7 @@ async function grundlage(f){
   const j=await new Promise(r=>c.toBlob(r,'image/jpeg',.85));await sp.setze('bilder',f.key,await j.arrayBuffer()).catch(()=>{});return j;
 }
 // grobes Bild aus dem Dateikopf, schwarze Balken abgeschnitten
-async function mini(f){const a=await sp.hole('bilder','mini|'+f.key).catch(()=>null)||stapelM.get('mini|'+f.key);if(!a) return null;const q=await createImageBitmap(new Blob([a],{type:'image/jpeg'})),n=f.info||{},v=n.w&&n.h?n.w/n.h:q.width/q.height,b=Math.min(q.width,q.height*v),h=Math.min(q.height,q.width/v);if(b>q.width*.985&&h>q.height*.985) return q;const c=el('canvas',{width:Math.round(b),height:Math.round(h)});c.getContext('2d').drawImage(q,(q.width-b)/2,(q.height-h)/2,b,h,0,0,c.width,c.height);q.close();return c}
+async function mini(f){const a=await sp.hole('bilder','mini|'+f.key).catch(()=>null)||stapelM.get('mini|'+f.key);if(!a) return null;const q=await createImageBitmap(new Blob([a],{type:'image/jpeg'})),n=f.info||{},v=n.vw&&n.vh?n.vw/n.vh:n.w&&n.h?n.w/n.h:q.width/q.height,b=Math.min(q.width,q.height*v),h=Math.min(q.height,q.width/v);if(b>q.width*.985&&h>q.height*.985) return q;const c=el('canvas',{width:Math.round(b),height:Math.round(h)});c.getContext('2d').drawImage(q,(q.width-b)/2,(q.height-h)/2,b,h,0,0,c.width,c.height);q.close();return c}
 // unbearbeitete Fotos nur drehen, das geht ohne Entwicklung
 function schlicht(f,q,max){const G=geometrie(null,q.width,q.height,f.drehung),z=Math.min(1,max/Math.max(G.w,G.h)),c=el('canvas',{width:Math.max(1,Math.round(G.w*z)),height:Math.max(1,Math.round(G.h*z))}),x=c.getContext('2d');x.imageSmoothingQuality='high';x.scale(c.width,c.height);const [a,b,,d,e,,u,v]=umkehr(G.m);x.transform(a,b,d,e,u,v);x.drawImage(q,0,0,1,1);q.close?.();return c}
 // Foto mit seinen Einstellungen fertig gerechnet, höchstens max Pixel lang
@@ -163,7 +180,7 @@ async function machBildchen(f){
   const fertig=await sp.hole('bilder',f.key)||null,erst=!fertig&&!f.url;let q=null;f.alt=false;
   if(erst||!fertig&&!da(f)) q=await mini(f);const grob=!!q;
   if(!q){const g=fertig?new Blob([fertig],{type:'image/jpeg'}):await grundlage(f);if(!g){abgleich.will([['bilder',f.key]]);f.grob=false;return}q=await createImageBitmap(g)}
-  const c=f.hat||veraendert(f.settings)?await entwickelt(f,q,440):schlicht(f,q,440),j=await new Promise(r=>c.toBlob(r,'image/jpeg',.85));const alt=f.url,bild=el('img',{src:URL.createObjectURL(j),alt:'',draggable:false});await bild.decode().catch(()=>{});f.url=bild.src;if(alt) setTimeout(()=>URL.revokeObjectURL(alt),1000);f.grob=grob&&da(f);if(grob&&!da(f)) abgleich.will([['bilder',f.key]]);
+  const ro=grob?null:await basis(f,640);if(ro){q.close?.();q=ro}const c=f.hat||veraendert(f.settings)?await bringt(f,q,ro,440):schlicht(f,q,440),j=await new Promise(r=>c.toBlob(r,'image/jpeg',.85));const alt=f.url,bild=el('img',{src:URL.createObjectURL(j),alt:'',draggable:false});await bild.decode().catch(()=>{});f.url=bild.src;if(alt) setTimeout(()=>URL.revokeObjectURL(alt),1000);f.grob=grob&&da(f);if(grob&&!da(f)) abgleich.will([['bilder',f.key]]);
   const a=f.k?.querySelector('img,.ph');a?.replaceWith(bild);ansicht.bild(f);
 }
 $('#raster').onclick=e=>{const b=e.target.closest('.foto');if(!b) return;const f=fotos.get(b.dataset.k);if(ansicht.an) return ansicht.klick(f,e);
@@ -183,7 +200,7 @@ $('#sammel').onclick=e=>{const s=e.target.dataset.s,f=[...auswahl].map(k=>fotos.
   if(s==='sterne') dialog('Bewerten',d=>d.append(stapel(...[5,4,3,2,1,0].map(n=>[n?'★'.repeat(n):'Keine Sterne',()=>{for(const x of f){x.sterne=n;geaendert(x)}zeige()}]))));
   if(s==='woerter') dialog('Stichwörter hinzufügen',d=>{const i=el('input',{type:'text',className:'voll',placeholder:'Urlaub, Familie, 2024'});d.append(i,stapel(['Hinzufügen',()=>{const w=i.value.split(',').map(t=>t.trim()).filter(Boolean);for(const x of f){x.woerter=[...new Set([...x.woerter,...w])];geaendert(x)}zeige()},'go']))});
   if(s==='export') exportDialog(f);if(s==='xmp') xmpSichern(f);if(s==='kopieren') werkstatt.menue(f);
-  if(s==='raus') dialog('Aus der Liste nehmen?',d=>d.append(el('p',{textContent:`${f.length===1?'Ein Foto verschwindet':f.length+' Fotos verschwinden'} aus dieser App, zusammen mit den hier gemachten Einstellungen.${f.some(x=>!x.lokal)?' Dateien in Ordnern und auf dem NAS bleiben, wo sie sind.':''}`}),f.some(x=>x.lokal)?el('p',{className:'warn',textContent:(n=>n?`Achtung: ${n===1?'Ein Foto liegt':n+' Fotos liegen'} nach Kenntnis der App nur in der Werkstatt. ${n===1?'Es wird':'Sie werden'} dabei gelöscht.`:'Die Kopien in der Werkstatt werden dabei gelöscht.')(f.filter(x=>x.lokal&&!x.nas).length)}):'',stapel(['Aus der Liste nehmen',async()=>{for(const x of f){clearTimeout(x.mz);fotos.delete(x.key);entfernt.set(x.key,Date.now());await sp.weg('fotos',x.key);await sp.weg('bilder',x.key);await sp.weg('bilder','mini|'+x.key);if(x.lokal) await sp.weg('original',x.lokal)}merkeEntfernt();setzeWaehlen(false);ordnerliste();zeige()}])))};
+  if(s==='raus') dialog('Aus der Liste nehmen?',d=>d.append(el('p',{textContent:`${f.length===1?'Ein Foto verschwindet':f.length+' Fotos verschwinden'} aus dieser App, zusammen mit den hier gemachten Einstellungen.${f.some(x=>!x.lokal)?' Dateien in Ordnern und auf dem NAS bleiben, wo sie sind.':''}`}),f.some(x=>x.lokal)?el('p',{className:'warn',textContent:(n=>n?`Achtung: ${n===1?'Ein Foto liegt':n+' Fotos liegen'} nach Kenntnis der App nur in der Werkstatt. ${n===1?'Es wird':'Sie werden'} dabei gelöscht.`:'Die Kopien in der Werkstatt werden dabei gelöscht.')(f.filter(x=>x.lokal&&!x.nas).length)}):'',stapel(['Aus der Liste nehmen',async()=>{for(const x of f){clearTimeout(x.mz);fotos.delete(x.key);entfernt.set(x.key,Date.now());await sp.weg('fotos',x.key);await sp.weg('bilder',x.key);await sp.weg('bilder','mini|'+x.key);await sp.weg('bilder','roh|'+x.key);if(x.lokal) await sp.weg('original',x.lokal)}merkeEntfernt();setzeWaehlen(false);ordnerliste();zeige()}])))};
 $('#ffarbe').append(el('option',{value:'',textContent:'Alle Farben'}),...FARBMARKEN.map(([k,t])=>el('option',{value:k,textContent:t})));
 for(const q of ['#fsterne','#fstatus','#fordner','#sortieren','#ffarbe']) $(q).onchange=zeige;let su;$('#suche').oninput=()=>{clearTimeout(su);su=setTimeout(zeige,200)};
 
@@ -240,9 +257,10 @@ async function oeffne(f){
   try{
     if(!f.gelesen) await lese(f);if(!aktuell()) return;labor.bilder=await ebenenbilder(f);
     const D=await datei(f),v=await vorschau(D,await infos(D));
-    if(v){try{const q=begrenze(await bitmap(v),4096);if(!aktuell()) return;labor.oeffne(f);labor.lade(q);q.close?.()}catch(e){if(!f.raw) throw e}}
+    const lr=f.raw&&ausLightroom(f);if(lr&&v){} // fertige Lightroom-Vorschau nicht als Ausgangsbild nehmen, sonst wirkt alles doppelt
+    else if(v){try{const q=begrenze(await bitmap(v),4096);if(!aktuell()) return;labor.oeffne(f);labor.lade(q);q.close?.()}catch(e){if(!f.raw) throw e}}
     else if(!f.raw) throw new Error('keine Bilddaten');
-    if(f.raw){lage('RAW wird entwickelt …');try{const r=await rohdaten(D,true);if(!aktuell()) return;labor.lade(r);lage('')}catch(e){console.warn(e);if(!v) throw e;lage('Kamera-Vorschau: dieses RAW lässt sich nicht entwickeln')}}
+    if(f.raw){lage('RAW wird entwickelt …');try{const r=await rohdaten(D,true);if(!aktuell()) return;labor.lade(r);lage('')}catch(e){console.warn(e);if(!v) throw e;if(!aktuell()) return;if(lr){const q=begrenze(await bitmap(v),4096);f.info={...f.info,aufBild:1};f.settings=neu();f.hat=false;labor.oeffne(f);labor.lade(q);q.close?.();return lage('Fertiges Bild aus Lightroom: Dieses RAW kann die App nicht entwickeln')}lage('Kamera-Vorschau: dieses RAW lässt sich nicht entwickeln')}}
     else lage('');
   }catch(e){if(aktuell()){lage('');fehler(/\.hei[cf]$/i.test(f.name)?'HEIC-Fotos öffnet nur Safari.':'Das Foto lässt sich nicht öffnen.',/\.hei[cf]$/i.test(f.name)?null:e)}}
 }
@@ -294,8 +312,8 @@ async function laufExport(l,max,q,mitWz){
 async function ausentwickelt(f,max,leer){
   const D=await datei(f),i=await infos(D);let quelle,w=klein??=new Werkbank();
   if(f.raw) try{quelle=await rohdaten(D,!!max&&max<=2048)}catch(e){console.warn(e)}
-  if(!quelle){const v=await vorschau(D,i);if(!v) throw new Error('keine Bilddaten');quelle=await bitmap(v)}
-  const S=f.settings,ebenen=await ebenenbilder(f);w.lade(quelle);quelle.close?.();quelle=null;
+  let S=f.settings;if(!quelle){const v=await vorschau(D,i);if(!v) throw new Error('keine Bilddaten');quelle=await bitmap(v);if(ausLightroom(f)) S=neu()}
+  const ebenen=await ebenenbilder(f);w.lade(quelle);quelle.close?.();quelle=null;
   const G=geometrie(S.crop,w.w,w.h,f.drehung);if(hatSchluss(S)) max=Math.min(max||Infinity,7000);if(max) max/=gesamtfaktor(S,G.w,G.h);const z=max?Math.min(1,max/Math.max(G.w,G.h)):1,B=Math.round(G.w*z),H=Math.round(G.h*z),c=el('canvas',{width:B,height:H}),x=c.getContext('2d');if(!x) throw new Error('zu groß für dieses Gerät, bitte kleinere Größe wählen');
   // in Kacheln rechnen, das schont den Speicher auf dem iPad
   const K=2048,male=(frei,ziel=x)=>{for(let b=0;b<H;b+=K)for(let a=0;a<B;a+=K){const k=Math.min(K,B-a),h=Math.min(K,H-b);w.zeichne(S,{breite:k,hoehe:h,dreh:f.drehung,frei,sicht:{x:a/B,y:b/H,w:k/B,h:h/H}});ziel.drawImage(w.c,a,b)}};
@@ -313,6 +331,7 @@ export async function exportiere(f,max,q,wz){
 const xmpName=f=>f.raw?ohne(f.name)+'.xmp':f.name+'.xmp';
 async function xmpText(f){const b=beiwerk(f);let alt=b?await b.file.text():null;if(!alt&&da(f)) alt=(await infos(await datei(f))).xmp;return schreibe(alt,{...f,sterne:f.flagge<0?-1:f.sterne})}
 async function xmpSichern(l){
+  if(l.some(f=>f.info?.aufBild)){l=l.filter(f=>!f.info?.aufBild);if(!l.length) return melde('Dieses Foto wurde auf dem fertigen Lightroom-Bild bearbeitet. Das passt nicht zurück in Lightroom. Nimm dafür „Exportieren“.',7000)}
   const direkt=l.every(f=>f.dir);
   dialog('Für Lightroom sichern',d=>{
     d.append(el('p',{textContent:direkt?`Neben ${l.length===1?'dem Foto':`den ${l.length} Fotos`} wird eine .xmp-Datei geschrieben. Gibt es sie schon, werden nur die geänderten Werte darin ersetzt. Die Fotos selbst bleiben unberührt.`:'Du bekommst die .xmp-Dateien zum Sichern. Lege sie in denselben Ordner wie die Fotos.'}),
@@ -337,8 +356,8 @@ $('#mehrknopf').onclick=()=>dialog('Mehr',d=>d.append(el('p',{className:'klein',
 let wz={...WZ,an:false};const wzDa=()=>!!(wz.bild||wz.text.trim()),wzLogo=async()=>wz.bild?createImageBitmap(new Blob([wz.bild])).catch(()=>null):null;
 // kleine fertige Bilder für Buch und Vorschau; die letzten bleiben im Speicher
 const kleine=new Map();
-function kleinbild(k){const f=fotos.get(k);if(!f) return Promise.reject(new Error('unbekannt'));const s=JSON.stringify([f.settings,f.drehung]);let e=kleine.get(k);if(!e||e.s!==s){e={s,p:grundlage(f).then(async g=>{if(!g) throw new Error('keine Vorschau');return entwickelt(f,await createImageBitmap(g),640)})};e.p.catch(()=>kleine.delete(k));kleine.set(k,e);if(kleine.size>300) kleine.delete(kleine.keys().next().value)}return e.p}
-async function grossbild(f,max){let q;if(da(f)){const D=await datei(f),v=await vorschau(D,await infos(D));if(v) q=begrenze(await bitmap(v),max)}if(!q){const g=await grundlage(f);if(!g) throw new Error('kein Bild');q=await createImageBitmap(g)}return entwickelt(f,q,max)}
+function kleinbild(k){const f=fotos.get(k);if(!f) return Promise.reject(new Error('unbekannt'));const s=JSON.stringify([f.settings,f.drehung]);let e=kleine.get(k);if(!e||e.s!==s){e={s,p:grundlage(f).then(async g=>{if(!g) throw new Error('keine Vorschau');const ro=await basis(f,640);return bringt(f,ro||await createImageBitmap(g),ro,640)})};e.p.catch(()=>kleine.delete(k));kleine.set(k,e);if(kleine.size>300) kleine.delete(kleine.keys().next().value)}return e.p}
+async function grossbild(f,max){let q;const ro=await basis(f,max);if(ro) return entwickelt(f,ro,max);if(da(f)){const D=await datei(f),v=await vorschau(D,await infos(D));if(v) q=begrenze(await bitmap(v),max)}if(!q){const g=await grundlage(f);if(!g) throw new Error('kein Bild');q=await createImageBitmap(g)}return bringt(f,q,null,max)}
 async function wasserzeichen(danach,f){
   const muster=f?await kleinbild(f.key).catch(()=>null):null;let logo=await wzLogo();
   dialog('Wasserzeichen',d=>{
@@ -419,7 +438,7 @@ function vergleiche(l){
   $('#gfelder').replaceChildren(...felder.map(f=>{const w=el('div',{className:'gbild',textContent:'Lädt …'}),u=el('div',{className:'gfuss'}),k=el('section',{className:'gfeld','aria-label':f.name},w,u);
     const fuss=()=>{k.classList.toggle('gut',f.flagge>0);k.classList.toggle('weg',f.flagge<0);const fl=(t,n)=>el('button',{type:'button',textContent:t,'aria-pressed':f.flagge===n,onclick:()=>{f.flagge=f.flagge===n?0:n;geaendert(f);fuss()}});
       u.replaceChildren(el('span',{textContent:f.name,title:f.name}),el('div',{className:'st'},...[1,2,3,4,5].map(n=>el('button',{type:'button',textContent:'★','aria-label':`${n} Sterne`,className:n<=f.sterne?'an':'',onclick:()=>{f.sterne=f.sterne===n?0:n;geaendert(f);fuss()}}))),fl('Markieren',1),fl('Ablehnen',-1),el('div',{className:'marken'},...markenknoepfe(f,fuss)))};fuss();
-    (async()=>{try{let q;if(da(f)){const D=await datei(f),v=await vorschau(D,await infos(D));if(v) q=begrenze(await bitmap(v),2400)}if(!q){const g=await grundlage(f);if(g) q=await createImageBitmap(g)}if(!q) throw new Error('kein Bild');const c=await entwickelt(f,q,2400);if(felder.includes(f)&&w.isConnected){w.replaceChildren(c);blicke()}}catch(e){console.warn(f.name,e);w.textContent='Dieses Foto lässt sich nicht anzeigen.'}})();
+    (async()=>{try{const c=await grossbild(f,2400);if(felder.includes(f)&&w.isConnected){w.replaceChildren(c);blicke()}}catch(e){console.warn(f.name,e);w.textContent='Dieses Foto lässt sich nicht anzeigen.'}})();
     return k}));
 }
 function endeVergleich(){felder=[];$('#gfelder').replaceChildren();$('#gegenueber').hidden=true;$('#bibliothek').hidden=false;zeige();scrollTo(0,oeffne.y||0);oeffne.y=undefined;ansicht.zuSicht()}

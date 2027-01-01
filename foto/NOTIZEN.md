@@ -127,6 +127,7 @@ Vereinbarte Reihenfolge der Ausbaupakete: Ordnen (fertig), Zeigen (fertig), bess
 - Unbearbeitete Fotos werden für die Übersicht nur gedreht, nicht entwickelt. JPEG werden gleich beim Öffnen verkleinert.
 - Ordner werden in Portionen zu 250 Dateien aufgenommen, `.xmp` und RAW immer zuerst, sonst stimmt die Zuordnung nicht.
 - Gemerkte Ordner verbinden sich beim Start von selbst, sobald Chrome den Zugriff dauerhaft erlaubt („Bei jedem Besuch erlauben“). Erlaubnisse immer zuerst für alle Ordner holen und danach lesen, sonst ist der Klick für den zweiten Ordner schon verfallen.
+- DNG aus Lightroom: Die eingebaute Vorschau ist schon bearbeitet und zugeschnitten (`vorApp`, `lrs`). Solange niemand etwas ändert, zeigt die App genau dieses Bild. Nach einer Änderung rechnet sie aus dem RAW. Nie Einstellungen auf diese Vorschau anwenden, sonst wirkt alles doppelt.
 - Canon-CR2: Sensordaten und Vorschau sehen in der Datei gleich aus. Deshalb prüft `jpegMass` jedes eingebaute Bild, sonst bleibt die Übersicht schwarz oder grau.
 - Beim Einlesen wird gesammelt gespeichert (`merkeSpaeter`).
 
