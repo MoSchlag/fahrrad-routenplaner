@@ -36,7 +36,8 @@ Pinsel-, KI- und zusammengesetzte Masken, Bereichsreparatur, Objektivprofile, Pe
 - Höchstens 8 Masken und 24 Retuschestellen je Foto. Ausgabe in sRGB, ohne GPS-Daten.
 
 ## Ideen für später
-1. Abgleich über einen kleinen Dienst auf dem NAS, damit nicht beide Geräte gleichzeitig offen sein müssen (NAS-Modell noch offen).
+1. Abgleich über einen kleinen Dienst auf dem NAS, damit nicht beide Geräte gleichzeitig offen sein müssen (noch nicht gebaut).
+   Geprüfter Weg: eine kleine PHP-Datei auf dem Webserver des NAS bewahrt den verschlüsselten Stand auf, das NAS braucht dafür eine HTTPS-Adresse mit gültigem Zertifikat. Nur im Heimnetz, ohne Freigabe ins Internet. WebDAV scheidet aus, weil es Zugriffe von fremden Webseiten (CORS) ab Werk offenbar nicht erlaubt. Safari auf dem iPad zuerst mit einer Testseite prüfen. Der direkte Abgleich bleibt zusätzlich.
 2. Lightroom-Katalog (.lrcat) direkt lesen, samt Sammlungen.
 3. Pinselmasken und Bereichsreparatur aus Lightroom.
 4. Freistellen, Ebenenmasken, PSD öffnen.
