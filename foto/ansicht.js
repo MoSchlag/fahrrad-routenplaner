@@ -3,7 +3,7 @@
 // Auf schmalen Bildschirmen bleibt alles wie in index.html; die Zustände der Filter liegen immer in den dortigen Auswahlfeldern.
 import {$,el} from './werkzeuge.js';
 import {FARBMARKEN,farbmarke} from './ordnung.js';
-const BREIT=matchMedia('(min-width:1200px) and (min-height:560px)'),ZELLE=84;
+const BREIT=matchMedia('(min-width:1200px) and (min-height:560px)'),ZELLE=84,SCHRIFT=[[1,'normal'],[1.25,'groß'],[1.5,'sehr groß']];
 export class Ansicht{
   constructor(r){
     this.r=r;this.an=false;this.aktiv=null;this.art='raster';this.zu=new Set(['Color-Grading','Rauschen verringern','Vignette','Körnung','Farben']);this.auf=new Set();this.gross=new Map();this.zellen=new Map();
@@ -15,6 +15,7 @@ export class Ansicht{
     this.woerter=el('textarea',{placeholder:'Stichwörter, mit Komma getrennt','aria-label':'Stichwörter'});this.woerter.onchange=()=>this.setzeWoerter(this.woerter.value);
     this.vor=el('div',{className:'vorschlag'});this.wsuche=el('input',{type:'search',placeholder:'Stichwörter filtern','aria-label':'Stichwörter filtern'});this.wsuche.oninput=()=>this.wortliste();this.wl=el('div',{className:'baum wortliste'});this.meta=el('dl');
     $('#rechts').append(...this.tafel([['Histogramm',this.hi,this.hd],['Mit der Auswahl',this.aktionen=el('div')],['Ad-hoc-Entwicklung',el('div',{className:'adhoc eins'},el('span',{textContent:'Stil'}),this.stil),dreh('Belichtung','Exposure2012',1/3,5),dreh('Kontrast','Contrast2012',5,100),dreh('Lichter','Highlights2012',10,100),dreh('Tiefen','Shadows2012',10,100),dreh('Dynamik','Vibrance',5,100)],['Stichwörter festlegen',this.woerter,el('p',{className:'klein',textContent:'Vorschläge'}),this.vor],['Stichwortliste',this.wsuche,this.wl],['Metadaten',this.meta]]));
+    for(const b of document.querySelectorAll('.schrift')) b.onclick=()=>{const i=(SCHRIFT.findIndex(s=>s[0]===this.z)+1)%SCHRIFT.length;this.schrift(SCHRIFT[i][0]);r.merkeSchrift(this.z);r.melde('Schrift: '+SCHRIFT[i][1])};this.schrift(1.25);
     this.leiste();
     $('#links').addEventListener('pointerdown',()=>this.haelt=true,true);for(const a of ['pointerup','pointercancel']) addEventListener(a,()=>{if(this.haelt) setTimeout(()=>{this.haelt=false;if(this.nachher){this.nachher=false;this.links()}},0)},true);
     $('#film').onscroll=()=>this.streifen();$('#film').onclick=e=>{const k=e.target.closest('button')?.dataset.k,f=k&&r.fotos.get(k);if(f) this.klick(f,e)};
@@ -24,6 +25,7 @@ export class Ansicht{
   get bib(){return !$('#bibliothek').hidden} get lab(){return !$('#labor').hidden}
   gewaehlt(){const l=[...this.r.auswahl].map(k=>this.r.fotos.get(k)).filter(Boolean);return l.length?l:this.aktiv?[this.aktiv]:[]}
   gemeint(){const l=this.r.liste();return this.r.auswahl.size>1?l.filter(f=>this.r.auswahl.has(f.key)):l}
+  schrift(z){if(!SCHRIFT.some(s=>s[0]===z)) return;this.z=z;const s=document.body.style;s.setProperty('--z',z);s.setProperty('--zk',Math.min(z,1.25));if(this.an){this.streifen();this.zuSicht();this.r.labor()?.mal()}}
   // ---- an- und ausschalten
   pruefe(wunsch){
     if(wunsch!==undefined) this.wunsch=wunsch;const an=this.wunsch!=='einfach'&&BREIT.matches;if(an===this.an) return;this.an=an;document.body.classList.toggle('lr',an);

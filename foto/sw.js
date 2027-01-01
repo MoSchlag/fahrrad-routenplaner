@@ -7,11 +7,13 @@ self.addEventListener('activate',e=>e.waitUntil((async()=>{
   for(const k of await caches.keys()) if(k.startsWith('foto-')&&k!==C) await caches.delete(k);
   await self.clients.claim();
 })()));
+// auch der Arbeitsspeicher des Browsers soll nachfragen
+const frisch=r=>{if(!r.ok) return r;const h=new Headers(r.headers);h.set('cache-control','no-cache');return new Response(r.body,{status:r.status,statusText:r.statusText,headers:h})};
 self.addEventListener('fetch',e=>{
   if(e.request.method!=='GET'||new URL(e.request.url).origin!==location.origin) return;
   e.respondWith((async()=>{
     const c=await caches.open(C);
-    try{const r=await fetch(e.request.url,{cache:'no-cache'}); if(r.ok) await c.put(e.request,r.clone()); return r}
+    try{const r=frisch(await fetch(e.request.url,{cache:'no-cache'})); if(r.ok) await c.put(e.request,r.clone()); return r}
     catch(err){const hit=await c.match(e.request,{ignoreSearch:true}); if(hit) return hit; throw err}
   })());
 });

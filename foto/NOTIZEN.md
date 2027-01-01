@@ -133,6 +133,7 @@ Vereinbarte Reihenfolge der Ausbaupakete: Ordnen (fertig), Zeigen (fertig), bess
 - Entwickeln: links Vorgaben und Verlauf, rechts Licht, Farbe und Details untereinander zum Zuklappen (`p_grund`).
 - Ein Klick wählt aus, Doppelklick öffnet die Lupe. Tasten wie gewohnt: G, E, C, D, R, Q, P, X, U, 0 bis 9, Pfeile.
 - Die Seitenleisten setzen nur die vorhandenen Auswahlfelder (`#fordner`, `#fsammlung` …), dort liegt der Zustand.
+- Schrift: Die erste Fassung war zu klein zum Lesen. Ausgangswert ist deshalb „groß“, der Knopf „Aa“ oben wechselt zwischen normal, groß und sehr groß.
 - Ordnerbaum: Ein Klick auf den Namen wählt den Ordner und klappt ihn auf, noch einmal klappt zu. Das Dreieck klappt nur. Der Stand bleibt gemerkt.
 - Kein Logo und keine Symbole von Adobe verwenden.
 - Stile „Hochzeit“ (warm, weich, weiße Kleider geschützt) und „Hochzeit Schwarzweiß“ gehören zu den mitgelieferten.
