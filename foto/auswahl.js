@@ -24,9 +24,16 @@ async function nurDas(c,m,x,y){
   const px=Math.min(h-1,Math.floor(y*h))*w+Math.min(w-1,Math.floor(x*w));let bei=0;for(let k=1;k<K.length;k++) if(K[k][px]>(bei?K[bei][px]:.35)) bei=k;
   if(!bei){e.close();return m}
   const fremd=new Float32Array(n);let da=0,ganz=0;for(let i=0;i<n;i++){let a=0;for(let k=1;k<K.length;k++) if(k!==bei&&K[k][i]>a) a=K[k][i];fremd[i]=a>K[bei][i]?a:0;if(m[i]>.5){ganz++;if(K[bei][i]>.3) da++}}
-  const nah=box(K[bei],w,h,Math.round(Math.max(w,h)*.022));e.close();
-  // Tiere und Dinge dürfen nicht weit über die erkannte Fläche hinausreichen, etwa in dunkle Hosenbeine
-  const eng=bei!==15&&da>ganz*.3;return m.map((v,i)=>{let f=1-Math.max(0,Math.min(1,(fremd[i]-.45)/.25));if(eng) f*=Math.max(0,Math.min(1,(nah[i]-.06)/.14));return v*f});
+  const nah=box(K[bei],w,h,Math.round(Math.max(w,h)*.022));e.close();const eng=bei!==15&&da>ganz*.3;
+  // Verdächtig ist, was das grobe Modell nicht zum Angetippten zählt. Ohren und Pfoten gehören oft auch dazu, darum entscheidet die Farbe:
+  // Weg kommt ein Stück nur, wenn es groß ist und anders aussieht als das sichere Innere.
+  const d=c.getContext('2d',{willReadFrequently:true}).getImageData(0,0,w,h).data,fach=i=>(d[i*4]>>5)*64+(d[i*4+1]>>5)*8+(d[i*4+2]>>5),H=new Float32Array(512),f=new Uint8Array(n);let kern=0;
+  for(let i=0;i<n;i++) if(m[i]>.5){if(fremd[i]>.6||eng&&nah[i]<.12) f[i]=1;else if(nah[i]>.55){H[fach(i)]++;kern++}}
+  if(kern<ganz*.15) return m;
+  const weg=new Float32Array(n);let etwas=false;for(let s=0;s<n;s++){if(f[s]!==1) continue;const q=[s];f[s]=2;let passt=0;
+    for(let p=0;p<q.length;p++){const i=q[p],X=i%w;if(H[fach(i)]>kern*.004) passt++;for(const j of [X?i-1:-1,X<w-1?i+1:-1,i-w,i+w]) if(j>=0&&j<n&&f[j]===1){f[j]=2;q.push(j)}}
+    if(q.length>ganz*.06&&passt<q.length*.5){etwas=true;for(const i of q) weg[i]=1}}
+  if(!etwas) return m;const weich=box(weg,w,h,2);return m.map((v,i)=>v*(1-Math.min(1,weich[i]*1.6)));
 }
 export async function motiv(c){
   const t=await finder(),r=t.segment(c),h=r.confidenceMasks[0].getAsFloat32Array(),{width:w,height:hh}=c,f=8,W=Math.floor(w/f),H=Math.floor(hh/f),v=new Float32Array(W*H);

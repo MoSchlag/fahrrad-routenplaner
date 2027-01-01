@@ -53,7 +53,7 @@ Diese Datei hält fest, was besprochen und gebaut wurde. Sie ist öffentlich, de
 - Wird nicht mit „Einstellungen kopieren“ oder Stilen übertragen.
 
 ## Hinter dem Motiv und Rahmen (`rahmen.js`)
-- Gewünscht: Text oder Bild liegt halb hinter dem Motiv (Name hinter dem Kopf des Hundes). Jede Ebene hat dafür „Hinter das Motiv“. Welches Motiv vorn steht, tippt man selbst an, und nur dieses wird freigestellt (`motiv`), ausdrücklich so gewünscht: der Hund ohne die dunklen Beine dahinter. Dafür prüft die App, was angetippt ist (Hund, Mensch …), und lässt anderes weg. Verbessern geht durch Tippen und Malen.
+- Gewünscht: Text oder Bild liegt halb hinter dem Motiv (Name hinter dem Kopf des Hundes). Jede Ebene hat dafür „Hinter das Motiv“. Welches Motiv vorn steht, tippt man selbst an, und nur dieses wird freigestellt (`motiv`), ausdrücklich so gewünscht: der Hund ohne die dunklen Beine dahinter. Dafür prüft die App, was angetippt ist (Hund, Mensch …), und lässt anderes weg. Weg kommt ein Stück aber nur, wenn es groß ist und eine andere Farbe hat als das sichere Innere, sonst fehlten Ohren und Pfoten (war in einer Fassung so). Eine vorhandene Motiv-Maske lässt sich übernehmen. Verbessern geht durch Tippen und Malen.
 - Gewünscht: Ränder wie bei alten Fotos, die Ecken lassen sich anheben. Vier Arten (altes Foto, gerissen, Sofortbild, weißer Rand), Ecken per Ziehen oder Regler, dazu Alter, Wellen, Schieflage, Text auf dem Rand und Untergrund.
 - Reißnadeln sind wählbar (keine, eine, zwei, vier) mit Farbe, Ausgangswert ist ohne. Die weißen Winkel in den Ecken sind nur Anfasser und nicht im fertigen Bild.
 - Eingefügte Bilder (Ebenen) bekommen dieselben Ränder einzeln, mit Schatten auf dem Foto.

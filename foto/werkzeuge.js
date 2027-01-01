@@ -181,6 +181,8 @@ export class Labor{
     if(M!==this.s.motiv) this.maskeZeigen=true;this.fest();this.panel();
   }
   waehleMotiv(e){this.motivFuer=e||null;this.motivAn=true;this.kimodus='nur';this.panel();this.rufe.melde('Tippe jetzt im Foto auf das Motiv, das vorn stehen soll.',6000)}
+  vonMaske(M){ // gute Maske aus „Masken“ übernehmen, samt gemalter Stellen; eine Umkehrung zählt dabei nicht
+    this.s.motiv=kopie({art:'ki',ki:M.ki,...(M.striche?{striche:M.striche}:{})});if(this.s.ebenen.includes(this.motivFuer)) this.motivFuer.hinter=true;this.motivFuer=null;this.motivAn=false;this.kimodus='dazu';this.fest();this.panel();this.rufe.melde('Maske übernommen.')}
   hinterMotiv(e){ // Ebene hinter das Motiv legen; welches, tippt man selbst an
     if(e.hinter&&this.s.motiv) e.hinter=false;else if(!this.s.motiv) return this.motivFuer===e&&this.motivAn?(this.motivFuer=null,this.motivAn=false,this.panel()):this.waehleMotiv(e);else e.hinter=true;this.fest();this.panel();
   }
@@ -320,7 +322,9 @@ export class Labor{
         r.push(this.kopf('Rand um dieses Bild'),this.reihe(this.knopf('Ohne',()=>setz(null),{an:!e.rahmen}),...Object.entries(RAHMEN).map(([k,[t]])=>this.knopf(t,()=>setz(k),{an:e.rahmen?.art===k}))));if(e.rahmen) r.push(...this.rahmenregler(e.rahmen,true))}}
     if(!this.s.motiv&&this.motivAn&&!E.includes(this.motivFuer)) this.motivAn=false;
     if(this.motivAn&&this.kimodus==='nur') r.splice(1,1,el('p',{className:'warn',textContent:'Tippe jetzt im Foto auf das Motiv, das vorn stehen soll. Nur das wird ausgeschnitten.'}));
-    if(this.s.motiv){r.push(this.kopf('Freigestelltes Motiv'),this.reihe(this.knopf('Anderes Motiv antippen',()=>this.waehleMotiv(),{an:!!(this.motivAn&&this.kimodus==='nur')}),this.knopf('Motiv verbessern',()=>{const an=this.motivAn&&this.kimodus!=='nur';this.motivAn=!an;if(this.kimodus==='nur') this.kimodus='dazu';this.panel()},{an:!!(this.motivAn&&this.kimodus!=='nur')})));
+    const fertig=this.s.masken.filter(m=>m.art==='ki'&&m.ki&&m.name!=='Himmel').map(m=>this.knopf(`Maske „${m.name}“ nehmen`,()=>this.vonMaske(m)));
+    if(this.motivAn&&this.kimodus==='nur'&&!this.s.motiv&&fertig.length) r.splice(2,0,this.reihe(...fertig));
+    if(this.s.motiv){r.push(this.kopf('Freigestelltes Motiv'),this.reihe(this.knopf('Anderes Motiv antippen',()=>this.waehleMotiv(),{an:!!(this.motivAn&&this.kimodus==='nur')}),...fertig,this.knopf('Motiv verbessern',()=>{const an=this.motivAn&&this.kimodus!=='nur';this.motivAn=!an;if(this.kimodus==='nur') this.kimodus='dazu';this.panel()},{an:!!(this.motivAn&&this.kimodus!=='nur')})));
       if(this.motivAn&&this.kimodus!=='nur'){r.push(el('p',{className:'klein',textContent:'Rot ist, was vorn bleibt. Mit „Weg tippen“ nimmst du Störendes heraus, Reste gehen mit „Radieren“. Zum Verschieben der Ebenen danach wieder ausschalten.'}),this.reihe(...[['dazu','Dazu tippen'],['weg','Weg tippen'],['malen','Malen'],['radieren','Radieren']].map(([k,t])=>this.knopf(t,()=>{this.kimodus=k;this.panel()},{an:this.kimodus===k}))));
         if(this.malt(this.s.motiv)) r.push(this.schieber('Pinselgröße',this.pinsel.r*100,.5,30,.1,5,v=>this.pinsel.r=v/100),this.schieber('Weiche Kante',this.pinsel.weich*100,0,100,1,60,v=>this.pinsel.weich=v/100))}}
     return r;
