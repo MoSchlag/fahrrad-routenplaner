@@ -72,16 +72,27 @@ async function lese(f){
 }
 // eigene Bearbeitung geht vor einer später geänderten Lightroom-Datei, der Hinweis steht unter „Info“
 function confirmNeu(f){f.neuerXmp=true;return false}
-async function ausOrdner(h,pfad='',aus=[]){
+async function ausOrdner(h,pfad='',aus=[],leise){
   const kinder=[];for await(const e of h.values()){if(e.name.startsWith('.')||e.name.startsWith('@')||e.name==='#recycle') continue;if(e.kind==='directory') kinder.push(e);else if(istFoto(e.name)||/\.xmp$/i.test(e.name)) aus.push({h:e,pfad:pfad+e.name,dir:h})}
-  melde(`${aus.length} Dateien gefunden …`);for(const k of kinder) await ausOrdner(k,pfad+k.name+'/',aus);return aus;
+  if(!leise) melde(`${aus.length} Dateien gefunden …`);for(const k of kinder) await ausOrdner(k,pfad+k.name+'/',aus,leise);return aus;
 }
-async function merkeOrdner(h){const l=[h];for(const o of ordnerAlle) if(!await o.isSameEntry(h).catch(()=>false)) l.push(o);ordnerAlle=l.slice(0,6);sp.setze('sonst','ordnerAlle',ordnerAlle).catch(()=>{})}
+async function merkeOrdner(h){ // ein Ordner, der in einem anderen gemerkten steckt, braucht keinen eigenen Platz
+  const steckt=async(o,k)=>{try{return !!await o.resolve(k)}catch{return false}};for(const o of ordnerAlle) if(!await o.isSameEntry(h).catch(()=>false)&&await steckt(o,h)) return;
+  const l=[h];for(const o of ordnerAlle) if(!await steckt(h,o)) l.push(o);ordnerAlle=l.slice(0,12);sp.setze('sonst','ordnerAlle',ordnerAlle).catch(()=>{})}
+// Gemerkte Ordner wieder verbinden. Erst alle Erlaubnisse holen, dann lesen: Chrome erlaubt die Frage nur kurz nach einem Klick
+const verbindung={laeuft:false,fehlt:[],offen:false};
+async function verbinde(fragen){
+  if(verbindung.laeuft||!ordnerAlle.length) return 0;const gut=[];let n=0;verbindung.offen=false;
+  for(const o of [...ordnerAlle]) try{let p=await o.queryPermission({mode:'read'});if(p!=='granted'&&fragen) p=await o.requestPermission({mode:'read'});p==='granted'?gut.push(o):verbindung.offen=true}catch(e){console.warn(o.name,e);verbindung.offen=true}
+  if(!gut.length){hinweis();return 0}verbindung.laeuft=true;verbindung.fehlt=[];hinweis();
+  for(const o of gut) try{await ladeOrdner(o,!fragen);n++}catch(e){console.warn(o.name,e);verbindung.fehlt.push(o.name)}
+  verbindung.laeuft=false;hinweis();if(offen&&da(offen)&&/kleine Vorschau/.test($('#lage').textContent)) oeffne(offen);return n;
+}
 const warteXmp=[];
-async function ladeOrdner(h){
+async function ladeOrdner(h,leise){
   // in Portionen aufnehmen, dann erscheinen die ersten Bilder sofort; Zusatzdateien und RAW zuerst, damit die Zuordnung stimmt
-  const l=await ausOrdner(h,h.name+'/'),rang=e=>/\.xmp$/i.test(e.h.name)?0:RAW.test(e.h.name)?1:2;l.sort((a,b)=>rang(a)-rang(b));let da0=0;
-  for(let i=0;i<l.length;i+=250){const t=l.slice(i,i+250);await Promise.all(t.map(async e=>{try{e.file=await e.h.getFile();e.wurzel=h}catch{}}));const g=t.filter(e=>e.file);if(g.some(e=>istFoto(e.file.name))||i+250>=l.length&&!da0){nimm([...warteXmp,...g]);warteXmp.length=0;da0+=g.length}else warteXmp.push(...g);if(l.length>250) melde(`${Math.min(l.length,i+250)} von ${l.length} Dateien …`)}
+  const l=await ausOrdner(h,h.name+'/',[],leise),rang=e=>/\.xmp$/i.test(e.h.name)?0:RAW.test(e.h.name)?1:2;l.sort((a,b)=>rang(a)-rang(b));let da0=0;
+  for(let i=0;i<l.length;i+=250){const t=l.slice(i,i+250);await Promise.all(t.map(async e=>{try{e.file=await e.h.getFile();e.wurzel=h}catch{}}));const g=t.filter(e=>e.file);if(g.some(e=>istFoto(e.file.name))||i+250>=l.length&&!da0){nimm([...warteXmp,...g]);warteXmp.length=0;da0+=g.length}else warteXmp.push(...g);if(l.length>250&&!leise) melde(`${Math.min(l.length,i+250)} von ${l.length} Dateien …`)}
   await merkeOrdner(h);hinweis();
 }
 $('#ordnerknopf').onclick=async()=>{
@@ -175,8 +186,12 @@ function hinweis(){
   const h0=$('#hinweis'),p=werkstatt.hinweis();h0.children[1].hidden=false;if(p){h0.hidden=false;h0.children[0].textContent=p[0];h0.children[1].hidden=!p[1];h0.children[1].textContent=p[1]||'';h0.children[1].onclick=p[2];return}
   const gr=!schlange.length&&!laeuft?paare(fotos.values(),grossNein):[];if(gr.length){h0.hidden=false;h0.children[0].textContent=`${gr.length===1?'Ein Foto gibt':gr.length+' Fotos gibt'} es jetzt auch in voller Größe.`;h0.children[1].textContent='Arbeit übernehmen …';h0.children[1].onclick=()=>grossDialog(gr);return}
   const fehlend=[...fotos.values()].filter(f=>!da(f)).length,h=$('#hinweis');h.hidden=!fehlend;if(!fehlend) return;
-  h.children[0].textContent=`Bei ${fehlend===1?'einem Foto':fehlend+' Fotos'} fehlt hier noch das Original. Zum Bearbeiten bitte den Ordner verbinden.`;h.children[1].textContent='Ordner verbinden';
-  h.children[1].onclick=async()=>{let gut=0;for(const o of [...ordnerAlle]) try{if(await o.requestPermission({mode:'read'})==='granted'){await ladeOrdner(o);gut++}}catch(e){console.warn(e)}if(!gut) $('#ordnerknopf').click()};
+  const V=verbindung,zahl=fehlend===1?'einem Foto':fehlend+' Fotos',sag=(t,k,f)=>{h.children[0].textContent=t;h.children[1].hidden=!k;h.children[1].textContent=k||'';h.children[1].onclick=f};
+  if(V.laeuft) return sag('Verbindet deine Ordner … Blättern kannst du schon.');
+  if(V.fehlt.length) return sag(`${V.fehlt.map(n=>`„${n}“`).join(', ')} ist gerade nicht erreichbar. Verbinde zuerst das NAS im Finder.`,'Noch einmal versuchen',()=>verbinde(true));
+  if(ordnerAlle.length&&V.offen) return sag(`${V.offen&&fehlend<fotos.size?`Bei ${zahl} fehlt noch das Original. `:''}Chrome fragt gleich nach deinen Ordnern. Wähle „Bei jedem Besuch erlauben“, dann verbinden sie sich künftig von selbst.`,'Ordner verbinden',async()=>{if(!await verbinde(true)) melde('Die Ordner sind noch nicht verbunden.')});
+  h.children[0].textContent=ordnerAlle.length?`Bei ${zahl} wurde das Original nicht gefunden. Vielleicht liegt es jetzt in einem anderen Ordner.`:`Bei ${zahl} fehlt hier noch das Original. Zum Bearbeiten bitte den Ordner verbinden.`;h.children[1].textContent=ordnerAlle.length?'Ordner suchen':'Ordner verbinden';
+  h.children[1].onclick=()=>$('#ordnerknopf').click();
 }
 
 // ---- Von kleinen auf große Fassungen derselben Aufnahme umziehen (gross.js)
@@ -492,5 +507,5 @@ addEventListener('keydown',e=>{
 });
 (async()=>{
   try{for(const [k,f] of await sp.alle('fotos')) fotos.set(k,{...f,settings:{...neu(),...f.settings},alt:true});ordnerAlle=await sp.hole('sonst','ordnerAlle')||[await sp.hole('sonst','ordner')].filter(Boolean);entfernt=await sp.hole('sonst','entfernt')||new Map();merge(ordnung,await sp.hole('sonst','ordnung'));ersetzt=await sp.hole('sonst','ersetzt')||new Map();grossNein=await sp.hole('sonst','grossnein')||new Set();wz={...wz,...await sp.hole('sonst','wasserzeichen')};motivAblage=await sp.hole('sonst','motivablage')||null;sammlungsliste();await werkstatt.ladeEinstellung(ich);ziel=await sp.hole('sonst','werkstattordner')||STANDARD;eigeneZiele=await sp.hole('sonst','eigeneZiele')||[];const c=await sp.hole('sonst','abgleich');if(c) abgleich.start(c).catch(e=>console.warn(e))}catch(e){fehler('Der Speicher im Browser ist nicht erreichbar.',e)}
-  bereit=true;ansicht.schrift(await sp.hole('sonst','schrift').catch(()=>0));ansicht.auf=new Set(await sp.hole('sonst','aufgeklappt').catch(()=>null)||[]);ansicht.zuVon(await sp.hole('sonst','zugeklappt').catch(()=>null));ansicht.groesse(await sp.hole('sonst','miniaturen').catch(()=>0));ordnerliste();zeige();ansicht.pruefe(await sp.hole('sonst','ansicht').catch(()=>'')||'studio');hinweis();if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).catch(()=>{});
+  bereit=true;ansicht.schrift(await sp.hole('sonst','schrift').catch(()=>0));ansicht.auf=new Set(await sp.hole('sonst','aufgeklappt').catch(()=>null)||[]);ansicht.zuVon(await sp.hole('sonst','zugeklappt').catch(()=>null));ansicht.groesse(await sp.hole('sonst','miniaturen').catch(()=>0));ordnerliste();zeige();ansicht.pruefe(await sp.hole('sonst','ansicht').catch(()=>'')||'studio');hinweis();verbinde(false);if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).catch(()=>{});
 })();

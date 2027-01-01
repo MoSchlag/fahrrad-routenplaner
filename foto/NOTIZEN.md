@@ -125,6 +125,7 @@ Vereinbarte Reihenfolge der Ausbaupakete: Ordnen (fertig), Zeigen (fertig), bess
 - Das grobe Vorschaubild kommt aus dem Kopf der Datei (gespeichert als `mini|…`), das feine folgt nur für Fotos, die gerade zu sehen sind. Bis zu 4 Vorschaubilder und 8 Dateien zugleich.
 - Unbearbeitete Fotos werden für die Übersicht nur gedreht, nicht entwickelt. JPEG werden gleich beim Öffnen verkleinert.
 - Ordner werden in Portionen zu 250 Dateien aufgenommen, `.xmp` und RAW immer zuerst, sonst stimmt die Zuordnung nicht.
+- Gemerkte Ordner verbinden sich beim Start von selbst, sobald Chrome den Zugriff dauerhaft erlaubt („Bei jedem Besuch erlauben“). Erlaubnisse immer zuerst für alle Ordner holen und danach lesen, sonst ist der Klick für den zweiten Ordner schon verfallen.
 - Beim Einlesen wird gesammelt gespeichert (`merkeSpaeter`).
 
 ## Große Ansicht (`ansicht.js`)
