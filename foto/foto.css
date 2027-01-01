@@ -49,6 +49,7 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:20px;heigh
 .farbfeld{width:34px;height:34px;border-radius:7px;border:1px solid var(--g3)}
 .tupfer{width:32px;min-height:32px!important;padding:0!important;border-radius:50%;background:var(--f)!important;border:2px solid var(--g3)}.tupfer[aria-pressed=true]{border-color:#fff;box-shadow:0 0 0 2px var(--a)}
 .feld{display:grid;gap:4px;margin:9px 0;font-size:13.5px}
+.fenster main>header.leiste{padding-left:86px}
 #kurve{width:100%;aspect-ratio:1;background:var(--g0);border-radius:6px;touch-action:none;display:block}
 textarea,.voll{width:100%}textarea{min-height:64px;resize:vertical}
 dl{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:13.5px;margin:6px 0}dt{color:var(--t2)}dd{margin:0;overflow-wrap:anywhere}

@@ -1,7 +1,7 @@
 import {lies,schreibe,neu,ZAHLEN} from './xmp.js';
 import {RAW,istFoto,infos,vorschau,bitmap,rohdaten,exifBlock} from './datei.js';
 import {Werkbank,geometrie,legeEbenen,hatHinter} from './entwickeln.js';
-import {fertige,gesamtfaktor,hatSchluss} from './allerlei.js';
+import {fertige,gesamtfaktor,hatSchluss,brauchtMotiv} from './allerlei.js';
 import {Labor,$,el,kopie} from './werkzeuge.js';
 import {STILE} from './stile.js';
 import {FARBMARKEN,farbmarke,farbwort,leer as leereOrdnung,merge,liste as benannt,drin,neueId,spaeter,stilAus,mitStil} from './ordnung.js';
@@ -111,7 +111,7 @@ async function grundlage(f){
 // Foto mit seinen Einstellungen fertig gerechnet, höchstens max Pixel lang
 async function entwickelt(f,q,max){
   const S=f.settings,ebenen=await ebenenbilder(f);klein??=new Werkbank();klein.lade(q);const G=geometrie(S.crop,q.width,q.height,f.drehung);max/=gesamtfaktor(S,G.w,G.h);const z=Math.min(1,max/Math.max(G.w,G.h)),b=Math.max(1,Math.round(G.w*z)),h=Math.max(1,Math.round(G.h*z));
-  klein.zeichne(f.settings,{breite:b,hoehe:h,dreh:f.drehung});const c=el('canvas',{width:b,height:h}),x=c.getContext('2d');x.drawImage(klein.c,0,0);if(hatHinter(S)){legeEbenen(x,S,ebenen,b,h,'hinten');klein.zeichne(S,{breite:b,hoehe:h,dreh:f.drehung,frei:1});x.drawImage(klein.c,0,0)}legeEbenen(x,S,ebenen,b,h,'vorn');q.close?.();return fertige(c,S);
+  klein.zeichne(f.settings,{breite:b,hoehe:h,dreh:f.drehung});const c=el('canvas',{width:b,height:h}),x=c.getContext('2d');x.drawImage(klein.c,0,0);if(hatHinter(S)){legeEbenen(x,S,ebenen,b,h,'hinten');klein.zeichne(S,{breite:b,hoehe:h,dreh:f.drehung,frei:1});x.drawImage(klein.c,0,0)}legeEbenen(x,S,ebenen,b,h,'vorn');let motiv;if(brauchtMotiv(S)){klein.zeichne(S,{breite:b,hoehe:h,dreh:f.drehung,frei:1});motiv=el('canvas',{width:b,height:h});motiv.getContext('2d').drawImage(klein.c,0,0)}q.close?.();return fertige(c,S,{bilder:ebenen,motiv});
 }
 async function machBildchen(f){
   const g=await grundlage(f);if(!g){abgleich.will([['bilder',f.key]]);return}const c=await entwickelt(f,await createImageBitmap(g),440);
@@ -145,10 +145,12 @@ function hinweis(){
 }
 
 // ---- Entwickeln
-async function ebenenbilder(f){const m=new Map();for(const e of f.settings.ebenen) if(e.art==='bild'){const b=labor?.bilder.get(e.id);if(b) m.set(e.id,b);else{const a=await sp.hole('ebenen',e.id);if(a) m.set(e.id,await createImageBitmap(new Blob([a])));else abgleich.will([['ebenen',e.id]])}}return m}
+// alle Bilder, die in den Einstellungen eines Fotos vorkommen
+const bildIds=s=>[...new Set([...s.ebenen.filter(e=>e.art==='bild').map(e=>e.id),...(s.streifen?.bilder||[]),s.plakat?.bild,s.plakat?.motivId].filter(Boolean))];
+async function ebenenbilder(f){const m=new Map();for(const e of bildIds(f.settings).map(id=>({id}))){const b=labor?.bilder.get(e.id);if(b) m.set(e.id,b);else{const a=await sp.hole('ebenen',e.id);if(a) m.set(e.id,await createImageBitmap(new Blob([a])));else abgleich.will([['ebenen',e.id]])}}return m}
 function begrenze(q,max){const z=max/Math.max(q.width,q.height);if(z>=1) return q;const c=el('canvas',{width:Math.round(q.width*z),height:Math.round(q.height*z)}),x=c.getContext('2d');x.imageSmoothingQuality='high';x.drawImage(q,0,0,c.width,c.height);q.close?.();return c}
 async function oeffne(f){
-  try{labor??=new Labor({stile:alleStile,stilMerken,geaendert,melde,fehler,info,bildEbene,neuLaden:()=>offen&&oeffne(offen)})}catch(e){return fehler('Die Bearbeitung startet nicht.',e)}
+  try{labor??=new Labor({stile:alleStile,stilMerken,geaendert,melde,fehler,info,bildEbene,motivAblegen,motivAblage:()=>motivAblage,ladeBild:async id=>{const a=await sp.hole('ebenen',id);if(a) labor.bilder.set(id,await createImageBitmap(new Blob([a])))},neuLaden:()=>offen&&oeffne(offen)})}catch(e){return fehler('Die Bearbeitung startet nicht.',e)}
   const marke=oeffne.m=Symbol(),aktuell=()=>oeffne.m===marke&&!$('#labor').hidden;offen=f;if(!$('#labor').hidden||$('#bibliothek').hidden===false) oeffne.y??=scrollY;$('#bibliothek').hidden=true;$('#labor').hidden=false;$('#titel').textContent=f.name;bewertung();labor.oeffne(f);
   const lage=t=>{if(aktuell()) $('#lage').textContent=t};
   if(!da(f)){const g=await sp.hole('bilder',f.key);if(g&&aktuell()) labor.lade(await createImageBitmap(new Blob([g])));return lage('Nur kleine Vorschau: Original ist nicht verbunden')}
@@ -169,11 +171,13 @@ for(let n=1;n<=5;n++) $('#sterne').append(el('button',{textContent:'★','aria-l
 function bewertung(){[...$('#sterne').children].forEach((b,i)=>b.classList.toggle('an',i<offen.sterne));$('#gut').setAttribute('aria-pressed',offen.flagge>0);$('#schlecht').setAttribute('aria-pressed',offen.flagge<0);$('#marken').replaceChildren(...markenknoepfe(offen,bewertung))}
 const flagge=n=>{offen.flagge=offen.flagge===n?0:n;geaendert(offen);bewertung()};$('#gut').onclick=()=>flagge(1);$('#schlecht').onclick=()=>flagge(-1);
 // Zuschnitt, Masken, Retusche und Ebenen gehören zum einzelnen Foto und werden nicht mitkopiert
-const OHNE=['crop','form','motiv','effekt','puzzle','marke','karte','masken','flecken','ebenen'];
+const OHNE=['crop','form','motiv','effekt','puzzle','marke','karte','streifen','plakat','masken','flecken','ebenen'];
 function fuegeEin(f,q=ablage.s,raw=ablage.raw){const s={...kopie(q)};for(const k of OHNE) s[k]=f.settings[k];if(f.raw!==raw){s.Temperature=s.Tint=null;s.IncrementalTemperature=s.IncrementalTint=0}if(offen===f) labor.ersetze(s);else{f.settings=s;geaendert(f)}}
 const kopiere=()=>{ablage={s:kopie(offen.settings),raw:offen.raw};melde('Einstellungen kopiert.')},einfuegen=()=>ablage?fuegeEin(offen):melde('Noch nichts kopiert.');$('#kopieren').onclick=kopiere;$('#einfuegen').onclick=einfuegen;
 $('#exportknopf').onclick=()=>exportDialog([offen]);
 function waehleDatei(accept){return new Promise(r=>{const i=$('#sonstwahl');i.accept=accept;i.value='';i.onchange=()=>r(i.files[0]);i.oncancel=()=>r(null);i.click()})}
+let motivAblage=null; // zuletzt kopiertes Motiv, lässt sich in jedes Foto einsetzen
+async function motivAblegen(blob,name){const a=await blob.arrayBuffer(),id='m'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);await sp.setze('ebenen',id,a);labor.bilder.set(id,await createImageBitmap(new Blob([a])));motivAblage={id,name};await sp.setze('sonst','motivablage',motivAblage)}
 async function bildEbene(){const d=await waehleDatei('image/*');if(!d) return null;try{const a=await d.arrayBuffer(),b=await createImageBitmap(new Blob([a],{type:d.type})),id='e'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);await sp.setze('ebenen',id,a);labor.bilder.set(id,b);return {id,name:d.name}}catch(e){fehler('Dieses Bild lässt sich nicht einfügen.',e);return null}}
 function info(f,{el,knopf,reihe,kopf}){
   const i=f.info||{},z=i.zeit?(i.zeit<.4?`1/${Math.round(1/i.zeit)} s`:`${+i.zeit.toFixed(1)} s`):'',d=el('dl');
@@ -212,9 +216,10 @@ async function ausentwickelt(f,max,leer){
   const S=f.settings,ebenen=await ebenenbilder(f);w.lade(quelle);quelle.close?.();quelle=null;
   const G=geometrie(S.crop,w.w,w.h,f.drehung);if(hatSchluss(S)) max=Math.min(max||Infinity,7000);if(max) max/=gesamtfaktor(S,G.w,G.h);const z=max?Math.min(1,max/Math.max(G.w,G.h)):1,B=Math.round(G.w*z),H=Math.round(G.h*z),c=el('canvas',{width:B,height:H}),x=c.getContext('2d');if(!x) throw new Error('zu groß für dieses Gerät, bitte kleinere Größe wählen');
   // in Kacheln rechnen, das schont den Speicher auf dem iPad
-  const K=2048,male=frei=>{for(let b=0;b<H;b+=K)for(let a=0;a<B;a+=K){const k=Math.min(K,B-a),h=Math.min(K,H-b);w.zeichne(S,{breite:k,hoehe:h,dreh:f.drehung,frei,sicht:{x:a/B,y:b/H,w:k/B,h:h/H}});x.drawImage(w.c,a,b)}};
+  const K=2048,male=(frei,ziel=x)=>{for(let b=0;b<H;b+=K)for(let a=0;a<B;a+=K){const k=Math.min(K,B-a),h=Math.min(K,H-b);w.zeichne(S,{breite:k,hoehe:h,dreh:f.drehung,frei,sicht:{x:a/B,y:b/H,w:k/B,h:h/H}});ziel.drawImage(w.c,a,b)}};
   male(0);if(hatHinter(S)){legeEbenen(x,S,ebenen,B,H,'hinten');male(1)}
-  w.lade(el('canvas',{width:2,height:2}));legeEbenen(x,S,ebenen,B,H,'vorn');return {c:fertige(c,S,{leer}),i};
+  let motiv;if(brauchtMotiv(S)){motiv=el('canvas',{width:B,height:H});male(1,motiv.getContext('2d'))}
+  w.lade(el('canvas',{width:2,height:2}));legeEbenen(x,S,ebenen,B,H,'vorn');return {c:fertige(c,S,{leer,bilder:ebenen,motiv}),i};
 }
 export async function exportiere(f,max,q,wz){
   const {c,i}=await ausentwickelt(f,max,q==='png');if(wz) praege(c.getContext('2d'),c.width,c.height,wz,wz.logo);
@@ -240,7 +245,7 @@ async function xmpSichern(l){
 const zu64=b=>{let s='';for(let i=0;i<b.length;i+=32768) s+=String.fromCharCode(...b.subarray(i,i+32768));return btoa(s)};
 $('#abgleichknopf').onclick=()=>abgleichDialog();
 $('#mehrknopf').onclick=()=>dialog('Mehr',d=>d.append(el('p',{className:'klein',textContent:'Die Sicherungsdatei hebt alle Bearbeitungen auf, falls ein Gerät verloren geht oder der Browser seine Daten löscht.'}),stapel(
-  ['Alle Bearbeitungen sichern',async()=>{const l=[...fotos.values()].filter(f=>f.eigen).map(f=>{const {info,lokal,nas,post,...s}=satz(f);return s});if(!l.length&&!Object.keys(ordnung.sammlungen).length&&!Object.keys(ordnung.stile).length) return melde('Es gibt noch keine eigenen Bearbeitungen.');const bilder={};for(const f of l) for(const e of f.settings.ebenen) if(e.art==='bild'&&!bilder[e.id]){const a=await sp.hole('ebenen',e.id);if(a) bilder[e.id]=zu64(new Uint8Array(a))}sichere(new File([JSON.stringify({app:'fotowerkstatt',stand:2,fotos:l,bilder,ordnung})],`fotowerkstatt-${new Date().toISOString().slice(0,10)}.json`,{type:'application/json'}))}],
+  ['Alle Bearbeitungen sichern',async()=>{const l=[...fotos.values()].filter(f=>f.eigen).map(f=>{const {info,lokal,nas,post,...s}=satz(f);return s});if(!l.length&&!Object.keys(ordnung.sammlungen).length&&!Object.keys(ordnung.stile).length) return melde('Es gibt noch keine eigenen Bearbeitungen.');const bilder={};for(const f of l) for(const e of bildIds({ebenen:[],...f.settings}).map(id=>({id}))) if(!bilder[e.id]){const a=await sp.hole('ebenen',e.id);if(a) bilder[e.id]=zu64(new Uint8Array(a))}sichere(new File([JSON.stringify({app:'fotowerkstatt',stand:2,fotos:l,bilder,ordnung})],`fotowerkstatt-${new Date().toISOString().slice(0,10)}.json`,{type:'application/json'}))}],
   ['Sicherung laden',async()=>{const d=await waehleDatei('.json,application/json');if(!d) return;try{const j=JSON.parse(await d.text());if(j.app!=='fotowerkstatt'||!Array.isArray(j.fotos)) throw new Error('Das ist keine Sicherung dieser App.');for(const id in j.bilder||{}) await sp.setze('ebenen',id,Uint8Array.from(atob(j.bilder[id]),c=>c.charCodeAt(0)).buffer);if(merge(ordnung,j.ordnung)) ordnungNeu(ordnung);let n=0;for(const s of j.fotos){if(!s?.key||!s.settings) continue;const f=fotos.get(s.key);if(f&&stempel(f)>=stempel(s)) continue;const z={...(f||{info:{}}),...s,settings:{...neu(),...s.settings},lokal:f?.lokal,nas:f?.nas,info:f?.info||{},pfad:f?.pfad||s.pfad,alt:true,gelesen:!!f?.gelesen||!!s.gelesen};fotos.set(s.key,z);await merke(z);n++}abgleich.neuVergleichen();ordnerliste();zeige();hinweis();melde(`${n} Bearbeitungen übernommen.`)}catch(e){fehler('Laden klappt nicht.',e)}}],
   ['Alle eigenen Bearbeitungen für Lightroom sichern',()=>{const l=[...fotos.values()].filter(f=>f.eigen&&da(f));l.length?xmpSichern(l):melde('Es gibt keine eigenen Bearbeitungen mit verbundenem Original.')}]
 )));
@@ -362,7 +367,7 @@ const abgleich=new Abgleich({
   async bild(s,k){const d=await sp.hole(s,k);return d?zu64(new Uint8Array(d)):null},
   async bildDa(s,k,d){
     if(await sp.hole(s,k)) return false;await sp.setze(s,k,Uint8Array.from(atob(d),c=>c.charCodeAt(0)).buffer);
-    for(const f of fotos.values()) if(s==='bilder'?f.key===k:f.settings.ebenen.some(e=>e.id===k)){f.alt=true;if(offen===f){if(s==='ebenen'){labor.bilder=await ebenenbilder(f);labor.mal()}else if(!da(f)) oeffne(f)}else erneuere(f)}
+    for(const f of fotos.values()) if(s==='bilder'?f.key===k:bildIds(f.settings).includes(k)){f.alt=true;if(offen===f){if(s==='ebenen'){labor.bilder=await ebenenbilder(f);labor.mal()}else if(!da(f)) oeffne(f)}else erneuere(f)}
     return true;
   },
   ordnung:()=>ordnung,
@@ -391,12 +396,14 @@ function abgleichDialog(code=abgleich.code){
   });
 }
 
+// iPad im Fenstermodus: links oben liegen die Fensterknöpfe über der Seite, dort Platz lassen
+const fenster=()=>document.body.classList.toggle('fenster',ich==='iPad'&&matchMedia('(display-mode:standalone)').matches&&(innerWidth<Math.max(screen.width,screen.height)-20&&innerWidth!==Math.min(screen.width,screen.height)));fenster();addEventListener('resize',fenster);
 addEventListener('keydown',e=>{
   if(e.target.matches('input:not([type=range]),textarea,select')||$('#dialog').open||!offen) return;const b=e.metaKey||e.ctrlKey,k=e.key.toLowerCase();
   const tu=b?{z:()=>labor.zurueck(e.shiftKey?1:-1),c:kopiere,v:einfuegen}[k]:/^[6-9]$/.test(k)?()=>setzeFarbe(offen,FARBMARKEN[k-6][0],bewertung):/^[0-5]$/.test(k)?()=>{offen.sterne=+k;geaendert(offen);bewertung()}:{g:schliesse,escape:schliesse,p:()=>flagge(1),x:()=>flagge(-1),arrowright:e.target.type==='range'?null:()=>blaettern(1),arrowleft:e.target.type==='range'?null:()=>blaettern(-1)}[k];
   if(tu){e.preventDefault();tu()}
 });
 (async()=>{
-  try{for(const [k,f] of await sp.alle('fotos')) fotos.set(k,{...f,settings:{...neu(),...f.settings},alt:true});ordnerAlle=await sp.hole('sonst','ordnerAlle')||[await sp.hole('sonst','ordner')].filter(Boolean);entfernt=await sp.hole('sonst','entfernt')||new Map();merge(ordnung,await sp.hole('sonst','ordnung'));wz={...wz,...await sp.hole('sonst','wasserzeichen')};sammlungsliste();await werkstatt.ladeEinstellung(ich);const c=await sp.hole('sonst','abgleich');if(c) abgleich.start(c).catch(e=>console.warn(e))}catch(e){fehler('Der Speicher im Browser ist nicht erreichbar.',e)}
+  try{for(const [k,f] of await sp.alle('fotos')) fotos.set(k,{...f,settings:{...neu(),...f.settings},alt:true});ordnerAlle=await sp.hole('sonst','ordnerAlle')||[await sp.hole('sonst','ordner')].filter(Boolean);entfernt=await sp.hole('sonst','entfernt')||new Map();merge(ordnung,await sp.hole('sonst','ordnung'));wz={...wz,...await sp.hole('sonst','wasserzeichen')};motivAblage=await sp.hole('sonst','motivablage')||null;sammlungsliste();await werkstatt.ladeEinstellung(ich);const c=await sp.hole('sonst','abgleich');if(c) abgleich.start(c).catch(e=>console.warn(e))}catch(e){fehler('Der Speicher im Browser ist nicht erreichbar.',e)}
   ordnerliste();zeige();hinweis();if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(()=>{});
 })();

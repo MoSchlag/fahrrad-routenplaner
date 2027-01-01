@@ -7,11 +7,11 @@ export const neueMarke=()=>({wert:'80',land:'FOTOPOST',text:'',farbe:'#ffffff',s
 export const neueKarte=()=>({seite:'vorn',gruss:'Grüße aus',ort:'',farbe:'#ffffff',gr:100,gx:.5,gy:.16,weiss:4,text:'Liebe Grüße!',adresse:'',wert:'95',stempel:true,datum:heute(),schief:-2,rand:10,grund:'holz',grundfarbe:'#8a2f2f',saat:1});
 export const SEITEN={vorn:'Vorderseite',hinten:'Rückseite',beide:'Beide Seiten'};
 const HAND='"Bradley Hand", "Noteworthy", "Segoe Print", "Comic Sans MS", cursive',SCHWUNG='"Snell Roundhand", "Segoe Script", "Brush Script MT", cursive';
-const leinwand=(b,h)=>{const c=document.createElement('canvas');c.width=Math.max(1,Math.round(b));c.height=Math.max(1,Math.round(h));const x=c.getContext('2d');if(!x) throw new Error('zu groß für dieses Gerät, bitte kleinere Größe wählen');x.imageSmoothingQuality='high';return [c,x]};
-const huelle=(w,h,g)=>{const a=Math.abs(g)*Math.PI/180;return [w*Math.cos(a)+h*Math.sin(a),h*Math.cos(a)+w*Math.sin(a)]};
-const passe=(x,text,px,max,stil,art)=>{x.font=`${stil} ${px}px ${art}`;const b=x.measureText(text).width;if(b>max){px*=max/b;x.font=`${stil} ${px}px ${art}`}return px};
-function lege(x,c,X,Y,g,k){x.save();x.translate(X,Y);x.rotate(g*Math.PI/180);x.shadowColor='rgba(0,0,0,.5)';x.shadowBlur=k*.035;x.shadowOffsetX=k*.008;x.shadowOffsetY=k*.014;x.drawImage(c,-c.width/2,-c.height/2);x.restore()}
-const grundieren=(x,c,k,p,leer)=>{if(!(p.grund==='leer'&&leer)) untergrund(x,c.width,c.height,k,{grund:p.grund,farbe:p.grundfarbe,saat:p.saat})};
+export const leinwand=(b,h)=>{const c=document.createElement('canvas');c.width=Math.max(1,Math.round(b));c.height=Math.max(1,Math.round(h));const x=c.getContext('2d');if(!x) throw new Error('zu groß für dieses Gerät, bitte kleinere Größe wählen');x.imageSmoothingQuality='high';return [c,x]};
+export const huelle=(w,h,g)=>{const a=Math.abs(g)*Math.PI/180;return [w*Math.cos(a)+h*Math.sin(a),h*Math.cos(a)+w*Math.sin(a)]};
+export const passe=(x,text,px,max,stil,art)=>{x.font=`${stil} ${px}px ${art}`;const b=x.measureText(text).width;if(b>max){px*=max/b;x.font=`${stil} ${px}px ${art}`}return px};
+export function lege(x,c,X,Y,g,k){x.save();x.translate(X,Y);x.rotate(g*Math.PI/180);x.shadowColor='rgba(0,0,0,.5)';x.shadowBlur=k*.035;x.shadowOffsetX=k*.008;x.shadowOffsetY=k*.014;x.drawImage(c,-c.width/2,-c.height/2);x.restore()}
+export const grundieren=(x,c,k,p,leer)=>{if(!(p.grund==='leer'&&leer)) untergrund(x,c.width,c.height,k,{grund:p.grund,farbe:p.grundfarbe,saat:p.saat})};
 
 // ---- Briefmarke
 const papier=(B,H)=>{const k=Math.min(B,H),r=k*.075;return {k,r,w:B+2*r,h:H+2*r}};
