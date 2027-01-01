@@ -22,6 +22,7 @@
     <button id="fotoknopf">Fotos wählen</button>
     <i></i>
     <button id="auswahlknopf" aria-pressed="false">Auswählen</button>
+    <button id="zeigenknopf" aria-haspopup="dialog">Zeigen</button>
     <button id="abgleichknopf" aria-haspopup="dialog">Abgleich</button>
     <button id="mehrknopf" aria-haspopup="dialog">Mehr</button>
   </header>
@@ -47,7 +48,7 @@
   </section>
   <div id="raster"></div><div id="ende"></div>
   <div id="sammel" class="leiste" hidden><b></b>
-    <button data-s="alle">Alle</button><button data-s="vergleich">Vergleichen</button><button data-s="sammlung">Zur Sammlung</button><button data-s="heraus" hidden>Aus Sammlung nehmen</button><button data-s="stil">Stil anwenden</button><button data-s="einfuegen">Einstellungen einfügen</button><button data-s="sterne">Bewerten</button><button data-s="farbe">Farbe</button><button data-s="woerter">Stichwörter</button><button data-s="export" class="go">Exportieren</button><button data-s="xmp">Für Lightroom sichern</button><button data-s="raus">Aus Liste nehmen</button></div>
+    <button data-s="alle">Alle</button><button data-s="vergleich">Vergleichen</button><button data-s="zeigen">Zeigen</button><button data-s="sammlung">Zur Sammlung</button><button data-s="heraus" hidden>Aus Sammlung nehmen</button><button data-s="stil">Stil anwenden</button><button data-s="einfuegen">Einstellungen einfügen</button><button data-s="sterne">Bewerten</button><button data-s="farbe">Farbe</button><button data-s="woerter">Stichwörter</button><button data-s="export" class="go">Exportieren</button><button data-s="xmp">Für Lightroom sichern</button><button data-s="raus">Aus Liste nehmen</button></div>
 </main>
 
 <main id="labor" hidden>
@@ -72,6 +73,17 @@
   <header class="leiste"><button id="gzurueck">Bibliothek</button><b>Vergleichen</b><span class="klein">Zoomen und Verschieben gilt für alle Bilder zugleich.</span><i></i><button id="gein">Einpassen</button><button id="gnah">Vergrößern</button></header>
   <div id="gfelder"></div>
 </main>
+<main id="buch" hidden>
+  <header class="leiste"><button id="bzurueck">Bibliothek</button><b>Fotobuch</b><span id="bstand" class="klein"></span><i></i><button id="bpdf" class="go">Als PDF sichern</button></header>
+  <div class="leiste filter">
+    <input type="text" id="btitel" maxlength="80" placeholder="Titel" aria-label="Titel"><input type="text" id="bunter" maxlength="120" placeholder="Untertitel, zum Beispiel Datum" aria-label="Untertitel">
+    <select id="bformat" aria-label="Format"></select>
+    <select id="bart" aria-label="Fotos je Seite"><option value="mix">Gemischt, 1 bis 4 Fotos</option><option value="1">1 Foto je Seite</option><option value="2">2 Fotos je Seite</option><option value="3">3 Fotos je Seite</option><option value="4">4 Fotos je Seite</option><option value="20">Kontaktbogen, 20 je Seite</option></select>
+    <button id="bzahlen">Seitenzahlen</button><button id="bdunkel">Dunkle Seiten</button>
+  </div>
+  <div id="bseiten"></div>
+</main>
+<main id="diashow" hidden><div id="dbuehne"></div><div id="dleiste"><button id="dzurueck" aria-label="Voriges Foto">‹</button><button id="dpause">Pause</button><button id="dvor" aria-label="Nächstes Foto">›</button><span id="dstand"></span><button id="dende">Beenden</button></div></main>
 <dialog id="dialog"><form method="dialog"></form></dialog>
 <div id="meldung" role="status"></div>
 <input type="file" id="ordnerwahl" webkitdirectory multiple hidden>

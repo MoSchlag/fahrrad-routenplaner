@@ -4,6 +4,7 @@ import {Werkbank,geometrie,legeEbenen} from './entwickeln.js';
 import {Labor,$,el,kopie} from './werkzeuge.js';
 import {STILE} from './stile.js';
 import {FARBMARKEN,farbmarke,farbwort,leer as leereOrdnung,merge,liste as benannt,drin,neueId,spaeter,stilAus,mitStil} from './ordnung.js';
+import {diashow,stempel as praege,ORTE,WZ,Buch} from './zeigen.js';
 import * as sp from './speicher.js';
 import {zip,sichere} from './paket.js';
 import {Abgleich,neuerCode,rein,gueltig,schoen} from './abgleich.js';
@@ -115,7 +116,7 @@ $('#sammel').onclick=e=>{const s=e.target.dataset.s,f=[...auswahl].map(k=>fotos.
   if(s==='alle'){for(const x of liste) auswahl.add(x.key);zeige()}
   if(s==='einfuegen'){if(!ablage) return melde('Öffne zuerst ein Foto und tippe dort auf „Einstellungen kopieren“.');for(const x of f) fuegeEin(x);zeige();melde(`In ${f.length} Fotos eingefügt.`)}
   if(s==='stil') dialog('Stil anwenden',d=>d.append(el('p',{textContent:`Licht, Farbe und Schärfe von ${f.length===1?'einem Foto':f.length+' Fotos'} werden auf den Stil eingestellt, auch wenn sie schon in Lightroom oder hier bearbeitet sind. Zuschnitt, Masken, Retusche und Ebenen bleiben.`}),stapel(...alleStile().map(t=>[t.name,()=>{for(const x of f){x.settings=mitStil(x.settings,t.w);geaendert(x)}zeige();melde(`Stil „${t.name}“ auf ${f.length===1?'ein Foto':f.length+' Fotos'} angewendet.`)}]))));
-  if(s==='vergleich') vergleiche(f);if(s==='sammlung') zurSammlung(f);
+  if(s==='vergleich') vergleiche(f);if(s==='sammlung') zurSammlung(f);if(s==='zeigen') zeigen(liste.filter(x=>auswahl.has(x.key)));
   if(s==='heraus'){const g=sammlung();for(const x of f) g.fotos[x.key]=-spaeter(g.fotos[x.key]);auswahl.clear();ordnungNeu({sammlungen:{[g.id]:ordnung.sammlungen[g.id]}});zeige();melde(`${f.length===1?'Ein Foto':f.length+' Fotos'} aus „${g.name}“ genommen.`)}
   if(s==='farbe') dialog('Farbmarkierung',d=>d.append(stapel(...FARBMARKEN.map(([k,t])=>[t,()=>{for(const x of f){x.farbe=t;geaendert(x)}zeige()}]),['Keine Farbe',()=>{for(const x of f){x.farbe='';geaendert(x)}zeige()}])));
   if(s==='sterne') dialog('Bewerten',d=>d.append(stapel(...[5,4,3,2,1,0].map(n=>[n?'★'.repeat(n):'Keine Sterne',()=>{for(const x of f){x.sterne=n;geaendert(x)}zeige()}]))));
@@ -180,17 +181,19 @@ function exportDialog(l){
   const ohneDatei=l.filter(f=>!f.file).length;l=l.filter(f=>f.file);if(!l.length) return melde('Bitte zuerst den Ordner mit den Originalen verbinden.');
   dialog(l.length>1?`${l.length} Fotos exportieren`:'Foto exportieren',d=>{
     const g=el('select',{},...[[0,'Volle Größe'],[4096,'Groß, 4096 Pixel'],[2048,'Mittel, 2048 Pixel'],[1200,'Klein zum Verschicken, 1200 Pixel']].map(([v,t])=>el('option',{value:v,textContent:t}))),q=el('select',{},...[['.92','JPEG, sehr gut'],['.98','JPEG, höchste Qualität'],['.8','JPEG, kleine Datei'],['png','PNG, verlustfrei']].map(([v,t])=>el('option',{value:v,textContent:t})));
-    d.append(el('label',{},'Größe',g),el('label',{},'Format',q));if(ohneDatei) d.append(el('p',{className:'warn',textContent:`${ohneDatei} Fotos fehlen, weil ihr Original nicht verbunden ist.`}));d.append(stapel(['Exportieren',()=>laufExport(l,+g.value,q.value),'go']));
+    const ws=el('select',{},el('option',{value:'',textContent:'Ohne'}),...(wzDa()?[el('option',{value:'an',textContent:'Mit '+(wz.bild?'Logo':`„${wz.text}“`)})]:[]),el('option',{value:'neu',textContent:wzDa()?'Ändern …':'Einrichten …'}));ws.value=wz.an&&wzDa()?'an':'';ws.onchange=()=>{if(ws.value==='neu') return wasserzeichen(()=>exportDialog(l),l[0]);wz.an=ws.value==='an';sp.setze('sonst','wasserzeichen',wz).catch(()=>{})};
+    d.append(el('label',{},'Größe',g),el('label',{},'Format',q),el('label',{},'Wasserzeichen',ws));if(ohneDatei) d.append(el('p',{className:'warn',textContent:`${ohneDatei} Fotos fehlen, weil ihr Original nicht verbunden ist.`}));d.append(stapel(['Exportieren',()=>laufExport(l,+g.value,q.value,ws.value==='an'),'go']));
   });
 }
-async function laufExport(l,max,q){
+async function laufExport(l,max,q,mitWz){
+  const w=mitWz?{...wz,logo:await wzLogo()}:null;
   const fertig=[],schief=[];
-  for(const [i,f] of l.entries()){melde(`Entwickelt ${f.name}${l.length>1?` (${i+1} von ${l.length})`:''} …`,600000);try{fertig.push(await exportiere(f,max,q))}catch(e){console.error(e);schief.push(`${f.name}: ${e.message}`)}}
+  for(const [i,f] of l.entries()){melde(`Entwickelt ${f.name}${l.length>1?` (${i+1} von ${l.length})`:''} …`,600000);try{fertig.push(await exportiere(f,max,q,w))}catch(e){console.error(e);schief.push(`${f.name}: ${e.message}`)}}
   $('#meldung').classList.remove('da');if(!fertig.length) return dialog('Export hat nicht geklappt',d=>d.append(el('p',{textContent:schief.join('\n')})));
   const d=fertig.length>1?await zip(fertig):fertig[0],teilbar=fertig.length<=20&&navigator.canShare?.({files:fertig});
   dialog(fertig.length>1?`${fertig.length} Fotos sind fertig`:'Foto ist fertig',m=>{if(schief.length) m.append(el('p',{className:'warn',textContent:'Nicht geklappt: '+schief.join(', ')}));m.append(stapel([fertig.length>1?`Alle als ZIP sichern (${(d.size/1e6).toFixed(1)} MB)`:`Sichern (${(d.size/1e6).toFixed(1)} MB)`,()=>sichere(d),'go'],...(teilbar?[['Teilen oder in „Fotos“ sichern',()=>navigator.share({files:fertig}).catch(e=>{if(e.name!=='AbortError') fehler('Teilen klappt nicht.',e)})]]:[])))});
 }
-export async function exportiere(f,max,q){
+async function ausentwickelt(f,max){
   const i=await infos(f.file);let quelle,w=klein??=new Werkbank();
   if(f.raw) try{quelle=await rohdaten(f.file,!!max&&max<=2048)}catch(e){console.warn(e)}
   if(!quelle){const v=await vorschau(f.file,i);if(!v) throw new Error('keine Bilddaten');quelle=await bitmap(v)}
@@ -198,8 +201,11 @@ export async function exportiere(f,max,q){
   const G=geometrie(f.settings.crop,w.w,w.h,f.drehung),z=max?Math.min(1,max/Math.max(G.w,G.h)):1,B=Math.round(G.w*z),H=Math.round(G.h*z),c=el('canvas',{width:B,height:H}),x=c.getContext('2d');if(!x) throw new Error('zu groß für dieses Gerät, bitte kleinere Größe wählen');
   // in Kacheln rechnen, das schont den Speicher auf dem iPad
   const K=2048;for(let b=0;b<H;b+=K)for(let a=0;a<B;a+=K){const k=Math.min(K,B-a),h=Math.min(K,H-b);w.zeichne(f.settings,{breite:k,hoehe:h,dreh:f.drehung,sicht:{x:a/B,y:b/H,w:k/B,h:h/H}});x.drawImage(w.c,a,b)}
-  legeEbenen(x,f.settings,await ebenenbilder(f),B,H);
-  const png=q==='png',j=await new Promise(r=>c.toBlob(r,png?'image/png':'image/jpeg',png?undefined:+q));c.width=c.height=1;w.lade(el('canvas',{width:2,height:2}));if(!j) throw new Error('zu groß für dieses Gerät, bitte kleinere Größe wählen');
+  w.lade(el('canvas',{width:2,height:2}));legeEbenen(x,f.settings,await ebenenbilder(f),B,H);return {c,i};
+}
+export async function exportiere(f,max,q,wz){
+  const {c,i}=await ausentwickelt(f,max);if(wz) praege(c.getContext('2d'),c.width,c.height,wz,wz.logo);
+  const png=q==='png',j=await new Promise(r=>c.toBlob(r,png?'image/png':'image/jpeg',png?undefined:+q));c.width=c.height=1;if(!j) throw new Error('zu groß für dieses Gerät, bitte kleinere Größe wählen');
   const name=ohne(f.name)+'-bearbeitet'+(png?'.png':'.jpg');if(png) return new File([j],name,{type:'image/png'});
   const ab=new Uint8Array(await j.slice(0,20).arrayBuffer()),n=ab[3]===0xe0?4+(ab[4]<<8|ab[5]):2; // Exif direkt hinter den JFIF-Kopf
   return new File([j.slice(0,n),exifBlock({...i,datum:i.datum||f.datum}),j.slice(n)],name,{type:'image/jpeg'});
@@ -225,6 +231,37 @@ $('#mehrknopf').onclick=()=>dialog('Mehr',d=>d.append(el('p',{className:'klein',
   ['Sicherung laden',async()=>{const d=await waehleDatei('.json,application/json');if(!d) return;try{const j=JSON.parse(await d.text());if(j.app!=='fotowerkstatt'||!Array.isArray(j.fotos)) throw new Error('Das ist keine Sicherung dieser App.');for(const id in j.bilder||{}) await sp.setze('ebenen',id,Uint8Array.from(atob(j.bilder[id]),c=>c.charCodeAt(0)).buffer);if(merge(ordnung,j.ordnung)) ordnungNeu(ordnung);let n=0;for(const s of j.fotos){if(!s?.key||!s.settings) continue;const f=fotos.get(s.key);if(f&&stempel(f)>=stempel(s)) continue;const z={...(f||{info:{}}),...s,settings:{...neu(),...s.settings},info:f?.info||{},pfad:f?.pfad||s.pfad,alt:true,gelesen:!!f?.gelesen||!!s.gelesen};fotos.set(s.key,z);await merke(z);n++}abgleich.neuVergleichen();ordnerliste();zeige();hinweis();melde(`${n} Bearbeitungen übernommen.`)}catch(e){fehler('Laden klappt nicht.',e)}}],
   ['Alle eigenen Bearbeitungen für Lightroom sichern',()=>{const l=[...fotos.values()].filter(f=>f.eigen&&f.file);l.length?xmpSichern(l):melde('Es gibt keine eigenen Bearbeitungen mit verbundenem Original.')}]
 )));
+
+// ---- Zeigen: Wasserzeichen, Diashow, Fotobuch
+let wz={...WZ,an:false};const wzDa=()=>!!(wz.bild||wz.text.trim()),wzLogo=async()=>wz.bild?createImageBitmap(new Blob([wz.bild])).catch(()=>null):null;
+// kleine fertige Bilder für Buch und Vorschau; die letzten bleiben im Speicher
+const kleine=new Map();
+function kleinbild(k){const f=fotos.get(k);if(!f) return Promise.reject(new Error('unbekannt'));const s=JSON.stringify([f.settings,f.drehung]);let e=kleine.get(k);if(!e||e.s!==s){e={s,p:grundlage(f).then(async g=>{if(!g) throw new Error('keine Vorschau');return entwickelt(f,await createImageBitmap(g),640)})};e.p.catch(()=>kleine.delete(k));kleine.set(k,e);if(kleine.size>300) kleine.delete(kleine.keys().next().value)}return e.p}
+async function grossbild(f,max){let q;if(f.file){const v=await vorschau(f.file,await infos(f.file));if(v) q=begrenze(await bitmap(v),max)}if(!q){const g=await grundlage(f);if(!g) throw new Error('kein Bild');q=await createImageBitmap(g)}return entwickelt(f,q,max)}
+async function wasserzeichen(danach,f){
+  const muster=f?await kleinbild(f.key).catch(()=>null):null;let logo=await wzLogo();
+  dialog('Wasserzeichen',d=>{
+    const c=el('canvas',{id:'wzbild',width:900,height:muster?Math.round(900*muster.height/muster.width):600,'aria-label':'Vorschau'}),x=c.getContext('2d'),mal=()=>{x.fillStyle='#567';x.fillRect(0,0,c.width,c.height);if(muster) x.drawImage(muster,0,0,c.width,c.height);praege(x,c.width,c.height,wz,logo)};
+    const t=el('input',{type:'text',className:'voll',maxLength:80,value:wz.text,placeholder:'© 2027 Dein Name'});t.oninput=()=>{wz.text=t.value;mal()};const o=el('select',{},...Object.entries(ORTE).map(([k,v])=>el('option',{value:k,textContent:v})));o.value=wz.ort;o.onchange=()=>{wz.ort=o.value;mal()};
+    const r=(n,a,b)=>{const i=el('input',{type:'range',min:a,max:b,step:.5,value:wz[n]});i.oninput=()=>{wz[n]=+i.value;mal()};return i};
+    d.append(c,el('label',{},'Text',t),el('div',{className:'knoepfe'},el('button',{type:'button',textContent:wz.bild?'Anderes Logo':'Stattdessen ein Logo wählen',onclick:async()=>{const g=await waehleDatei('image/*');if(!g) return;try{const a=await g.arrayBuffer();logo=await createImageBitmap(new Blob([a],{type:g.type}));wz.bild=a;wasserzeichen(danach,f)}catch(e){fehler('Dieses Logo lässt sich nicht öffnen.',e)}}}),...(wz.bild?[el('button',{type:'button',textContent:'Logo entfernen',onclick:()=>{wz.bild=null;wasserzeichen(danach,f)}})]:[])),el('label',{},'Platz',o),el('label',{},'Größe',r('gr',1,10)),el('label',{},'Deckkraft',r('deck',10,100)),
+      stapel(['Übernehmen',()=>{wz.an=wzDa();sp.setze('sonst','wasserzeichen',wz).catch(e=>fehler('Speichern klappt nicht.',e));danach?.()},'go']));mal();
+  });
+}
+let buch;const buchSicht=()=>buch??=new Buch({klein:kleinbild,voll:async(k,m)=>(await ausentwickelt(fotos.get(k),m)).c,foto:k=>fotos.get(k),dialog,melde,fehler,
+  frage:(t,text,ja,f)=>dialog(t,d=>d.append(el('p',{textContent:text}),stapel([ja,f]))),zurueck:()=>zeige(),
+  fertig:d=>{const teilbar=navigator.canShare?.({files:[d]});dialog('Dein Fotobuch ist fertig',m=>m.append(el('p',{textContent:`${(d.size/1e6).toFixed(1)} MB, 300 Punkte je Zoll.`}),stapel(['PDF sichern',()=>sichere(d),'go'],...(teilbar?[['Teilen',()=>navigator.share({files:[d]}).catch(e=>{if(e.name!=='AbortError') fehler('Teilen klappt nicht.',e)})]]:[]))))}});
+async function zeigen(l){
+  const alt=await sp.hole('sonst','buch').catch(()=>null),n=l.length===1?'einem Foto':l.length+' Fotos';
+  dialog('Zeigen',d=>{d.append(el('p',{textContent:l.length?`Mit ${n}${waehlen?' aus deiner Auswahl':', die du gerade in der Bibliothek siehst'}.`:'Es ist noch kein Foto zu sehen. Öffne zuerst einen Ordner oder ändere den Filter.'}),stapel(...(l.length?[['Diashow',()=>diaDialog(l),'go'],['Neues Fotobuch',()=>{const los=()=>buchSicht().neu(l.map(f=>f.key));alt?dialog('Neues Fotobuch',m=>m.append(el('p',{textContent:`Dein jetziges Buch${alt.titel?` „${alt.titel}“`:''} wird dabei ersetzt. Die App merkt sich immer nur ein Buch.`}),stapel(['Neues Buch beginnen',los],['Am jetzigen weiterarbeiten',()=>buchSicht().auf(alt)]))):los()}]]:[]),...(alt?[[`Buch${alt.titel?` „${alt.titel}“`:''} weiter bearbeiten`,()=>buchSicht().auf(alt)]]:[])))});
+}
+$('#zeigenknopf').onclick=()=>zeigen(waehlen&&auswahl.size?liste.filter(f=>auswahl.has(f.key)):liste);
+let dia={sek:5,zoom:true,schleife:false},musik=null;
+function diaDialog(l){dialog('Diashow',d=>{
+  const t=el('input',{type:'text',className:'voll',maxLength:80,placeholder:'Ohne Titel',value:dia.titel||''}),s=el('select',{},...[3,4,5,7,10,15].map(n=>el('option',{value:n,textContent:n+' Sekunden'}))),h=(k,text)=>{const b=el('button',{type:'button',textContent:text,'aria-pressed':dia[k],onclick:()=>{dia[k]=!dia[k];b.setAttribute('aria-pressed',dia[k])}});return b};s.value=dia.sek;
+  const m=el('button',{type:'button',textContent:musik?'Musik: '+musik.name:'Musik wählen',onclick:async()=>{const g=await waehleDatei('audio/*,.mp3,.m4a,.aac,.wav');if(g){musik=g;m.textContent='Musik: '+g.name;ohneM.hidden=false}}}),ohneM=el('button',{type:'button',textContent:'Ohne Musik',hidden:!musik,onclick:()=>{musik=null;m.textContent='Musik wählen';ohneM.hidden=true}});
+  d.append(el('label',{},'Titel am Anfang',t),el('label',{},'Jedes Foto zeigen',s),el('div',{className:'knoepfe'},h('zoom','Langsam zoomen'),h('schleife','Endlos wiederholen')),el('div',{className:'knoepfe'},m,ohneM),stapel(['Diashow starten',()=>{dia.titel=t.value.trim();dia.sek=+s.value;const y=scrollY;diashow(l,{...dia,musik},{bild:grossbild,melde,ende:()=>scrollTo(0,y)})},'go']));
+})}
 
 // ---- Sammlungen und eigene Stile
 const ordnung=leereOrdnung();
@@ -339,6 +376,6 @@ addEventListener('keydown',e=>{
   if(tu){e.preventDefault();tu()}
 });
 (async()=>{
-  try{for(const [k,f] of await sp.alle('fotos')) fotos.set(k,{...f,settings:{...neu(),...f.settings},alt:true});ordner=await sp.hole('sonst','ordner')||null;entfernt=await sp.hole('sonst','entfernt')||new Map();merge(ordnung,await sp.hole('sonst','ordnung'));sammlungsliste();const c=await sp.hole('sonst','abgleich');if(c) abgleich.start(c).catch(e=>console.warn(e))}catch(e){fehler('Der Speicher im Browser ist nicht erreichbar.',e)}
+  try{for(const [k,f] of await sp.alle('fotos')) fotos.set(k,{...f,settings:{...neu(),...f.settings},alt:true});ordner=await sp.hole('sonst','ordner')||null;entfernt=await sp.hole('sonst','entfernt')||new Map();merge(ordnung,await sp.hole('sonst','ordnung'));wz={...wz,...await sp.hole('sonst','wasserzeichen')};sammlungsliste();const c=await sp.hole('sonst','abgleich');if(c) abgleich.start(c).catch(e=>console.warn(e))}catch(e){fehler('Der Speicher im Browser ist nicht erreichbar.',e)}
   ordnerliste();zeige();hinweis();if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(()=>{});
 })();

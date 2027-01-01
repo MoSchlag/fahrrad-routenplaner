@@ -30,6 +30,13 @@ Diese Datei hält fest, was besprochen und gebaut wurde. Sie ist öffentlich, de
 - Sammlungen und Stile gehen beim Abgleich und in der Sicherungsdatei mit. Ändern zwei getrennte Geräte dieselbe Sammlung, bleibt beides erhalten.
 - Sammlungen aus Lightroom selbst werden weiterhin nicht übernommen.
 
+## Zeigen (`zeigen.js`, `pdf.js`)
+- Gilt für die Auswahl, sonst für alle Fotos, die der Filter gerade zeigt, in deren Reihenfolge.
+- Diashow: Titel, Dauer, langsames Zoomen, eigene Musikdatei (bleibt nur bis zum Schließen geladen). Kein Export als Video.
+- Wasserzeichen: Text oder Logo, wird beim Export gewählt und nie ins Original geschrieben.
+- Fotobuch: Fotos werden nie beschnitten. Jede PDF-Seite ist ein JPEG mit 300 dpi in sRGB, ohne Beschnittzugabe. Dieselbe Zeichenroutine macht Vorschau und Druck.
+- Die App merkt sich ein Buch je Gerät; Buch und Wasserzeichen gehen weder in den Abgleich noch in die Sicherung.
+
 ## Abgleich zwischen Geräten (`abgleich.js`)
 - Gewünscht: automatisch zwischen Mac und iPad. Einmal mit einem 12-stelligen Code koppeln, danach verbinden sich die Geräte von selbst.
 - Direkt über WebRTC, zusätzlich mit einem Schlüssel aus dem Code verschlüsselt. Übertragen werden Bearbeitungen, Bewertungen, Stichwörter, Ebenenbilder und kleine Vorschauen, nie Originale.
@@ -57,4 +64,4 @@ Pinsel-, KI- und zusammengesetzte Masken, Bereichsreparatur, Objektivprofile, Pe
 3. Pinselmasken und Bereichsreparatur aus Lightroom.
 4. Freistellen, Ebenenmasken, PSD öffnen.
 5. Objektivkorrektur und Perspektive.
-Vereinbarte Reihenfolge der Ausbaupakete: Ordnen (fertig), Zeigen (Diashow, Wasserzeichen, Fotobuch als PDF), bessere Masken (Motiv, Himmel, Farbe, Helligkeit), gerade Linien.
+Vereinbarte Reihenfolge der Ausbaupakete: Ordnen (fertig), Zeigen (fertig), bessere Masken (Motiv, Himmel, Farbe, Helligkeit), gerade Linien.
