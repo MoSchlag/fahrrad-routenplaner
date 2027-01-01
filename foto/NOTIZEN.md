@@ -9,7 +9,7 @@ Diese Datei hält fest, was besprochen und gebaut wurde. Sie ist öffentlich, de
 - Viele Fotos liegen auf einem NAS.
 
 ## Entscheidungen
-- Web-App ohne Server, wie die anderen Apps hier. Fotos verlassen das Gerät nicht, Originale werden nie verändert.
+- Web-App ohne Server, wie die anderen Apps hier. Originale werden nie verändert und gehen nur auf eigenen Wunsch an eigene Geräte.
 - Regler heißen intern wie in Lightroom (`xmp.js`), damit Werte ohne Umrechnung hin und her gehen.
 - Beim Sichern für Lightroom wird in die vorhandene .xmp geschrieben; alles Unbekannte darin bleibt stehen.
 - Eigene Retusche, Masken und Texte stehen dort zusätzlich unter `fw:Arbeit`; Lightroom zeigt sie nicht an.
@@ -52,9 +52,18 @@ Diese Datei hält fest, was besprochen und gebaut wurde. Sie ist öffentlich, de
 - Die Werte gehören der App (`form` in `fw:Arbeit`). Lightrooms eigene Perspektive und Objektivprofile werden weiter nur als fehlend gemeldet, weil ihre Skala nicht bekannt ist. In Lightroom ist umgekehrt nur der Zuschnitt zu sehen, nicht die Begradigung.
 - Wird nicht mit „Einstellungen kopieren“ oder Stilen übertragen.
 
+## Werkstattordner (`werkstatt.js`)
+- Gewünscht: Fotos vom iPhone auswählen, auf dem iPad immer greifbar haben und von dort in einen NAS-Ordner kopieren.
+- Eine Web-App darf auf dem iPad keinen Ordner in „Dateien“ anlegen. Die Kopien liegen deshalb im Speicher der App (IndexedDB, `original`), angezeigt als Ordner „001 Fotowerkstatt“. „nur hier“ heißt: noch nicht auf dem NAS.
+- Fotos werden an Name und Größe erkannt. Hängt das iPad beim Sichern „ 2“ an, findet die App das Foto trotzdem.
+- NAS: Chrome auf dem Mac schreibt selbst und vergleicht jede Datei danach, überschrieben wird nie (gleicher Name mit anderem Inhalt kommt in Unterordner „2“). iPad und iPhone gehen über das Teilen-Menü, dort bestätigt man selbst.
+- Senden geht über den Abgleich direkt von Gerät zu Gerät, verschlüsselt und mit Prüfsumme. Abgebrochenes lässt sich wiederholen, Vorhandenes wird übersprungen.
+- Kopien und der Hinweis „auf dem NAS“ gelten je Gerät und sind nicht in der Sicherungsdatei.
+- Auf echtem iPhone und iPad noch nicht geprüft, auch nicht, in welchem Format das iPhone die Fotos übergibt.
+
 ## Abgleich zwischen Geräten (`abgleich.js`)
 - Gewünscht: automatisch zwischen Mac und iPad. Einmal mit einem 12-stelligen Code koppeln, danach verbinden sich die Geräte von selbst.
-- Direkt über WebRTC, zusätzlich mit einem Schlüssel aus dem Code verschlüsselt. Übertragen werden Bearbeitungen, Bewertungen, Stichwörter, Ebenenbilder und kleine Vorschauen, nie Originale.
+- Direkt über WebRTC, zusätzlich mit einem Schlüssel aus dem Code verschlüsselt. Übertragen werden Bearbeitungen, Bewertungen, Stichwörter, Ebenenbilder und kleine Vorschauen. Originale nur, wenn man sie ausdrücklich sendet.
 - Je Foto gilt die spätere Bearbeitung (`ez`), nicht eine Mischung aus beiden. Rückgängig geht, solange das Foto dabei offen war.
 - „Aus Liste nehmen“ gilt nur auf dem jeweiligen Gerät.
 - Kein QR-Code: Er würde auf dem iPad Safari öffnen, und die App vom Home-Bildschirm hat dort einen eigenen Speicher.
@@ -69,7 +78,7 @@ Pinsel-, KI- und zusammengesetzte Masken, Bereichsreparatur, Objektivprofile, Pe
 - Das Bild ähnelt Lightroom, ist aber nicht pixelgleich: Adobes Rechenwege sind nicht öffentlich.
 - Mit echten Kamera-RAWs, Safari und iPad noch nicht geprüft (Tests liefen in Chromium mit selbst erzeugten Dateien). Das Vorzeichen von `CropAngle` an einem echten schrägen Zuschnitt prüfen.
 - Der Abgleich läuft nur, während die App auf beiden Geräten offen ist. Über den öffentlichen PeerJS-Vermittler und mit echtem Mac und iPad noch nicht geprüft.
-- Safari merkt sich geöffnete Ordner nicht, sie müssen je Sitzung neu gewählt werden. Chrome auf dem Mac kann es und schreibt .xmp direkt.
+- Safari merkt sich geöffnete Ordner nicht, sie müssen je Sitzung neu gewählt werden (Kopien in der Werkstatt bleiben). Chrome auf dem Mac kann es und schreibt .xmp direkt.
 - Höchstens 8 Masken und 24 Retuschestellen je Foto. Ausgabe in sRGB, ohne GPS-Daten.
 
 ## Ideen für später

@@ -2,6 +2,7 @@
 import {$,el,kopie} from './werkzeuge.js';
 import {Pdf} from './pdf.js';
 import * as sp from './speicher.js';
+import {da} from './werkstatt.js';
 
 // ---- Wasserzeichen
 export const ORTE={ur:'Unten rechts',ul:'Unten links',um:'Unten Mitte',or:'Oben rechts',ol:'Oben links',m:'Mitte'};
@@ -110,7 +111,7 @@ export class Buch{
     d.append(el('div',{className:'zeile'},el('button',{type:'button',textContent:'Seite nach vorn',disabled:!i,onclick:()=>tausch(-1)}),el('button',{type:'button',textContent:'Seite nach hinten',disabled:!S[i+1],onclick:()=>tausch(1)})));
   })}
   async drucke(){
-    const b=this.b,alle=[...new Set([b.cover,...b.seiten.flatMap(s=>s.fotos)])].filter(Boolean),weg=alle.filter(k=>!this.rufe.foto(k)?.file);if(!b.seiten.length) return this.rufe.melde('Das Buch hat noch keine Fotos.');
+    const b=this.b,alle=[...new Set([b.cover,...b.seiten.flatMap(s=>s.fotos)])].filter(Boolean),weg=alle.filter(k=>{const f=this.rufe.foto(k);return !f||!da(f)});if(!b.seiten.length) return this.rufe.melde('Das Buch hat noch keine Fotos.');
     if(weg.length) return this.rufe.dialog('Originale fehlen',d=>d.append(el('p',{textContent:`Für den Druck braucht die App die Originale. ${weg.length===1?'Ein Foto ist':weg.length+' Fotos sind'} gerade nicht verbunden. Gehe zurück zur Bibliothek und öffne den Ordner. Das Buch bleibt gespeichert.`})));
     const [,B,H]=FORMATE[b.format],lauf=this.druck=Symbol(),W=Math.round(B/25.4*300),h=Math.round(H/25.4*300),n=b.seiten.length+1,pdf=new Pdf(b.titel||'Fotobuch'),stand=druckstand(()=>this.druck=null);$('#bpdf').disabled=true;
     try{for(let i=0;i<n;i++){

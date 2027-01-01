@@ -10,9 +10,13 @@ const ich=/iPad/.test(navigator.userAgent)||/Mac/.test(navigator.platform)&&navi
 let skript;const ladePeer=()=>skript??=new Promise((ja,nein)=>{const s=document.createElement('script');s.src='vendor/peerjs/peerjs.min.js';s.onload=ja;s.onerror=()=>{skript=null;nein(new Error('offline'))};document.head.append(s)});
 
 export class Abgleich{
-  constructor(rufe){this.rufe=rufe;this.leitungen=new Map();this.gen=0;
+  constructor(rufe){this.rufe=rufe;this.leitungen=new Map();this.ich=Math.random().toString(36).slice(2,12);this.andere=[];this.gen=0;
     document.addEventListener('visibilitychange',()=>{if(!document.hidden) this.wach()});addEventListener('online',()=>this.wach());addEventListener('pageshow',()=>this.wach());addEventListener('pagehide',()=>this.ruhe())}
   get namen(){return [...this.leitungen.values()].filter(l=>l.da).map(l=>l.name)}
+  // alle erreichbaren Geräte; Gäste erreichen sich über das haltende Gerät
+  get geraete(){const l=[...this.leitungen.values()].filter(l=>l.da&&l.id).map(l=>({id:l.id,name:l.name})),w=this.rolle==='gast'&&l.length?this.andere.filter(x=>x.id!==this.ich&&!l.some(y=>y.id===x.id)):[];const a=[...l,...w],z={};return a.map(x=>{const n=a.filter(y=>y.name===x.name).length;z[x.name]=(z[x.name]||0)+1;return n>1?{...x,name:`${x.name} ${z[x.name]}`}:x})}
+  an(id,m){m={...m,an:id,abs:m.abs||this.ich};const L=[...this.leitungen.values()].filter(l=>l.da),l=L.find(l=>l.id===id)||(this.rolle==='gast'?L[0]:null);if(l) this.sende(l,m)}
+  sagGeraete(){if(this.rolle==='halter') this.alle({t:'geraete',l:[...this.leitungen.values()].filter(l=>l.da&&l.id).map(l=>({id:l.id,name:l.name}))})}
   async start(code){
     this.stop();this.code=code;const g=this.gen;
     const k=await crypto.subtle.importKey('raw',new TextEncoder().encode(code),'PBKDF2',false,['deriveBits']),b=new Uint8Array(await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:new TextEncoder().encode('fotowerkstatt-abgleich-1'),iterations:300000},k,384));
@@ -38,21 +42,23 @@ export class Abgleich{
   }
   leitung(c,ok){
     const l={c,da:false,name:'Gerät',seit:Date.now(),rein:Promise.resolve(),raus:Promise.resolve()};
-    c.on('open',()=>{if(!ok()) return c.close();this.leitungen.set(c.connectionId,l);this.sende(l,{t:'hallo',name:ich,l:this.rufe.liste()})});
+    c.on('open',()=>{if(!ok()) return c.close();this.leitungen.set(c.connectionId,l);this.sende(l,{t:'hallo',name:ich,id:this.ich,l:this.rufe.liste()})});
     c.on('data',d=>{l.rein=l.rein.then(async()=>{if(!ok()) return;let m;
       try{const b=new Uint8Array(d.buffer?d.buffer.slice(d.byteOffset,d.byteOffset+d.byteLength):d);m=JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:b.slice(0,12)},this.schluessel,b.slice(12))))}catch{return c.close()} // falscher Schlüssel
       l.seit=Date.now();await this.nimm(l,m)}).catch(e=>console.warn('Abgleich',e))});
-    const weg=()=>{if(!ok()||!this.leitungen.delete(c.connectionId)) return;this.rufe.lage();if(this.rolle==='gast') this.nochmal('halter',300)};c.on('close',weg);c.on('error',weg);
+    const weg=()=>{if(!ok()||!this.leitungen.delete(c.connectionId)) return;this.rufe.lage();this.sagGeraete();if(this.rolle==='gast') this.nochmal('halter',300)};c.on('close',weg);c.on('error',weg);
   }
   sende(l,m){l.raus=l.raus.then(async()=>{const iv=crypto.getRandomValues(new Uint8Array(12)),d=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},this.schluessel,new TextEncoder().encode(JSON.stringify(m)))),b=new Uint8Array(12+d.length);b.set(iv);b.set(d,12);if(l.c.open) l.c.send(b)}).catch(e=>console.warn('Abgleich',e));return l.raus}
   alle(m,ausser){for(const l of this.leitungen.values()) if(l!==ausser&&l.da) this.sende(l,m)}
   async nimm(l,m){
     if(m.t==='hallo'||m.t==='liste'){
-      if(m.t==='hallo'){l.da=true;l.name=String(m.name||'Gerät').slice(0,20);this.rufe.lage()}
+      if(m.t==='hallo'){l.da=true;l.name=String(m.name||'Gerät').slice(0,20);l.id=typeof m.id==='string'?m.id.slice(0,20):null;this.rufe.lage();this.sagGeraete()}
       const neuer=this.rufe.neuerAls(new Map(m.l));for(let i=0;i<neuer.length;i+=40) await this.sende(l,{t:'fotos',l:neuer.slice(i,i+40)});
     }
     if(m.t==='hallo') this.sende(l,{t:'ordnung',o:this.rufe.ordnung()});
     if(!l.da) return;
+    if(m.t==='datei'){if(m.an===this.ich) await this.rufe.datei(m.abs,m);else if(this.rolle==='halter') this.an(m.an,m);return}
+    if(m.t==='geraete'&&Array.isArray(m.l)) this.andere=m.l.filter(x=>typeof x?.id==='string').map(x=>({id:x.id,name:String(x.name).slice(0,20)}));
     if(m.t==='frage') this.sende(l,{t:'liste',l:this.rufe.liste()});
     if(m.t==='fotos'){const neu=await this.rufe.uebernimm(m.l);if(neu.length) this.alle({t:'fotos',l:neu},l)}
     if(m.t==='ordnung'&&this.rufe.ordnungDa(m.o)) this.alle(m,l);

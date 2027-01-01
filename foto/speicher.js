@@ -1,6 +1,7 @@
-// Bewertungen, Einstellungen und Vorschaubilder im Browser ablegen. Originale werden nie gespeichert oder verändert.
+// Bewertungen, Einstellungen, Vorschaubilder und die Kopien der Werkstatt („original“) im Browser ablegen.
 let db;
-const offen=()=>db??=new Promise((ja,nein)=>{const r=indexedDB.open('fotowerkstatt',1);r.onupgradeneeded=()=>{for(const n of ['fotos','bilder','ebenen','sonst']) r.result.createObjectStore(n)};r.onsuccess=()=>ja(r.result);r.onerror=()=>nein(r.error)});
+const offen=()=>db??=new Promise((ja,nein)=>{const r=indexedDB.open('fotowerkstatt',2);r.onupgradeneeded=()=>{for(const n of ['fotos','bilder','ebenen','sonst','original']) if(!r.result.objectStoreNames.contains(n)) r.result.createObjectStore(n)};
+  r.onblocked=()=>alert('Bitte schließe die Fotowerkstatt in den anderen Fenstern, damit sie auf die neue Version umstellen kann.');r.onsuccess=()=>{const d=r.result;d.onversionchange=()=>{d.close();db=null};ja(d)};r.onerror=()=>nein(r.error)});
 const tu=async(s,art,f)=>{const d=await offen();return new Promise((ja,nein)=>{const t=d.transaction(s,art),r=f(t.objectStore(s));t.oncomplete=()=>ja(r?.result);t.onerror=t.onabort=()=>nein(t.error)})};
 export const hole=(s,k)=>tu(s,'readonly',o=>o.get(k));
 export const setze=(s,k,v)=>tu(s,'readwrite',o=>o.put(v,k));
