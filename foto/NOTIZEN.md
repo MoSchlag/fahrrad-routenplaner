@@ -128,6 +128,8 @@ Vereinbarte Reihenfolge der Ausbaupakete: Ordnen (fertig), Zeigen (fertig), bess
 - Ordner werden in Portionen zu 250 Dateien aufgenommen, `.xmp` und RAW immer zuerst, sonst stimmt die Zuordnung nicht.
 - Gemerkte Ordner verbinden sich beim Start von selbst, sobald Chrome den Zugriff dauerhaft erlaubt („Bei jedem Besuch erlauben“). Erlaubnisse immer zuerst für alle Ordner holen und danach lesen, sonst ist der Klick für den zweiten Ordner schon verfallen.
 - DNG aus Lightroom: Die eingebaute Vorschau ist schon bearbeitet und zugeschnitten (`vorApp`, `lrs`). Solange niemand etwas ändert, zeigt die App genau dieses Bild. Nach einer Änderung rechnet sie aus dem RAW. Nie Einstellungen auf diese Vorschau anwenden, sonst wirkt alles doppelt.
+- Was gerade angesehen wird, wird immer zuerst berichtigt (`nachlesen`), nie auf den Durchlauf im Hintergrund warten lassen. Ändert sich, was beim Einlesen gemerkt wird, die Zahl in `vs` erhöhen.
+- Reihenfolge gewünscht wie in Lightroom: Älteste zuerst, in Übersicht und Filmstreifen. Die Wahl wird gemerkt.
 - Canon-CR2: Sensordaten und Vorschau sehen in der Datei gleich aus. Deshalb prüft `jpegMass` jedes eingebaute Bild, sonst bleibt die Übersicht schwarz oder grau.
 - Beim Einlesen wird gesammelt gespeichert (`merkeSpaeter`).
 

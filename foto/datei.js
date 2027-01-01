@@ -42,6 +42,7 @@ async function tiff(l,basis,info){
       else if(tag===0x132&&art==='ifd0') info.geaendert??=ascii(await lade());
       else if(tag===0xc716) info.vorApp??=ascii(await lade()).trim(); // wer die Vorschau gerechnet hat; Kameras lassen das weg
       else if(tag===0xc620){const d=await z();if(d[0]>(info.rw||0)){info.rw=Math.round(d[0]);info.rh=Math.round(d[1])}}
+      else if(tag===0x131&&art==='ifd0') info.software??=ascii(await lade());
       else if(tag===0x2bc&&len>100) info.xmp??=new TextDecoder().decode(await lade(8e6));
       else if(tag===0x8769) offen.push([(await z())[0],'exif']);
       else if(tag===0x14a) for(const x of await z()) offen.push([x,'sub']);

@@ -113,10 +113,11 @@ export class Ansicht{
   }
   lupeLeer(){this.lm=null;$('#lupe').replaceChildren()}
   hole(f){const s=JSON.stringify([f.settings,f.drehung]),a=this.gross.get(f.key);if(a?.s===s) return a.p;const p=this.r.grossbild(f,Math.min(2600,Math.round(Math.max(innerWidth,innerHeight)*Math.min(2,devicePixelRatio||1))));this.gross.delete(f.key);this.gross.set(f.key,{s,p});p.catch(()=>this.gross.delete(f.key));while(this.gross.size>5) this.gross.delete(this.gross.keys().next().value);return p}
+  frisch(f){this.gross.delete(f.key);if(this.an&&this.aktiv===f){if(this.art==='lupe'&&this.bib){this.lm=null;this.zeigLupe()}this.spaet()}}
   async zeigLupe(){
     const f=this.aktiv,L=$('#lupe');if(!f) return this.lupeLeer();const s=f.key+JSON.stringify(f.settings);if(this.lm?.s===s&&L.firstChild) return this.text(f);const m=this.lm={s};this.lz=1;this.lp=[0,0];
     L.replaceChildren(f.url?el('img',{className:'lbild',src:f.url,alt:f.name,draggable:false}):el('span',{className:'klein',textContent:'Lädt …'}),this.lt=el('p',{className:'ltext'}));this.text(f);
-    try{const c=await this.hole(f);if(this.lm!==m) return;c.className='lbild';c.setAttribute('aria-label',f.name);L.querySelector('.lbild,span.klein')?.replaceWith(c);this.lege()}catch(e){console.warn(f.name,e);if(this.lm===m&&!f.url) L.querySelector('span.klein')?.replaceChildren('Dieses Foto lässt sich nicht anzeigen.')}
+    try{const c=await this.hole(f);if(this.lm!==m) return;c.className='lbild';c.setAttribute('aria-label',f.name);L.querySelector('.lbild,span.klein')?.replaceWith(c);this.lege();this.text(f);this.spaet()}catch(e){console.warn(f.name,e);if(this.lm===m&&!f.url) L.querySelector('span.klein')?.replaceChildren('Dieses Foto lässt sich nicht anzeigen.')}
     if(this.lm===m){const l=this.r.liste(),n=l[l.indexOf(f)+1];if(n) setTimeout(()=>{if(this.lm===m) this.hole(n).catch(()=>{})},60)}
   }
   text(f){if(!this.lt) return;const i=f.info||{};this.lt.replaceChildren(el('b',{textContent:f.name}),el('span',{textContent:(f.datum||'').replace(/^(\d+):(\d+):(\d+)/,'$3.$2.$1')}),el('span',{textContent:i.w&&i.h?`${f.drehung>4?i.h:i.w} × ${f.drehung>4?i.w:i.h}`:''}))}
