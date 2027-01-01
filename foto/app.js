@@ -172,7 +172,7 @@ async function grundlage(f){
   const d=await datei(f),n=f.info||{};let q=null;
   // JPEG gleich beim Lesen verkleinern, das spart Zeit und Speicher
   if(/\.jpe?g$/i.test(f.name)&&n.w&&n.h) try{const z=Math.min(1,640/Math.max(n.w,n.h)),b=n.drehung>1?await ungedreht(d):d;q=await createImageBitmap(b,{resizeWidth:Math.max(1,Math.round(n.w*z)),resizeHeight:Math.max(1,Math.round(n.h*z)),resizeQuality:'high'});if(Math.abs(q.width/q.height-n.w/n.h)>.03*n.w/n.h){q.close();q=null}}catch{q=null}
-  if(!q){const b=await vorschau(d,RAW.test(f.name)?await infos(d):null);if(!b) throw new Error('keine Vorschau');q=await bitmap(b)}
+  if(!q){const b=await vorschau(d,RAW.test(f.name)?await infos(d):null);if(!b) throw new Error('keine Vorschau');q=await bitmap(b,undefined,640)}
   const z=Math.min(1,640/Math.max(q.width,q.height)),c=el('canvas',{width:Math.max(1,Math.round(q.width*z)),height:Math.max(1,Math.round(q.height*z))}),x=c.getContext('2d');x.imageSmoothingQuality='high';x.drawImage(q,0,0,c.width,c.height);q.close?.();
   const j=await new Promise(r=>c.toBlob(r,'image/jpeg',.85));await sp.setze('bilder',f.key,await j.arrayBuffer()).catch(()=>{});return j;
 }
@@ -268,7 +268,7 @@ async function oeffne(f){
     if(!f.gelesen||veraltet(f)) await lese(f);if(!aktuell()) return;labor.bilder=await ebenenbilder(f);
     const D=await datei(f),v=await vorschau(D,await infos(D));
     const lr=f.raw&&ausLightroom(f);if(lr&&v){} // fertige Lightroom-Vorschau nicht als Ausgangsbild nehmen, sonst wirkt alles doppelt
-    else if(v){try{const q=begrenze(await bitmap(v),4096);if(!aktuell()) return;labor.oeffne(f);labor.lade(q);q.close?.()}catch(e){if(!f.raw) throw e}}
+    else if(v){try{const q=begrenze(await bitmap(v,undefined,4096),4096);if(!aktuell()) return;labor.oeffne(f);labor.lade(q);q.close?.()}catch(e){if(!f.raw) throw e}}
     else if(!f.raw) throw new Error('keine Bilddaten');
     if(f.raw){lage('RAW wird entwickelt …');try{const r=await rohdaten(D,true);if(!aktuell()) return;labor.lade(r);lage('')}catch(e){console.warn(e);if(!v) throw e;if(!aktuell()) return;if(lr){const q=begrenze(await bitmap(v),4096);f.info={...f.info,aufBild:1};f.settings=neu();f.hat=false;labor.oeffne(f);labor.lade(q);q.close?.();return lage('Fertiges Bild aus Lightroom: Dieses RAW kann die App nicht entwickeln')}lage('Kamera-Vorschau: dieses RAW lässt sich nicht entwickeln')}}
     else lage('');
@@ -367,7 +367,7 @@ let wz={...WZ,an:false};const wzDa=()=>!!(wz.bild||wz.text.trim()),wzLogo=async(
 // kleine fertige Bilder für Buch und Vorschau; die letzten bleiben im Speicher
 const kleine=new Map();
 function kleinbild(k){const f=fotos.get(k);if(!f) return Promise.reject(new Error('unbekannt'));const s=JSON.stringify([f.settings,f.drehung]);let e=kleine.get(k);if(!e||e.s!==s){e={s,p:grundlage(f).then(async g=>{if(!g) throw new Error('keine Vorschau');const ro=await basis(f,640);return bringt(f,ro||await createImageBitmap(g),ro,640)})};e.p.catch(()=>kleine.delete(k));kleine.set(k,e);if(kleine.size>300) kleine.delete(kleine.keys().next().value)}return e.p}
-async function grossbild(f,max){let q;if(veraltet(f)) await nachlesen(f).catch(e=>console.warn(f.name,e));const ro=await basis(f,max);if(ro) return entwickelt(f,ro,max);if(da(f)){const D=await datei(f),v=await vorschau(D,await infos(D));if(v) q=begrenze(await bitmap(v),max)}if(!q){const g=await grundlage(f);if(!g) throw new Error('kein Bild');q=await createImageBitmap(g)}return bringt(f,q,null,max)}
+async function grossbild(f,max){let q;if(veraltet(f)) await nachlesen(f).catch(e=>console.warn(f.name,e));const ro=await basis(f,max);if(ro) return entwickelt(f,ro,max);if(da(f)){const D=await datei(f),v=await vorschau(D,await infos(D));if(v) q=begrenze(await bitmap(v,undefined,max),max)}if(!q){const g=await grundlage(f);if(!g) throw new Error('kein Bild');q=await createImageBitmap(g)}return bringt(f,q,null,max)}
 async function wasserzeichen(danach,f){
   const muster=f?await kleinbild(f.key).catch(()=>null):null;let logo=await wzLogo();
   dialog('Wasserzeichen',d=>{

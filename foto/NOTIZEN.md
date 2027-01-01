@@ -130,6 +130,7 @@ Vereinbarte Reihenfolge der Ausbaupakete: Ordnen (fertig), Zeigen (fertig), bess
 - DNG aus Lightroom: Die eingebaute Vorschau ist schon bearbeitet und zugeschnitten (`vorApp`, `lrs`). Solange niemand etwas ändert, zeigt die App genau dieses Bild. Nach einer Änderung rechnet sie aus dem RAW. Nie Einstellungen auf diese Vorschau anwenden, sonst wirkt alles doppelt.
 - Was gerade angesehen wird, wird immer zuerst berichtigt (`nachlesen`), nie auf den Durchlauf im Hintergrund warten lassen. Ändert sich, was beim Einlesen gemerkt wird, die Zahl in `vs` erhöhen.
 - Reihenfolge gewünscht wie in Lightroom: Älteste zuerst, in Übersicht und Filmstreifen. Die Wahl wird gemerkt.
+- TIFF liest `tif.js` selbst, weil Chrome es nicht kann: 1 bis 32 Bit, LZW, ZIP, PackBits, JPEG, mit Umrechnung der Farbprofile (Adobe RGB, ProPhoto) nach sRGB. Gerechnet wird mit 8 Bit weiter.
 - Canon-CR2: Sensordaten und Vorschau sehen in der Datei gleich aus. Deshalb prüft `jpegMass` jedes eingebaute Bild, sonst bleibt die Übersicht schwarz oder grau.
 - Beim Einlesen wird gesammelt gespeichert (`merkeSpaeter`).
 

@@ -61,6 +61,7 @@ async function tiff(l,basis,info){
     if(ifd.ort2&&ifd.len2) info.bilder.push([basis+ifd.ort2,ifd.len2]);
     // 34892 und 7 mit Farbbild sind Vorschauen, mit Sensordaten (32803/34892) nicht
     if(ifd.ort&&ifd.len&&(ifd.komp===6||ifd.komp===7)&&ifd.photo!==32803&&ifd.photo!==34892) info.bilder.push([basis+ifd.ort,ifd.len]);
+    if(art==='ifd0'&&!info.tw){info.tw=ifd.w;info.th=ifd.h}
     offen.push([u32(b,n*12),art==='ifd0'?'ifd1':'weiter']);
   }
 }
@@ -117,8 +118,9 @@ export async function infos(f){
       const m=gut[gut.length-1]?.x;if(m&&m[1]<60000){const b=await l.bytes(...m);if(b.length===m[1]) info.mini=b.slice().buffer}}
     // kleines Vorschaubild aus dem Kopf der Datei, meist 160 Punkte breit; kostet keinen weiteren Zugriff
     if(k[0]===0xff&&k[1]===0xd8){const m=info.bilder.find(x=>x[1]>900&&x[1]<60000);if(m){const b=await l.bytes(...m);if(b[0]===0xff&&b[1]===0xd8&&b.length===m[1]) info.mini=b.slice().buffer}}
+    if(TIF.test(f.name)){info.w=info.tw;info.h=info.th;info.bilder=[]}
   }catch(e){console.warn('Aufnahmedaten nicht lesbar',f.name,e)}
-  return info;
+  delete info.tw;delete info.th;return info;
 }
 export async function vorschau(f,info){
   if(!RAW.test(f.name)) return f;
@@ -131,7 +133,16 @@ export async function ungedreht(blob){
   const i=await infos(blob instanceof File?blob:new File([blob],'x.jpg')); if(!i.drehOrt||i.drehung===1) return blob;
   const {ort,le}=i.drehOrt; return new Blob([blob.slice(0,ort),new Uint8Array(le?[1,0]:[0,1]),blob.slice(ort+2)],{type:blob.type||'image/jpeg'});
 }
-export async function bitmap(blob,optionen){
+export const TIF=/\.tiff?$/i;
+// TIFF über den eigenen Leser; höchstens zwei zugleich, die Dateien sind oft über 100 MB groß
+let tifLauf=0;const tifWarten=[];
+async function ausTif(f,max){
+  if(tifLauf>=2) await new Promise(r=>tifWarten.push(r));tifLauf++;const w=new Worker(new URL('./tif.js',import.meta.url));
+  try{const r=await new Promise((ja,nein)=>{w.onmessage=e=>e.data.fehler?nein(new Error(e.data.fehler)):ja(e.data);w.onerror=e=>nein(new Error(e.message||'TIFF nicht lesbar'));w.postMessage({f,max})});
+    const c=document.createElement('canvas');c.width=r.w;c.height=r.h;c.getContext('2d').putImageData(new ImageData(r.d,r.w,r.h),0,0);return c}finally{w.terminate();tifLauf--;tifWarten.shift()?.()}
+}
+export async function bitmap(blob,optionen,max){
+  if(TIF.test(blob.name||'')) try{return await ausTif(blob,max)}catch(e){console.warn(blob.name,e);try{return await createImageBitmap(blob)}catch{throw e}}
   blob=await ungedreht(blob);
   try{return await createImageBitmap(blob,optionen)}
   catch{ // Safari kann HEIC/TIFF manchmal nur über ein Bildelement
