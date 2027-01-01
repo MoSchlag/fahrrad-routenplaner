@@ -26,6 +26,8 @@ export class Labor{
   fest(){const j=JSON.stringify(this.s);if(j===this.folge[this.stand]) return;this.folge=this.folge.slice(Math.max(0,this.stand-60),this.stand+1);this.folge.push(j);this.stand=this.folge.length-1;this.knoepfe();this.rufe.geaendert(this.foto)}
   zurueck(n){const k=this.stand+n;if(!(k in this.folge)) return;this.stand=k;this.foto.settings=JSON.parse(this.folge[k]);this.wahl={maske:-1,fleck:-1,ebene:-1};this.panel();this.mal();this.rufe.geaendert(this.foto)}
   ersetze(s){this.foto.settings=s;this.wahl={maske:-1,fleck:-1,ebene:-1};this.fest();this.panel();this.mal()}
+  // dasselbe Foto wurde auf einem anderen Gerät geändert; Rückgängig führt zum hiesigen Stand zurück
+  vonAussen(){this.folge=this.folge.slice(0,this.stand+1);const j=JSON.stringify(this.s);if(j!==this.folge[this.stand]){this.folge.push(j);this.stand++}this.wahl={maske:-1,fleck:-1,ebene:-1};this.panel();this.mal()}
   knoepfe(){$('#undo').disabled=this.stand<1;$('#redo').disabled=this.stand>=this.folge.length-1}
 
   // ---- Bühne

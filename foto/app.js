@@ -4,6 +4,7 @@ import {Werkbank,geometrie,legeEbenen} from './entwickeln.js';
 import {Labor,$,el,kopie} from './werkzeuge.js';
 import * as sp from './speicher.js';
 import {zip,sichere} from './paket.js';
+import {Abgleich,neuerCode,rein,gueltig,schoen} from './abgleich.js';
 
 const fotos=new Map(), $$=q=>[...document.querySelectorAll(q)];
 let labor,klein,offen=null,auswahl=new Set(),waehlen=false,ablage=null,liste=[],gezeigt=0,xmpDateien=new Map(),ordner=null,anker=null;
@@ -12,10 +13,12 @@ const fehler=(t,e)=>{console.error(t,e);melde(`${t} ${e?.message||''}`.trim(),70
 const veraendert=s=>{const n=neu();return JSON.stringify({...s,masken:s.masken.map(m=>m.werte),ebenen:s.ebenen.length})!==JSON.stringify({...n,ebenen:0})};
 
 // ---- Merken
-const FELDER=['key','name','pfad','groesse','raw','sterne','flagge','farbe','woerter','drehung','settings','zeit','eigen','hat','fehlt','info','datum','gelesen','ausLr'];
+const FELDER=['key','name','pfad','groesse','raw','sterne','flagge','farbe','woerter','drehung','settings','zeit','eigen','hat','fehlt','info','datum','gelesen','ausLr','ez'];
 const satz=f=>Object.fromEntries(FELDER.map(k=>[k,f[k]]));
 const merke=f=>sp.setze('fotos',f.key,satz(f)).catch(e=>fehler('Speichern klappt nicht.',e));
-function geaendert(f){f.zeit=Date.now();f.eigen=true;f.hat=veraendert(f.settings);clearTimeout(f.mz);f.mz=setTimeout(()=>merke(f),250);f.alt=true;if($('#labor').hidden) erneuere(f)}
+// ez: Zeitpunkt der letzten eigenen Bearbeitung, danach richtet sich der Abgleich
+const stempel=f=>f.eigen?f.ez||f.zeit||1:0;
+function geaendert(f){f.zeit=Date.now();f.ez=Math.max(f.zeit,stempel(f)+1);f.eigen=true;f.hat=veraendert(f.settings);clearTimeout(f.mz);f.mz=setTimeout(()=>{merke(f);abgleich.fotos([paket(f)])},250);f.alt=true;if($('#labor').hidden) erneuere(f)}
 
 // ---- Fotos aufnehmen
 const teil=p=>p.split('/').slice(0,-1).join('/'), ohne=n=>n.replace(/\.[^.]+$/,'');
@@ -25,6 +28,7 @@ function nimm(eintraege){ // {file,pfad,dir}
   let n=0;rawNamen=null;
   for(const b of bilder){const key=b.file.name+'|'+b.file.size;let f=fotos.get(key);
     if(!f){f={key,name:b.file.name,groesse:b.file.size,raw:RAW.test(b.file.name),sterne:0,flagge:0,farbe:'',woerter:[],drehung:1,settings:neu(),zeit:0,eigen:false,hat:false,fehlt:[],info:{},datum:'',gelesen:false};fotos.set(key,f);n++}
+    if(entfernt.delete(key)) merkeEntfernt();
     f.file=b.file;f.dir=b.dir;f.pfad=b.pfad;if(f.fehler) f.fehler=f.ohneBild=false;schlange.push(f)}
   if(!bilder.length) melde(xmp.length?'Nur Einstellungsdateien gefunden. Wähle die Fotos bitte mit aus.':'Hier wurden keine Fotos gefunden.');
   // Einstellungen zu schon geladenen Fotos nachreichen
@@ -72,7 +76,7 @@ function zeige(){
   const q=$('#suche').value.trim().toLowerCase(),st=+$('#fsterne').value,z=$('#fstatus').value,o=$('#fordner').value,so=$('#sortieren').value;
   liste=[...fotos.values()].filter(f=>f.sterne>=st&&(!o||(f.pfad||'').startsWith(o+'/'))&&(!z||(z==='gut'?f.flagge>0:z==='weg'?f.flagge<0:z==='offen'?!f.flagge:f.hat))&&(!q||[f.name,f.pfad,f.info?.kamera,f.info?.objektiv,...(f.woerter||[])].join(' ').toLowerCase().includes(q)));
   liste.sort((a,b)=>so==='name'?a.name.localeCompare(b.name,'de',{numeric:true}):(so==='neu'?-1:1)*((a.datum||'')<(b.datum||'')?-1:(a.datum||'')>(b.datum||'')?1:0));
-  $('#leer').hidden=!!fotos.size;$('#filter').hidden=!fotos.size;$('#anzahl').textContent=liste.length===fotos.size?`${liste.length} Fotos`:`${liste.length} von ${fotos.size} Fotos`;
+  $('#leer').hidden=!!fotos.size;$('#filter').hidden=!fotos.size;$('#anzahl').textContent=liste.length===fotos.size?`${liste.length} ${liste.length===1?'Foto':'Fotos'}`:`${liste.length} von ${fotos.size} Fotos`;
   waechter.disconnect();$('#raster').replaceChildren();gezeigt=0;mehr();if(!liste.length&&fotos.size) $('#raster').append(el('p',{className:'klein',textContent:'Kein Foto passt zu diesem Filter.'}));sammel();
 }
 function mehr(){const s=document.createDocumentFragment();for(const f of liste.slice(gezeigt,gezeigt+200)){s.append(f.k=kachel(f))}gezeigt=Math.min(liste.length,gezeigt+200);$('#raster').append(s)}
@@ -90,7 +94,7 @@ async function grundlage(f){
   const j=await new Promise(r=>c.toBlob(r,'image/jpeg',.85));await sp.setze('bilder',f.key,await j.arrayBuffer()).catch(()=>{});return j;
 }
 async function machBildchen(f){
-  const g=await grundlage(f);if(!g) return;const q=await createImageBitmap(g);klein??=new Werkbank();klein.lade(q);const G=geometrie(f.settings.crop,q.width,q.height,f.drehung),z=Math.min(1,440/Math.max(G.w,G.h)),b=Math.max(1,Math.round(G.w*z)),h=Math.max(1,Math.round(G.h*z));
+  const g=await grundlage(f);if(!g){abgleich.will([['bilder',f.key]]);return}const q=await createImageBitmap(g);klein??=new Werkbank();klein.lade(q);const G=geometrie(f.settings.crop,q.width,q.height,f.drehung),z=Math.min(1,440/Math.max(G.w,G.h)),b=Math.max(1,Math.round(G.w*z)),h=Math.max(1,Math.round(G.h*z));
   klein.zeichne(f.settings,{breite:b,hoehe:h,dreh:f.drehung});const c=el('canvas',{width:b,height:h}),x=c.getContext('2d');x.drawImage(klein.c,0,0);legeEbenen(x,f.settings,await ebenenbilder(f),b,h);q.close?.();
   const j=await new Promise(r=>c.toBlob(r,'image/jpeg',.85));if(f.url) URL.revokeObjectURL(f.url);f.url=URL.createObjectURL(j);f.alt=false;const a=f.k?.querySelector('img,.ph');a?.replaceWith(el('img',{src:f.url,alt:'',draggable:false}));
 }
@@ -106,17 +110,17 @@ $('#sammel').onclick=e=>{const s=e.target.dataset.s,f=[...auswahl].map(k=>fotos.
   if(s==='sterne') dialog('Bewerten',d=>d.append(stapel(...[5,4,3,2,1,0].map(n=>[n?'★'.repeat(n):'Keine Sterne',()=>{for(const x of f){x.sterne=n;geaendert(x)}zeige()}]))));
   if(s==='woerter') dialog('Stichwörter hinzufügen',d=>{const i=el('input',{type:'text',className:'voll',placeholder:'Urlaub, Familie, 2024'});d.append(i,stapel(['Hinzufügen',()=>{const w=i.value.split(',').map(t=>t.trim()).filter(Boolean);for(const x of f){x.woerter=[...new Set([...x.woerter,...w])];geaendert(x)}zeige()},'go']))});
   if(s==='export') exportDialog(f);if(s==='xmp') xmpSichern(f);
-  if(s==='raus') dialog('Aus der Liste nehmen?',d=>d.append(el('p',{textContent:`${f.length} Fotos verschwinden nur aus dieser App, zusammen mit ihren hier gemachten Einstellungen. Die Dateien bleiben, wo sie sind.`}),stapel(['Aus der Liste nehmen',async()=>{for(const x of f){clearTimeout(x.mz);fotos.delete(x.key);await sp.weg('fotos',x.key);await sp.weg('bilder',x.key)}setzeWaehlen(false);ordnerliste();zeige()}])))};
+  if(s==='raus') dialog('Aus der Liste nehmen?',d=>d.append(el('p',{textContent:`${f.length} Fotos verschwinden nur aus dieser App, zusammen mit ihren hier gemachten Einstellungen. Die Dateien bleiben, wo sie sind.`}),stapel(['Aus der Liste nehmen',async()=>{for(const x of f){clearTimeout(x.mz);fotos.delete(x.key);entfernt.set(x.key,Date.now());await sp.weg('fotos',x.key);await sp.weg('bilder',x.key)}merkeEntfernt();setzeWaehlen(false);ordnerliste();zeige()}])))};
 for(const q of ['#fsterne','#fstatus','#fordner','#sortieren']) $(q).onchange=zeige;let su;$('#suche').oninput=()=>{clearTimeout(su);su=setTimeout(zeige,200)};
 
 function hinweis(){
   const fehlend=[...fotos.values()].filter(f=>!f.file).length,h=$('#hinweis');h.hidden=!fehlend;if(!fehlend) return;
-  h.children[0].textContent=`${fehlend} Fotos kennt die App vom letzten Mal. Zum Bearbeiten bitte den Ordner wieder verbinden.`;h.children[1].textContent='Ordner verbinden';
+  h.children[0].textContent=`Bei ${fehlend===1?'einem Foto':fehlend+' Fotos'} fehlt hier noch das Original. Zum Bearbeiten bitte den Ordner verbinden.`;h.children[1].textContent='Ordner verbinden';
   h.children[1].onclick=async()=>{try{if(ordner&&await ordner.requestPermission({mode:'read'})==='granted') return await ladeOrdner(ordner)}catch(e){console.warn(e)}$('#ordnerknopf').click()};
 }
 
 // ---- Entwickeln
-async function ebenenbilder(f){const m=new Map();for(const e of f.settings.ebenen) if(e.art==='bild'){const b=labor?.bilder.get(e.id);if(b) m.set(e.id,b);else{const a=await sp.hole('ebenen',e.id);if(a) m.set(e.id,await createImageBitmap(new Blob([a])))}}return m}
+async function ebenenbilder(f){const m=new Map();for(const e of f.settings.ebenen) if(e.art==='bild'){const b=labor?.bilder.get(e.id);if(b) m.set(e.id,b);else{const a=await sp.hole('ebenen',e.id);if(a) m.set(e.id,await createImageBitmap(new Blob([a])));else abgleich.will([['ebenen',e.id]])}}return m}
 function begrenze(q,max){const z=max/Math.max(q.width,q.height);if(z>=1) return q;const c=el('canvas',{width:Math.round(q.width*z),height:Math.round(q.height*z)}),x=c.getContext('2d');x.imageSmoothingQuality='high';x.drawImage(q,0,0,c.width,c.height);q.close?.();return c}
 async function oeffne(f){
   try{labor??=new Labor({geaendert,melde,info,bildEbene,neuLaden:()=>offen&&oeffne(offen)})}catch(e){return fehler('Die Bearbeitung startet nicht.',e)}
@@ -203,11 +207,58 @@ async function xmpSichern(l){
   });
 }
 const zu64=b=>{let s='';for(let i=0;i<b.length;i+=32768) s+=String.fromCharCode(...b.subarray(i,i+32768));return btoa(s)};
-$('#mehrknopf').onclick=()=>dialog('Mehr',d=>d.append(el('p',{className:'klein',textContent:'Mac und iPad merken sich Bearbeitungen getrennt. Mit der Sicherungsdatei nimmst du alles vom einen zum anderen Gerät mit.'}),stapel(
+$('#abgleichknopf').onclick=()=>abgleichDialog();
+$('#mehrknopf').onclick=()=>dialog('Mehr',d=>d.append(el('p',{className:'klein',textContent:'Die Sicherungsdatei hebt alle Bearbeitungen auf, falls ein Gerät verloren geht oder der Browser seine Daten löscht.'}),stapel(
   ['Alle Bearbeitungen sichern',async()=>{const l=[...fotos.values()].filter(f=>f.eigen).map(f=>{const {info,...s}=satz(f);return s});if(!l.length) return melde('Es gibt noch keine eigenen Bearbeitungen.');const bilder={};for(const f of l) for(const e of f.settings.ebenen) if(e.art==='bild'&&!bilder[e.id]){const a=await sp.hole('ebenen',e.id);if(a) bilder[e.id]=zu64(new Uint8Array(a))}sichere(new File([JSON.stringify({app:'fotowerkstatt',stand:1,fotos:l,bilder})],`fotowerkstatt-${new Date().toISOString().slice(0,10)}.json`,{type:'application/json'}))}],
-  ['Sicherung laden',async()=>{const d=await waehleDatei('.json,application/json');if(!d) return;try{const j=JSON.parse(await d.text());if(j.app!=='fotowerkstatt'||!Array.isArray(j.fotos)) throw new Error('Das ist keine Sicherung dieser App.');for(const id in j.bilder||{}) await sp.setze('ebenen',id,Uint8Array.from(atob(j.bilder[id]),c=>c.charCodeAt(0)).buffer);let n=0;for(const s of j.fotos){if(!s?.key||!s.settings) continue;const f=fotos.get(s.key);if(f&&f.eigen&&f.zeit>=s.zeit) continue;const z={...(f||{info:{}}),...s,settings:{...neu(),...s.settings},info:f?.info||{},pfad:f?.pfad||s.pfad,alt:true,gelesen:!!f?.gelesen||!!s.gelesen};fotos.set(s.key,z);await merke(z);n++}ordnerliste();zeige();hinweis();melde(`${n} Bearbeitungen übernommen.`)}catch(e){fehler('Laden klappt nicht.',e)}}],
+  ['Sicherung laden',async()=>{const d=await waehleDatei('.json,application/json');if(!d) return;try{const j=JSON.parse(await d.text());if(j.app!=='fotowerkstatt'||!Array.isArray(j.fotos)) throw new Error('Das ist keine Sicherung dieser App.');for(const id in j.bilder||{}) await sp.setze('ebenen',id,Uint8Array.from(atob(j.bilder[id]),c=>c.charCodeAt(0)).buffer);let n=0;for(const s of j.fotos){if(!s?.key||!s.settings) continue;const f=fotos.get(s.key);if(f&&stempel(f)>=stempel(s)) continue;const z={...(f||{info:{}}),...s,settings:{...neu(),...s.settings},info:f?.info||{},pfad:f?.pfad||s.pfad,alt:true,gelesen:!!f?.gelesen||!!s.gelesen};fotos.set(s.key,z);await merke(z);n++}abgleich.neuVergleichen();ordnerliste();zeige();hinweis();melde(`${n} Bearbeitungen übernommen.`)}catch(e){fehler('Laden klappt nicht.',e)}}],
   ['Alle eigenen Bearbeitungen für Lightroom sichern',()=>{const l=[...fotos.values()].filter(f=>f.eigen&&f.file);l.length?xmpSichern(l):melde('Es gibt keine eigenen Bearbeitungen mit verbundenem Original.')}]
 )));
+
+// ---- Abgleich mit anderen eigenen Geräten
+let entfernt=new Map(),gedrueckt=false; // hier aus der Liste genommene Fotos kommen nicht von selbst zurück
+const merkeEntfernt=()=>sp.setze('sonst','entfernt',entfernt).catch(()=>{}),paket=f=>({...satz(f),ez:stempel(f)});
+addEventListener('pointerdown',()=>gedrueckt=true,true);for(const t of ['pointerup','pointercancel','blur']) addEventListener(t,()=>gedrueckt=false,true);
+const ruhig=async()=>{while(offen&&(gedrueckt||document.activeElement?.matches?.('textarea'))) await new Promise(r=>setTimeout(r,200))};
+const abgleich=new Abgleich({
+  liste:()=>{const m=new Map(entfernt);for(const f of fotos.values()) if(f.eigen) m.set(f.key,stempel(f));return [...m]},
+  neuerAls:m=>[...fotos.values()].filter(f=>f.eigen&&stempel(f)>(m.get(f.key)||0)).map(paket),
+  async uebernimm(l){
+    const neuL=[];let dazu=false;
+    for(const s of Array.isArray(l)?l:[]){
+      if(typeof s?.key!=='string'||!s.settings||!(s.ez>0)||(entfernt.get(s.key)||0)>=s.ez) continue;
+      if(offen?.key===s.key) await ruhig();
+      const f=fotos.get(s.key);if(f&&stempel(f)>=s.ez) continue;
+      const settings={...neu(),...s.settings},ziel=f||{key:s.key};if(!f){fotos.set(s.key,ziel);dazu=true}else clearTimeout(f.mz);
+      const eigenes=f?.gelesen?{info:f.info,datum:f.datum,gelesen:true,fehlt:f.fehlt,ausLr:f.ausLr}:{};
+      Object.assign(ziel,Object.fromEntries(FELDER.filter(k=>k in s).map(k=>[k,s[k]])),eigenes,{settings,eigen:true,ez:s.ez,zeit:Math.max(f?.zeit||0,s.zeit||0),pfad:f?.pfad||s.pfad||s.name,alt:true});
+      await merke(ziel);neuL.push(paket(ziel));
+      if(offen===ziel){labor.bilder=await ebenenbilder(ziel);labor.vonAussen();bewertung()}else if(f) erneuere(f);
+    }
+    if(dazu){clearTimeout(abgleich.zz);abgleich.zz=setTimeout(()=>{ordnerliste();if(!offen){const y=scrollY,n=gezeigt;zeige();while(gezeigt<Math.min(n,liste.length)) mehr();scrollTo(0,y);hinweis()}},400)}
+    if(neuL.length){clearTimeout(abgleich.mz);abgleich.n=(abgleich.n||0)+neuL.length;if(!offen) abgleich.mz=setTimeout(()=>{melde(`${abgleich.n} ${abgleich.n===1?'Bearbeitung':'Bearbeitungen'} vom anderen Gerät übernommen.`);abgleich.n=0},700);else abgleich.n=0}
+    return neuL;
+  },
+  async bild(s,k){const d=await sp.hole(s,k);return d?zu64(new Uint8Array(d)):null},
+  async bildDa(s,k,d){
+    if(await sp.hole(s,k)) return false;await sp.setze(s,k,Uint8Array.from(atob(d),c=>c.charCodeAt(0)).buffer);
+    for(const f of fotos.values()) if(s==='bilder'?f.key===k:f.settings.ebenen.some(e=>e.id===k)){f.alt=true;if(offen===f){if(s==='ebenen'){labor.bilder=await ebenenbilder(f);labor.mal()}else if(!f.file) oeffne(f)}else erneuere(f)}
+    return true;
+  },
+  lage(){const b=$('#abgleichknopf'),n=abgleich.namen;b.classList.toggle('an',!!n.length);b.textContent=!abgleich.code?'Abgleich':n.length?'Verbunden':'Abgleich wartet';b.title=n.length?'Verbunden mit '+n.join(', '):'';if(n.length) for(const f of fotos.values()) if(f.sichtbar&&!f.url&&!f.file) bildchen(f);const t=$('#abgleichlage');if(t) t.textContent=lagetext()},
+});
+const lagetext=()=>abgleich.namen.length?`Verbunden mit: ${abgleich.namen.join(', ')}. Änderungen erscheinen dort nach wenigen Augenblicken.`:navigator.onLine?'Sucht das andere Gerät. Öffne dort auch die Fotowerkstatt, dann verbinden sich beide von selbst.':'Kein Internet. Sobald es wieder da ist, geht es von selbst weiter.';
+async function koppeln(c){await sp.setze('sonst','abgleich',c);abgleichDialog(c);await abgleich.start(c)}
+function abgleichDialog(code=abgleich.code){
+  dialog('Mac und iPad abgleichen',d=>{
+    if(code){d.append(el('p',{id:'abgleichlage',role:'status',textContent:lagetext()}),el('p',{className:'klein',textContent:'Dein Code für weitere Geräte:'}),el('p',{className:'code',textContent:schoen(code)}),el('p',{className:'klein',textContent:'Mit diesem Code kann jemand deine Bearbeitungen und kleinen Vorschaubilder sehen und ändern. Gib ihn nur auf deinen eigenen Geräten ein.'}),
+      stapel(['Abgleich auf diesem Gerät ausschalten',async()=>{await sp.weg('sonst','abgleich');abgleich.stop();melde('Abgleich ist aus. Deine Bearbeitungen bleiben hier erhalten.')}]));return}
+    const i=el('input',{type:'text',className:'voll',placeholder:'XXXX-XXXX-XXXX',autocomplete:'off',autocapitalize:'characters',spellcheck:false}),w=el('p',{className:'warn',hidden:true,role:'status',textContent:'Der Code hat 12 Zeichen. Bitte noch einmal vergleichen.'}),
+      los=()=>{const c=rein(i.value);if(gueltig(c)) koppeln(c).catch(e=>fehler('Der Abgleich startet nicht.',e));else w.hidden=false};i.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();los()}};
+    d.append(el('p',{textContent:'Einmal verbinden, danach gleichen sich die Geräte von selbst ab, sobald die App auf beiden offen ist: Einstellungen, Sterne, Stichwörter, Masken und Ebenen.'}),el('h3',{textContent:'Auf dem ersten Gerät'}),el('div',{className:'stapel'},el('button',{type:'button',className:'go',textContent:'Code erzeugen',onclick:()=>koppeln(neuerCode()).catch(e=>fehler('Der Abgleich startet nicht.',e))})),
+      el('h3',{textContent:'Auf dem zweiten Gerät'}),el('label',{},'Code vom ersten Gerät',i),w,el('div',{className:'stapel'},el('button',{type:'button',textContent:'Verbinden',onclick:los})),
+      el('p',{className:'klein',textContent:'Die Originalfotos werden nicht übertragen, sie bleiben auf dem NAS. Bearbeitungen und kleine Vorschaubilder gehen verschlüsselt direkt von Gerät zu Gerät. Nur zum Finden hilft der öffentliche Dienst PeerJS, er sieht dabei die Internetadresse.'}));
+  });
+}
 
 addEventListener('keydown',e=>{
   if(e.target.matches('input:not([type=range]),textarea,select')||$('#dialog').open||!offen) return;const b=e.metaKey||e.ctrlKey,k=e.key.toLowerCase();
@@ -215,6 +266,6 @@ addEventListener('keydown',e=>{
   if(tu){e.preventDefault();tu()}
 });
 (async()=>{
-  try{for(const [k,f] of await sp.alle('fotos')) fotos.set(k,{...f,settings:{...neu(),...f.settings},alt:true});ordner=await sp.hole('sonst','ordner')||null}catch(e){fehler('Der Speicher im Browser ist nicht erreichbar.',e)}
+  try{for(const [k,f] of await sp.alle('fotos')) fotos.set(k,{...f,settings:{...neu(),...f.settings},alt:true});ordner=await sp.hole('sonst','ordner')||null;entfernt=await sp.hole('sonst','entfernt')||new Map();const c=await sp.hole('sonst','abgleich');if(c) abgleich.start(c).catch(e=>console.warn(e))}catch(e){fehler('Der Speicher im Browser ist nicht erreichbar.',e)}
   ordnerliste();zeige();hinweis();if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(()=>{});
 })();

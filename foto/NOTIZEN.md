@@ -15,6 +15,13 @@ Diese Datei hält fest, was besprochen und gebaut wurde. Sie ist öffentlich, de
 - Eigene Retusche, Masken und Texte stehen dort zusätzlich unter `fw:Arbeit`; Lightroom zeigt sie nicht an.
 - Eine eigene Bearbeitung in der App geht vor einer später geänderten Lightroom-Datei (Hinweis unter „Info“).
 
+## Abgleich zwischen Geräten (`abgleich.js`)
+- Gewünscht: automatisch zwischen Mac und iPad. Einmal mit einem 12-stelligen Code koppeln, danach verbinden sich die Geräte von selbst.
+- Direkt über WebRTC, zusätzlich mit einem Schlüssel aus dem Code verschlüsselt. Übertragen werden Bearbeitungen, Bewertungen, Stichwörter, Ebenenbilder und kleine Vorschauen, nie Originale.
+- Je Foto gilt die spätere Bearbeitung (`ez`), nicht eine Mischung aus beiden. Rückgängig geht, solange das Foto dabei offen war.
+- „Aus Liste nehmen“ gilt nur auf dem jeweiligen Gerät.
+- Kein QR-Code: Er würde auf dem iPad Safari öffnen, und die App vom Home-Bildschirm hat dort einen eigenen Speicher.
+
 ## Aus Lightroom übernommen
 Licht, Präsenz, Kurven, Weißabgleich, Farben (HSL), Schwarzweiß, Color-Grading, Schärfe, Rauschen, Vignette, Körnung, Zuschnitt und Winkel, einfache lineare und radiale Masken, Sterne, Ablehnung, Farbmarkierung, Stichwörter, Drehung.
 
@@ -24,12 +31,12 @@ Pinsel-, KI- und zusammengesetzte Masken, Bereichsreparatur, Objektivprofile, Pe
 ## Bekannte Grenzen
 - Das Bild ähnelt Lightroom, ist aber nicht pixelgleich: Adobes Rechenwege sind nicht öffentlich.
 - Mit echten Kamera-RAWs, Safari und iPad noch nicht geprüft (Tests liefen in Chromium mit selbst erzeugten Dateien). Das Vorzeichen von `CropAngle` an einem echten schrägen Zuschnitt prüfen.
-- Mac und iPad gleichen sich nicht selbst ab; dafür gibt es die Sicherungsdatei unter „Mehr“.
+- Der Abgleich läuft nur, während die App auf beiden Geräten offen ist. Über den öffentlichen PeerJS-Vermittler und mit echtem Mac und iPad noch nicht geprüft.
 - Safari merkt sich geöffnete Ordner nicht, sie müssen je Sitzung neu gewählt werden. Chrome auf dem Mac kann es und schreibt .xmp direkt.
 - Höchstens 8 Masken und 24 Retuschestellen je Foto. Ausgabe in sRGB, ohne GPS-Daten.
 
 ## Ideen für später
-1. Abgleich von Mac und iPad über einen kleinen Dienst auf dem NAS.
+1. Abgleich über einen kleinen Dienst auf dem NAS, damit nicht beide Geräte gleichzeitig offen sein müssen (NAS-Modell noch offen).
 2. Lightroom-Katalog (.lrcat) direkt lesen, samt Sammlungen.
 3. Pinselmasken und Bereichsreparatur aus Lightroom.
 4. Freistellen, Ebenenmasken, PSD öffnen.
