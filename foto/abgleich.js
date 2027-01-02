@@ -67,10 +67,10 @@ export class Abgleich{
     if(m.t==='will') for(const [s,k] of m.l){if(s!=='ebenen'&&s!=='bilder') continue;const d=await this.rufe.bild(s,k);if(d) await this.sende(l,{t:'bild',s,k,d});else if(!m.weiter) this.alle({...m,l:[[s,k]],weiter:1},l)}
     if(m.t==='bild'&&(m.s==='ebenen'||m.s==='bilder')&&await this.rufe.bildDa(m.s,m.k,m.d)) this.alle(m,l);
   }
-  fotos(l){this.alle({t:'fotos',l})}
-  ordnung(o){this.alle({t:'ordnung',o})}
-  will(l){this.alle({t:'will',l})}
-  neuVergleichen(){for(const l of this.leitungen.values()) if(l.da) {this.sende(l,{t:'liste',l:this.rufe.liste()});this.sende(l,{t:'frage'})}}
+  fotos(l){this.nas?.stoss();this.alle({t:'fotos',l})}
+  ordnung(o){this.nas?.stoss();this.alle({t:'ordnung',o})}
+  will(l){this.nas?.will(l);this.alle({t:'will',l})}
+  neuVergleichen(){this.nas?.stoss();for(const l of this.leitungen.values()) if(l.da) {this.sende(l,{t:'liste',l:this.rufe.liste()});this.sende(l,{t:'frage'})}}
   puls(){
     for(const [k,l] of this.leitungen){if(Date.now()-l.seit>14000){this.leitungen.delete(k);try{l.c.close()}catch{}this.rufe.lage();if(this.rolle==='gast') this.nochmal('halter',100)}else this.sende(l,{t:'ping'})}
     if(!this.leitungen.size&&Date.now()-this.versuch>15000&&(this.rolle==='gast'||!this.peer?.open)) this.oeffne('halter');

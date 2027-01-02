@@ -156,6 +156,14 @@ Diese Datei hält fest, was besprochen und gebaut wurde. Sie ist öffentlich, de
 - „Aus Liste nehmen“ gilt nur auf dem jeweiligen Gerät.
 - Kein QR-Code: Er würde auf dem iPad Safari öffnen, und die App vom Home-Bildschirm hat dort einen eigenen Speicher.
 
+## Abgleich über das NAS (`nasabgleich.js`, `nas/fotowerkstatt.php`)
+- Gewünscht: Mac und iPad müssen nicht gleichzeitig offen sein. Eine PHP-Datei auf dem NAS bewahrt den Stand auf, nur im Heimnetz. Der direkte Abgleich läuft zusätzlich weiter, beide nutzen denselben Code.
+- Das NAS sieht nur verschlüsselte Stücke (AES-GCM) unter Kennungen aus einem geheimen Schlüssel, dazu Zeitpunkt, Größe und Art (f Foto, o Ordnung, e Ebenenbild, b Vorschau). Kein Zugang ohne das Kennwort, das aus dem Code entsteht; der erste Code nimmt die Ablage in Besitz.
+- Je Foto gilt die spätere Bearbeitung (`ez`). Die Ordnung (Sammlungen, Stile) wird zusammengeführt und nur geschrieben, wenn niemand dazwischenkam.
+- Große Bilder werden geteilt, damit auch kleine PHP-Grenzen reichen. Wird die Ablage gelöscht, baut sie sich aus den Geräten neu auf (`marke`).
+- Die Adresse braucht https mit gültigem Zertifikat. Chrome fragt einmal nach dem Zugriff auf das lokale Netzwerk, deshalb geht die erste Anfrage immer von einem Knopfdruck aus.
+- Geprüft mit PHP 8.3 und zwei getrennten Browsern in Chromium. Noch nicht geprüft: echtes NAS, Safari auf dem iPad.
+
 ## Aus Lightroom übernommen
 Licht, Präsenz, Kurven, Weißabgleich, Farben (HSL), Schwarzweiß, Color-Grading, Schärfe, Rauschen, Vignette, Körnung, Zuschnitt und Winkel, einfache lineare und radiale Masken, Sterne, Ablehnung, Farbmarkierung, Stichwörter, Drehung.
 
@@ -176,15 +184,13 @@ KI-Masken, Entfernen mit KI, Perspektive, Kameraprofile/Looks, virtuelle Kopien,
 ## Bekannte Grenzen
 - Das Bild ähnelt Lightroom, ist aber nicht pixelgleich: Adobes Rechenwege sind nicht öffentlich.
 - Mit echten Kamera-RAWs, Safari und iPad noch nicht geprüft (Tests liefen in Chromium mit selbst erzeugten Dateien). Das Vorzeichen von `CropAngle` an einem echten schrägen Zuschnitt prüfen.
-- Der Abgleich läuft nur, während die App auf beiden Geräten offen ist. Über den öffentlichen PeerJS-Vermittler und mit echtem Mac und iPad noch nicht geprüft.
+- Der direkte Abgleich läuft nur, während die App auf beiden Geräten offen ist; über das NAS geht es auch nacheinander. Über den öffentlichen PeerJS-Vermittler und mit echtem Mac und iPad noch nicht geprüft.
 - Safari merkt sich geöffnete Ordner nicht, sie müssen je Sitzung neu gewählt werden (Kopien in der Werkstatt bleiben). Chrome auf dem Mac kann es und schreibt .xmp direkt.
 - Höchstens 8 Masken und 48 Retuschestellen je Foto. Ausgabe in sRGB, ohne GPS-Daten.
 
 ## Ideen für später
-1. Abgleich über einen kleinen Dienst auf dem NAS, damit nicht beide Geräte gleichzeitig offen sein müssen (noch nicht gebaut).
-   Geprüfter Weg: eine kleine PHP-Datei auf dem Webserver des NAS bewahrt den verschlüsselten Stand auf, das NAS braucht dafür eine HTTPS-Adresse mit gültigem Zertifikat. Nur im Heimnetz, ohne Freigabe ins Internet. WebDAV scheidet aus, weil es Zugriffe von fremden Webseiten (CORS) ab Werk offenbar nicht erlaubt. Safari auf dem iPad zuerst mit einer Testseite prüfen. Der direkte Abgleich bleibt zusätzlich.
-2. Generatives Füllen mit erfundenem Inhalt bräuchte einen fremden Dienst, an den Fotos gehen. Nicht eingebaut, erst nach ausdrücklicher Entscheidung.
-3. Photoshop: Glanz, Muster, selektive Farbkorrektur, Farb-Lookup, Text auf Pfad und Textverkrümmung.
+1. Generatives Füllen mit erfundenem Inhalt bräuchte einen fremden Dienst, an den Fotos gehen. Nicht eingebaut, erst nach ausdrücklicher Entscheidung.
+2. Photoshop: Glanz, Muster, selektive Farbkorrektur, Farb-Lookup, Text auf Pfad und Textverkrümmung.
 Vereinbarte Reihenfolge der Ausbaupakete: Ordnen (fertig), Zeigen (fertig), bessere Masken (fertig), gerade Linien (fertig).
 
 ## Große Ordner (gewünscht: mit 1400 Hochzeitsfotos flott)
