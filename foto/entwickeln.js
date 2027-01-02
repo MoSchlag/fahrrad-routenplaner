@@ -4,6 +4,7 @@ import {planck} from './datei.js';
 import {entpacke} from './auswahl.js';
 import {form} from './linien.js';
 import {fuerShader} from './objektiv.js';
+import {messe,verrechne,kasten} from './gesicht.js';
 import {karten as wegkarten,imKleinen} from './entfernen.js';
 export const MAXMASKEN=8, MAXFLECKEN=MAXSTELLEN;
 const VS=`#version 300 es
@@ -26,10 +27,13 @@ vec2 objektiv(vec2 u){vec2 s=uGr/(.5*length(uGr)),p=(u-.5)*s*uOA.y;float r=lengt
 vec2 saum(vec2 u,vec3 k){vec2 s=uGr/(.5*length(uGr)),p=(u-.5)*s;float r=length(p)*uOA.x;return p*(k.x*r*r+k.y*r+k.z)/s+.5;}
 vec3 hol0(vec2 u){vec3 c=textureLod(uBild,u,uLod).rgb;if(uObj){c.r=textureLod(uBild,saum(u,uOR),uLod).r;c.b=textureLod(uBild,saum(u,uOB),uLod).b;}return uRoh?c*c:c;}
 // Entferntes: jede Zelle sagt, von wo im Foto abgeschrieben wird (entfernen.js). An Nähten mischen sich bis zu vier Zellen.
+// Gesicht: gemessene Aufhellung in Blendenstufen, siehe gesicht.js
+uniform sampler2DArray uGes;uniform int uGN;uniform vec4 uGK[8];uniform vec2 uGT[8];
 vec3 hol(vec2 u){if(!uWegAn)return hol0(u);vec4 t=texture(uWegTon,u);if(t.a<.003)return hol0(u);
  vec2 p=u*uWegGr-.5,i=floor(p),f=p-i;vec3 s=vec3(0);float g=0.;ivec2 m=ivec2(uWegGr)-1;vec2 e=vec2(-9);vec3 ec=vec3(0);
  for(int k=0;k<4;k++){vec2 d=vec2(k&1,k>>1);vec2 r=texelFetch(uWegOrt,clamp(ivec2(i+d),ivec2(0),m),0).xy;if(r.x>8.)continue;vec2 b=mix(1.-f,f,d);float w=b.x*b.y+1e-5;if(r!=e){e=r;ec=hol0(u+floor(r*uGr+.5)/uGr);}s+=ec*w;g+=w;}
  return g>0.?mix(hol0(u),s/g*exp2(t.rgb),t.a):hol0(u);}
+float gesicht(inout vec3 c,vec2 u){vec3 g=vec3(0);for(int i=0;i<uGN;i++){vec2 t=(u-uGK[i].xy)/uGK[i].zw;if(all(greaterThan(t,vec2(0)))&&all(lessThan(t,vec2(1))))g+=textureLod(uGes,vec3(t*uGT[i],float(i)),0.).rgb;}c*=exp2(g);return dot(g,L);}
 vec3 q(vec2 u){vec3 c=hol(u);if(fm>0.)c=mix(c,hol(u+fo)*fg,fm);return c;}
 vec3 srgb(vec3 c){c=max(c,0.);return mix(c*12.92,1.055*pow(c,vec3(1./2.4))-.055,step(.0031308,c));}
 float lg(vec3 c){return log2(dot(c,L)+.002);}
@@ -76,6 +80,7 @@ void main(){
   float d=l0-m*.25;fd+=clamp(d,-1.,1.)*uSch*smoothstep(.01,.05,abs(d));}
  float td=0.;if(uTex!=0.||uMTex){float m=0.;vec2 r=px*max(3.,uGr.x/900.);for(int i=0;i<8;i++){float w=float(i)*.7854;m+=lg(q(u+vec2(cos(w),sin(w))*r));}
   td=clamp(l0-m*.125,-.8,.8);fd+=td*uTex*.9;}
+ if(uGN>0)l0+=gesicht(c,u);
  float ev=uEV;if(uOVs>0.){vec2 rp=(u-.5)*uGr/(.5*length(uGr));float r2=dot(rp,rp)*uOV.w;ev-=log2(max(.15,1.+uOVs*r2*(uOV.x+r2*(uOV.y+r2*uOV.z))));}float kon=uKon,li=uLi,ti=uTi,sat=uSat,kla=uKla,dun=uDun,zeig=0.;vec3 wb=uWB;
  vec3 ur=vec3(0);if(uMBer){ur=textureLod(uBild,u,uLod+1.2).rgb;if(uRoh){ur*=ur*1.6;ur=ur*(1.+ur/2.56)/(1.+ur);}ur=srgb(ur);}
  for(int i=0;i<uMZ;i++){float w=texture(uMasken,vec3(u,float(i))).r;if(uMR[i].x!=0.)w*=bereich(uMR[i],uMF[i],ur);if(i==uZeig)zeig=w;
@@ -173,7 +178,7 @@ export class Werkbank{
     if(roh) g.texImage2D(g.TEXTURE_2D,0,g.RGB10_A2,w,h,0,g.RGBA,g.UNSIGNED_INT_2_10_10_10_REV,q.daten);
     else g.texImage2D(g.TEXTURE_2D,0,g.SRGB8_ALPHA8,g.RGBA,g.UNSIGNED_BYTE,q);
     g.texParameteri(g.TEXTURE_2D,g.TEXTURE_MIN_FILTER,g.LINEAR_MIPMAP_LINEAR);g.generateMipmap(g.TEXTURE_2D);
-    this.karten(q); this.maskenstand=this.motivstand=this.wegstand='';
+    this.karten(q); this.maskenstand=this.motivstand=this.wegstand=this.gesstand='';this.gemessen=new Map();
   }
   karten(q){
     const g=this.g, f=Math.min(1,512/Math.max(this.w,this.h)), w=Math.max(2,Math.round(this.w*f)), h=Math.max(2,Math.round(this.h*f)), n=w*h, F=new Float32Array(n*3);
@@ -251,6 +256,14 @@ export class Werkbank{
     const g=this.g,st=s.motiv?JSON.stringify(s.motiv)+this.w+'x'+this.h:'-';if(st===this.motivstand) return;this.motivstand=st;this.tex('uMotiv',5);g.pixelStorei(g.UNPACK_ALIGNMENT,1);
     if(s.motiv) {const d=this.maskenbild(s.motiv);g.texImage2D(g.TEXTURE_2D,0,g.R8,this.mw,this.mh,0,g.RED,g.UNSIGNED_BYTE,d)}else g.texImage2D(g.TEXTURE_2D,0,g.R8,1,1,0,g.RED,g.UNSIGNED_BYTE,new Uint8Array(1));g.pixelStorei(g.UNPACK_ALIGNMENT,4);
   }
+  setzeGesicht(s){ // je Gesicht eine Schicht mit der Verstärkung; gemessen wird am Foto ohne Bearbeitung, aber ohne Entferntes
+    const g=this.g,A=s.gesicht,l=A?A.l.filter(f=>!f.aus).slice(0,8):[],N=768;if(this.misst) return g.uniform1i(this.u('uGN'),0);
+    const fest=JSON.stringify([(s.entfernt||[]).map(e=>e.id),s.flecken]),st=l.length?JSON.stringify([A.falten,A.haut,A.augen,fest,l]):'';
+    if(st!==this.gesstand||!this.t.uGes){this.gesstand=st;const M=l.map(f=>{const k=fest+f.p.join();let m=this.gemessen.get(k);if(!m){const K=kasten(f),z=Math.min(1,N/Math.max(K.w*this.w,K.h*this.h)),w=Math.max(8,Math.round(K.w*this.w*z)),h=Math.max(8,Math.round(K.h*this.h*z));this.misst=true;
+          try{this.zeichne({...neu(),entfernt:s.entfernt||[],flecken:s.flecken||[]},{breite:w,hoehe:h,sicht:{x:K.x,y:K.y,w:K.w,h:K.h}});const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(this.c,0,0);m={K,...messe(x.getImageData(0,0,w,h),f,K)}}finally{this.misst=false}this.gemessen.set(k,m);while(this.gemessen.size>12) this.gemessen.delete(this.gemessen.keys().next().value)}return m});
+      const n=Math.max(1,...M.map(m=>Math.max(m.w,m.h)));this.tex('uGes',8,g.TEXTURE_2D_ARRAY);g.texImage3D(g.TEXTURE_2D_ARRAY,0,g.RGBA16F,n,n,Math.max(1,M.length),0,g.RGBA,g.FLOAT,null);M.forEach((m,i)=>g.texSubImage3D(g.TEXTURE_2D_ARRAY,0,0,0,i,m.w,m.h,1,g.RGBA,g.FLOAT,verrechne(m,A)));this.gesorte=M.map(m=>[m.K.x,m.K.y,m.K.w,m.K.h,m.w/n,m.h/n])}
+    g.useProgram(this.p);g.uniform1i(this.u('uGN'),l.length);if(l.length){g.uniform4fv(this.u('uGK'),this.gesorte.flatMap(o=>o.slice(0,4)));g.uniform2fv(this.u('uGT'),this.gesorte.flatMap(o=>o.slice(4)))}
+  }
   setzeWeg(s){ // entfernte Dinge
     const g=this.g,L=s.entfernt||[],st=L.length?L.map(e=>e.id).join()+this.w+'x'+this.h:'';g.uniform1i(this.u('uWegAn'),!!L.length);
     if(st===this.wegstand&&this.t.uWegOrt) return;const war=this.wegstand;this.wegstand=st;const K=L.length?wegkarten(L):{gw:1,gh:1,ort:new Float32Array(2),ton:new Float32Array(4)};
@@ -273,7 +286,7 @@ export class Werkbank{
   // sicht: gezeigter Ausschnitt der Ausgabefläche {x,y,w,h}
   zeichne(s,{breite,hoehe,sicht={x:0,y:0,w:1,h:1},dreh=1,zeig=-1,warn=false,geo,frei=0}={}){
     const g=this.g,f=(n,v)=>g.uniform1f(this.u(n),v),G=geo||geometrie(s.crop,this.w,this.h,dreh);
-    if(this.c.width!==breite||this.c.height!==hoehe){this.c.width=breite;this.c.height=hoehe}
+    g.useProgram(this.p);this.setzeGesicht(s);if(this.c.width!==breite||this.c.height!==hoehe){this.c.width=breite;this.c.height=hoehe}
     g.viewport(0,0,breite,hoehe);g.useProgram(this.p);this.setzeWeg(s);this.setzeMasken(s);this.setzeMotiv(s);g.uniform1i(this.u('uFrei'),frei);{const A=s.alter;g.uniform1f(this.u('uAlt'),A?A.wert/100:0);if(A){g.uniform2f(this.u('uE1'),...A.l);g.uniform2f(this.u('uE2'),...A.r);g.uniform2f(this.u('uNase'),...A.n);g.uniform1i(this.u('uAltMaske'),!!s.motiv)}}this.setzeFlecken(s);this.setzeKurve(s);
     g.uniformMatrix3fv(this.u('uSicht'),false,[sicht.w,0,0,0,sicht.h,0,sicht.x,sicht.y,1]);g.uniformMatrix3fv(this.u('uGeo'),false,G.m);
     const F=form(s.form,this.w,this.h,s.objektiv),O=s.objektiv&&fuerShader(s.objektiv,F.L.z);g.uniform1i(this.u('uObj'),!!O);f('uOVs',O?.r||0);if(O){g.uniform4f(this.u('uOA'),...O.a);g.uniform4f(this.u('uOD'),...O.d);g.uniform4f(this.u('uOV'),...O.v);g.uniform3f(this.u('uOR'),...O.t.slice(0,3));g.uniform3f(this.u('uOB'),...O.t.slice(3))}g.uniform1i(this.u('uGeformt'),!F.leer);if(!F.leer){const m=F.P;g.uniformMatrix3fv(this.u('uForm'),false,[m[0],m[3],m[6],m[1],m[4],m[7],m[2],m[5],m[8]]);g.uniform3f(this.u('uWoelb'),...F.skala,F.k)}

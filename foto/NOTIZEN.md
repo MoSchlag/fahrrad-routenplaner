@@ -47,6 +47,14 @@ Diese Datei hält fest, was besprochen und gebaut wurde. Sie ist öffentlich, de
 
 - Porträt-Pinsel „Haut weicher“, „Zähne heller“, „Augen klarer“ sind gewöhnliche Pinselmasken mit vorbelegten Reglern. Dafür gibt es in Masken auch „Struktur“ (in Lightroom `LocalTexture`).
 
+## Gesicht auffrischen (`gesicht.js`)
+- Gewünscht: mit einem Klick tiefe Falten mildern und die Haut verbessern, aber natürlich, „nicht wie Plastik“. Ein Knopf unter „Retusche“, danach drei Regler und jedes Gesicht einzeln abwählbar.
+- Nur Helligkeit und Farbe ändern sich, nie Form oder Größe. Poren (alles feiner als etwa 0,3 % der Gesichtsbreite) bleiben unberührt. Dabei bleiben, daran hängt die Natürlichkeit.
+- MediaPipe findet 478 Punkte je Gesicht auf dem Gerät. In den Einstellungen stehen nur die nötigen Punkte (rund 2 KB je Gesicht), gemessen wird auf jedem Gerät neu.
+- Gemessen an künstlicher Haut mit Falten bekannter Tiefe: „Natürlich“ nimmt schmalen Falten rund die Hälfte, „Stärker“ rund 70 %, Poren bleiben zu 100 %. Breite Falten geben weniger nach.
+- Die Korrektur sitzt im Shader bewusst an einer einzigen Stelle. In `hol` eingebaut dauerte der erste Start fast doppelt so lange.
+- Zum Testen keine Fotos bekannter Persönlichkeiten nehmen.
+
 ## Entfernen (`entfernen.js`, `fuellen.js`)
 - Gewünscht: Störende Personen übermalen, dann sind sie weg. Zu finden unter „Retusche“: „Übermalen“, „Antippen“ oder wie bisher „Stempel“.
 - Gespeichert werden keine Bildpunkte, sondern je Zelle der Versatz zur Stelle, von der abgeschrieben wird (`entfernt`). Darum gilt das Ergebnis für jede Auflösung, für RAW, im Abgleich und in der .xmp, und alle Regler wirken danach weiter.

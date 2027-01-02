@@ -4,6 +4,7 @@ import {Werkbank,geometrie,punkt,umkehr,kurve,ohneBearbeitung,MAXMASKEN,MAXFLECK
 import {PSD} from './psd.js';
 import {BAHNEN,KRUMM,FORMEN,neueForm as neueGestalt,knoten,normiere,verzerrt,geradesNetz,geradeEcken,gueltig,hin,her,NETZE,netzAus,abbildung,umkehrung,durch} from './formen.js';
 import {istBahn,MUSTER,EFFEKT,satz,setze,aendereText,gibts,findeSchrift,hatFx,fxRand,skaliereFx} from './effekte.js';
+import {finde as gesichter,PUNKTE as GPUNKTE,VORGABE as GVORGABE} from './gesicht.js';
 import {FILTER,schaerfeR,hatFilter} from './filter.js';
 import {brauchtFrei,umfang,neueKurven,legeEbenen,hatHinter,ebenenmass,MISCHEN,MISCHEN_MEHR,ARTEN,EINSTELLUNG,istVoll,ebenenname,ordne,schiebe,mitglieder,raeumeSmart} from './ebenen.js';
 import {entferne} from './entfernen.js';
@@ -299,17 +300,17 @@ export class Labor{
   }
   malt(M){return M?.art==='pinsel'||M?.art==='ki'&&/malen|radieren/.test(this.kimodus)}
   // ---- Motiv, Himmel, Farbe
-  aufrecht(f){ // ganzes Foto aufrecht, ausgewogen belichtet und ohne Bearbeitung
-    const W=this.w.w,H=this.w.h,G=geometrie(null,W,H,this.foto.drehung),z=Math.min(1,768/Math.max(W,H)),c=el('canvas',{width:Math.round(G.w*z),height:Math.round(G.h*z)}),n=neu(),a=this.w.auto();n.Exposure2012=Math.max(0,a.Exposure2012);n.Shadows2012=20;n.form=f||null;
+  aufrecht(f,gr=768){ // ganzes Foto aufrecht, ausgewogen belichtet und ohne Bearbeitung
+    const W=this.w.w,H=this.w.h,G=geometrie(null,W,H,this.foto.drehung),z=Math.min(1,gr/Math.max(W,H)),c=el('canvas',{width:Math.round(G.w*z),height:Math.round(G.h*z)}),n=neu(),a=this.w.auto();n.Exposure2012=Math.max(0,a.Exposure2012);n.Shadows2012=20;n.form=f||null;
     this.w.zeichne(n,{breite:c.width,hoehe:c.height,dreh:this.foto.drehung});c.getContext('2d',{willReadFrequently:true}).drawImage(this.w.c,0,0);this.mal();return {c,G};
   }
   inLage(m,c,G){ // aufrechte Maske in die Lage des Originals bringen
     const quer=this.foto.drehung>=5,w=quer?c.height:c.width,h=quer?c.width:c.height;if((this.foto.drehung||1)===1) return {m,w,h};const u=umkehr(G.m),a=new Float32Array(w*h);
     for(let y=0;y<h;y++)for(let x=0;x<w;x++){const p=punkt(u,(x+.5)/w,(y+.5)/h);a[y*w+x]=m[klemm(Math.floor(p[1]*c.height),0,c.height-1)*c.width+klemm(Math.floor(p[0]*c.width),0,c.width-1)]}return {m:a,w,h};
   }
-  async suche(text,f,{roh,form,nichts='Hier habe ich nichts Passendes gefunden.'}={}){
+  async suche(text,f,{roh,form,gr,nichts='Hier habe ich nichts Passendes gefunden.'}={}){
     if(this.sucht||!this.bereit) return null;this.sucht=true;const foto=this.foto;this.rufe.melde(text,120000);
-    try{await new Promise(r=>setTimeout(r,30));const {c,G}=this.aufrecht(form),m=await f(c,G);if(this.foto!==foto) return null;this.rufe.melde(m?'Fertig.':nichts,m?900:3500);return roh?m:m&&this.inLage(m,c,G)}
+    try{await new Promise(r=>setTimeout(r,30));const {c,G}=this.aufrecht(form,gr),m=await f(c,G);if(this.foto!==foto) return null;this.rufe.melde(m?'Fertig.':nichts,m?900:3500);return roh?m:m&&this.inLage(m,c,G)}
     catch(e){this.rufe.fehler(navigator.onLine?'Die Erkennung klappt auf diesem Gerät nicht.':'Beim ersten Mal braucht die Erkennung Internet.',e);return null}finally{this.sucht=false}
   }
   async findeMotiv(){const a=await this.suche('Sucht das Motiv … Beim ersten Mal dauert es etwas länger.',motiv);if(a){this.kimodus='dazu';this.neueMaske({art:'ki',name:'Motiv',ki:packe(a.m,a.w,a.h)})}}
@@ -387,7 +388,7 @@ export class Labor{
   umstellen(an){const r=this.reiter;if(an&&/^(licht|farbe|detail)$/.test(r)) this.reiter='grund';else if(!an&&r==='grund') this.reiter='licht';if(r!==this.reiter&&this.foto) this.panel();else if(this.foto) this.mal()}
   stilliste(){return this.rufe.stile().map(t=>({name:t.name,an:istStil(this.s,t.w),f:()=>this.ersetze(mitStil(this.s,t.w))}))}
   schritte(){ // Verlauf, neueste zuerst
-    const N={crop:'Zuschnitt',form:'Gerade Linien',objektiv:'Objektiv',motiv:'Motiv',entfernt:'Entfernt',smart:'Smart Object',rahmen:'Rahmen',alter:'Alter',effekt:'Effekt',masken:'Maske',flecken:'Retusche',ebenen:'Ebene',kurven:'Gradationskurve',ConvertToGrayscale:'Schwarzweiß',IncrementalTemperature:'Temperatur',IncrementalTint:'Tönung',Sharpness:'Schärfen',LuminanceSmoothing:'Rauschen verringern',ColorNoiseReduction:'Farbrauschen verringern'},art=k=>N[k]||TITEL[k]||EFFEKTE[k]||(/Adjustment|GrayMixer/.test(k)?'Farben einzeln':/SplitToning|ColorGrade/.test(k)?'Color-Grading':/Vignette/.test(k)?'Vignette':/Grain/.test(k)?'Körnung':/Parametric/.test(k)?'Gradationskurve':'Änderung'),o=this.folge.map(j=>JSON.parse(j));
+    const N={crop:'Zuschnitt',form:'Gerade Linien',objektiv:'Objektiv',motiv:'Motiv',entfernt:'Entfernt',smart:'Smart Object',rahmen:'Rahmen',alter:'Alter',gesicht:'Gesicht',effekt:'Effekt',masken:'Maske',flecken:'Retusche',ebenen:'Ebene',kurven:'Gradationskurve',ConvertToGrayscale:'Schwarzweiß',IncrementalTemperature:'Temperatur',IncrementalTint:'Tönung',Sharpness:'Schärfen',LuminanceSmoothing:'Rauschen verringern',ColorNoiseReduction:'Farbrauschen verringern'},art=k=>N[k]||TITEL[k]||EFFEKTE[k]||(/Adjustment|GrayMixer/.test(k)?'Farben einzeln':/SplitToning|ColorGrade/.test(k)?'Color-Grading':/Vignette/.test(k)?'Vignette':/Grain/.test(k)?'Körnung':/Parametric/.test(k)?'Gradationskurve':'Änderung'),o=this.folge.map(j=>JSON.parse(j));
     return o.map((s,i)=>{let text='Geöffnet';if(i){const a=o[i-1],k=Object.keys(s).filter(k=>JSON.stringify(s[k])!==JSON.stringify(a[k])),n=[...new Set(k.map(art))],st=n.length>2&&this.rufe.stile().find(t=>istStil(s,t.w));text=st?`Stil: ${st.name}`:n.length>2?'Mehrere Einstellungen':n.join(', ');if(k.length===1&&typeof s[k[0]]==='number') text+=`  ${s[k[0]]>0?'+':''}${String(+s[k[0]].toFixed(2)).replace('.',',')}`}return {text,an:i===this.stand,f:()=>this.zurueck(i-this.stand)}}).reverse();
   }
   p_licht(){
@@ -478,7 +479,19 @@ export class Labor{
   }
   maskenknopf(){[...$('#regler').querySelectorAll('button')].find(b=>b.textContent==='Maske rot zeigen')?.setAttribute('aria-pressed','false')}
   quer(a,b){if(!this.bereit) return {x0:a[0],y0:a[1],x1:b[0],y1:b[1]};const G=this.geo(),p=this.F.hin(...punkt(G.m,...a)),q=this.F.hin(...punkt(G.m,...b));return {x0:p[0],y0:p[1],x1:q[0],y1:q[1]}}
-  p_retusche(){
+  // ---- Gesicht auffrischen
+  async frischeAuf(){
+    const a=await this.suche('Sucht Gesichter … Beim ersten Mal dauert es etwas länger.',async(c,G)=>{const l=await gesichter(c),u=umkehr(G.m);return l.length?l.map(q=>({p:GPUNKTE.flatMap(i=>punkt(G.m,q[i].x,q[i].y).map(v=>+v.toFixed(5)))})):null},{roh:true,gr:2400,nichts:'Hier habe ich kein Gesicht gefunden. Es sollte von vorn oder leicht von der Seite zu sehen sein.'});
+    if(!a) return;const alt=this.s.gesicht;this.s.gesicht={...GVORGABE,...(alt?{falten:alt.falten,haut:alt.haut,augen:alt.augen}:{}),l:a};this.fest();this.panel();this.rufe.melde(a.length===1?'Ein Gesicht aufgefrischt.':`${a.length} Gesichter aufgefrischt. Darunter wählst du, welche.`,3500);
+  }
+  gesichtregler(){
+    const A=this.s.gesicht,r=[this.kopf('Gesicht',A?()=>{this.s.gesicht=null}:null)];
+    if(!A) return [...r,this.reihe(Object.assign(this.knopf('Gesicht auffrischen',()=>this.frischeAuf()),{className:'go'})),el('p',{className:'klein',textContent:'Mildert tiefe Falten und beruhigt die Haut. Poren und Gesichtszüge bleiben.'})];
+    if(A.l.length>1) r.push(this.reihe(...A.l.map((f,i)=>this.knopf(A.l.length===2?['Linkes Gesicht','Rechtes Gesicht'][i]:`${i+1}. von links`,()=>{f.aus=!f.aus;this.fest();this.panel()},{an:!f.aus}))));
+    return [...r,this.schieber('Falten mildern',A.falten,0,100,1,GVORGABE.falten,v=>A.falten=v),this.schieber('Haut ausgleichen',A.haut,0,100,1,GVORGABE.haut,v=>A.haut=v),this.schieber('Schatten unter den Augen',A.augen,0,100,1,GVORGABE.augen,v=>A.augen=v),this.reihe(this.knopf('Natürlich',()=>{Object.assign(A,GVORGABE);this.fest();this.panel()}),this.knopf('Stärker',()=>{Object.assign(A,{falten:80,haut:60,augen:60});this.fest();this.panel()})),el('p',{className:'klein',textContent:'„Vorher“ oben zeigt den Unterschied.'})];
+  }
+  p_retusche(){return [...this.gesichtregler(),...this.p_entfernen()]}
+  p_entfernen(){
     const F=this.s.flecken,f=F[this.wahl.fleck],z=f||this.fleckart,art=a=>{z.art=this.fleckart.art=a;this.fest();this.panel()};
     const art0=this.reihe(...[['malen','Übermalen'],['tippen','Antippen'],['kreis','Stempel']].map(([k,t])=>this.knopf(t,()=>{this.wegart=k;this.wahl.fleck=-1;this.panel()},{an:this.wegart===k})));
     if(this.wegart!=='kreis'){const A=this.weg,P=this.wegpinsel,L=this.s.entfernt||[],da=A.striche.length||A.m,los=this.knopf(this.fuellt?'Rechnet …':'Entfernen',()=>this.wegDamit());los.className='go';los.disabled=!da||!!this.fuellt;
