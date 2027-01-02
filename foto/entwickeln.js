@@ -152,10 +152,10 @@ function parameter(s){
 }
 const farbton=(h,s,l)=>{const k=n=>{const q=(n+h/60)%6;return Math.max(0,Math.min(1,Math.abs(q-3)-1))};const r=[k(0),k(4),k(2)],y=r[0]*.2126+r[1]*.7152+r[2]*.0722;return r.map(x=>(x-y)*s/100*.22+l/100*.15)};
 
-// Was in der Ebenen-Palette ausgeschaltet ist, bleibt gespeichert, wirkt aber nicht. s.ruht: ganze Gruppen {licht,gesicht,masken,retusche}
+// Was in der Ebenen-Palette ausgeschaltet ist, bleibt gespeichert, wirkt aber nicht. s.ruht: ganze Gruppen {licht,gesicht,masken,retusche,crop,rahmen,effekt}
 export function wirksam(s){
   const r=s.ruht||{},W=s.entfernt||[],F=s.flecken||[];if(!s.ruht&&!W.some(e=>e.aus)&&!F.some(f=>f.aus)) return s;const o={...s,entfernt:r.retusche?[]:W.filter(e=>!e.aus),flecken:r.retusche?[]:F.filter(f=>!f.aus)};
-  if(r.gesicht) o.gesicht=null;if(r.masken) o.masken=[];if(r.licht){const n=neu();for(const k of ['kurven','ConvertToGrayscale','Temperature','Tint',...Object.keys(ZAHLEN)]) o[k]=n[k]}return o;
+  if(r.crop) o.crop=null;if(r.rahmen) o.rahmen=null;if(r.effekt) o.effekt='ohne';if(r.gesicht) o.gesicht=null;if(r.masken) o.masken=[];if(r.licht){const n=neu();for(const k of ['kurven','ConvertToGrayscale','Temperature','Tint',...Object.keys(ZAHLEN)]) o[k]=n[k]}return o;
 }
 export class Werkbank{
   constructor(){

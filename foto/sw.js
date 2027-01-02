@@ -1,6 +1,6 @@
 // Zuerst Netz, sonst Zwischenspeicher: die App startet damit auch ohne Internet.
 // „no-cache“ fragt immer beim Server nach, sonst liefert der Browser bis zu zehn Minuten lang die alte Fassung.
-const C='foto-51';
+const C='foto-52';
 const SHELL=['./','index.html','foto.css','app.js','werkzeuge.js','entwickeln.js','ebenen.js','formen.js','effekte.js','lut.js','filter.js','gesicht.js','palette.js','textbahn.js','entfernen.js','fuellen.js','datei.js','xmp.js','speicher.js','paket.js','stile.js','ordnung.js','auswahl.js','linien.js','objektiv.js','rahmen.js','allerlei.js','post.js','film.js','papier.js','gebrauch.js','spass.js','extra.js','gross.js','serie.js','reihen.js','naht.js','tif.js','katalog.js','psd.js','psdangaben.js','psdlesen.js','ansicht.js','zeigen.js','werkstatt.js','pdf.js','abgleich.js','nasabgleich.js','vendor/peerjs/peerjs.min.js','vendor/libraw/index.js','vendor/libraw/worker.js','vendor/libraw/libraw.wasm','manifest.webmanifest','icon-180.png','icon-192.png'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(SHELL.map(u=>new Request(u,{cache:'no-cache'})))));self.skipWaiting()});
 self.addEventListener('activate',e=>e.waitUntil((async()=>{

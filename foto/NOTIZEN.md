@@ -51,10 +51,12 @@ Diese Datei hält fest, was besprochen und gebaut wurde. Sie ist öffentlich, de
 - Gewünscht nach dem Vorbild von Photoshop: rechts unten sehen, was gemacht wurde, mit Auge zum Ein- und Ausschalten, und in einer Gruppe das Gesicht wählen, das bearbeitet werden soll. Immer sichtbar, Kopfzeile klappt zu, Ziehen ändert die Höhe (je Gerät gemerkt).
 - Oben die echten Ebenen mit Gruppen, Effekten und Filtern, darunter Gesicht, Masken, Retusche, Licht und Farbe, ganz unten das Foto.
 - Ebenen und Gruppen lassen sich am Griff ≡ ziehen (`ziehe`, `verlege` in `ebenen.js`), mit der Maus auch am Namen. Am Finger bleibt der Name zum Rollen frei. Auf eine Gruppe gezogen kommt die Ebene hinein; Zugeschnittenes wandert mit seiner Unterlage; Gruppen in Gruppen gibt es nicht. Gesicht, Masken, Retusche und Licht haben keine Reihenfolge und deshalb keinen Griff.
-- Ausgeschaltetes bleibt in den Einstellungen und wird nur nicht gerechnet: einzeln `aus`, ganze Gruppen in `ruht`. Entscheiden tut allein `wirksam` in `entwickeln.js`. Wer an Licht und Farbe schiebt, schaltet es damit wieder ein.
+- Ausgeschaltetes bleibt in den Einstellungen und wird nur nicht gerechnet: einzeln `aus`, ganze Gruppen in `ruht`. Entscheiden tut allein `wirksam` in `entwickeln.js`; alles, was zeichnet oder ausgibt, muss darüber gehen (im Labor `sw`).
+- Auch Rahmen, Effekt aus „Allerlei“ und Zuschnitt haben ein Auge. Rahmen und Effekt sieht man nur in ihrem Reiter, deshalb springt das Umschalten dorthin. Der Zuschnitt, den „Gerade Linien“ oder die Objektivkorrektur selbst setzen, steht nicht in der Liste.
+- Wer etwas Ausgeschaltetes verstellt, schaltet es damit wieder ein (`weckt`).
 - Gesichter können eigene Werte haben (`falten`, `haut`, `augen` am Gesicht), sonst gelten die gemeinsamen.
 - Ist die Palette offen, fehlen die alten Listen unter „Ebenen“ und „Masken“, damit nichts doppelt steht.
-- „Für Lightroom sichern“ schreibt Licht und Farbe auch dann, wenn sie ausgeschaltet sind.
+- „Für Lightroom sichern“ schreibt Licht, Farbe und Zuschnitt auch dann, wenn sie ausgeschaltet sind.
 
 ## Gesicht auffrischen (`gesicht.js`)
 - Gewünscht: mit einem Klick tiefe Falten mildern und die Haut verbessern, aber natürlich, „nicht wie Plastik“. Ein Knopf unter „Retusche“, danach drei Regler und jedes Gesicht einzeln abwählbar.

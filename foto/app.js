@@ -1,6 +1,6 @@
 import {lies,schreibe,neu,ZAHLEN,WIRKUNG} from './xmp.js';
 import {TIF,RAW,istFoto,infos,vorschau,bitmap,ungedreht,rohdaten,exifBlock} from './datei.js';
-import {Werkbank,geometrie,umkehr} from './entwickeln.js';
+import {wirksam,Werkbank,geometrie,umkehr} from './entwickeln.js';
 import {legeEbenen,hatHinter,brauchtFrei,zerlege,bilderVon} from './ebenen.js';
 import {Schreiber,ebenenLesen} from './psd.js';
 import {Angaben} from './psdangaben.js';
@@ -197,8 +197,8 @@ async function mini(f){const a=await sp.hole('bilder','mini|'+f.key).catch(()=>n
 function schlicht(f,q,max){const G=geometrie(null,q.width,q.height,f.drehung),z=Math.min(1,max/Math.max(G.w,G.h)),c=el('canvas',{width:Math.max(1,Math.round(G.w*z)),height:Math.max(1,Math.round(G.h*z))}),x=c.getContext('2d');x.imageSmoothingQuality='high';x.scale(c.width,c.height);const [a,b,,d,e,,u,v]=umkehr(G.m);x.transform(a,b,d,e,u,v);x.drawImage(q,0,0,1,1);q.close?.();return c}
 // Foto mit seinen Einstellungen fertig gerechnet, höchstens max Pixel lang
 async function entwickelt(f,q,max){
-  const S=f.settings,ebenen=await ebenenbilder(f);klein??=new Werkbank();klein.lade(q);const G=geometrie(S.crop,q.width,q.height,f.drehung);max/=gesamtfaktor(S,G.w,G.h);const z=Math.min(1,max/Math.max(G.w,G.h)),b=Math.max(1,Math.round(G.w*z)),h=Math.max(1,Math.round(G.h*z));
-  klein.zeichne(f.settings,{breite:b,hoehe:h,dreh:f.drehung});const c=el('canvas',{width:b,height:h}),x=c.getContext('2d');x.drawImage(klein.c,0,0);if(hatHinter(S)){let fr=null;if(brauchtFrei(S)){klein.zeichne(S,{breite:b,hoehe:h,dreh:f.drehung,frei:1});fr=el('canvas',{width:b,height:h});fr.getContext('2d').drawImage(klein.c,0,0)}legeEbenen(x,S,ebenen,b,h,'hinten',fr);klein.zeichne(S,{breite:b,hoehe:h,dreh:f.drehung,frei:1});x.drawImage(klein.c,0,0)}legeEbenen(x,S,ebenen,b,h,'vorn');let motiv;if(brauchtMotiv(S)){klein.zeichne(S,{breite:b,hoehe:h,dreh:f.drehung,frei:1});motiv=el('canvas',{width:b,height:h});motiv.getContext('2d').drawImage(klein.c,0,0)}q.close?.();return fertige(c,S,{bilder:ebenen,motiv});
+  const S=wirksam(f.settings),ebenen=await ebenenbilder(f);klein??=new Werkbank();klein.lade(q);const G=geometrie(S.crop,q.width,q.height,f.drehung);max/=gesamtfaktor(S,G.w,G.h);const z=Math.min(1,max/Math.max(G.w,G.h)),b=Math.max(1,Math.round(G.w*z)),h=Math.max(1,Math.round(G.h*z));
+  klein.zeichne(S,{breite:b,hoehe:h,dreh:f.drehung});const c=el('canvas',{width:b,height:h}),x=c.getContext('2d');x.drawImage(klein.c,0,0);if(hatHinter(S)){let fr=null;if(brauchtFrei(S)){klein.zeichne(S,{breite:b,hoehe:h,dreh:f.drehung,frei:1});fr=el('canvas',{width:b,height:h});fr.getContext('2d').drawImage(klein.c,0,0)}legeEbenen(x,S,ebenen,b,h,'hinten',fr);klein.zeichne(S,{breite:b,hoehe:h,dreh:f.drehung,frei:1});x.drawImage(klein.c,0,0)}legeEbenen(x,S,ebenen,b,h,'vorn');let motiv;if(brauchtMotiv(S)){klein.zeichne(S,{breite:b,hoehe:h,dreh:f.drehung,frei:1});motiv=el('canvas',{width:b,height:h});motiv.getContext('2d').drawImage(klein.c,0,0)}q.close?.();return fertige(c,S,{bilder:ebenen,motiv});
 }
 async function machBildchen(f){
   if(veraltet(f)) await nachlesen(f).catch(e=>console.warn(f.name,e));
@@ -342,7 +342,7 @@ async function laufExport(l,max,q,mitWz){
 async function ausentwickelt(f,max,leer,inPsd){
   const D=await datei(f),i=await infos(D);let quelle,w=klein??=new Werkbank();
   if(f.raw) try{quelle=await rohdaten(D,!!max&&max<=2048)}catch(e){console.warn(e)}
-  let S=f.settings;if(!quelle){const v=await vorschau(D,i);if(!v) throw new Error('keine Bilddaten');quelle=await bitmap(v);if(ausLightroom(f)) S=neu()}
+  let S=wirksam(f.settings);if(!quelle){const v=await vorschau(D,i);if(!v) throw new Error('keine Bilddaten');quelle=await bitmap(v);if(ausLightroom(f)) S=neu()}
   const ebenen=await ebenenbilder(f);w.lade(quelle);quelle.close?.();quelle=null;
   const G=geometrie(S.crop,w.w,w.h,f.drehung);if(hatSchluss(S)&&!inPsd) max=Math.min(max||Infinity,7000);if(max&&!inPsd) max/=gesamtfaktor(S,G.w,G.h);const z=max?Math.min(1,max/Math.max(G.w,G.h)):1,B=Math.round(G.w*z),H=Math.round(G.h*z),c=el('canvas',{width:B,height:H}),x=c.getContext('2d');if(!x) throw new Error('zu groß für dieses Gerät, bitte kleinere Größe wählen');
   // in Kacheln rechnen, das schont den Speicher auf dem iPad

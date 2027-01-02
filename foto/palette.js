@@ -4,7 +4,8 @@ import {legeEbenen,ebenenname,verlege,schiebe} from './ebenen.js';
 import {EFFEKT,hatFx} from './effekte.js';
 import {punkt,umkehr} from './entwickeln.js';
 import {kasten} from './gesicht.js';
-import {neu,ZAHLEN,WIRKUNG} from './xmp.js';
+import {neu,ZAHLEN} from './xmp.js';
+import {aktiv,EFFEKTE} from './allerlei.js';
 const el=(t,a={},...k)=>{const e=document.createElement(t);for(const n in a) n in e&&n!=='style'?e[n]=a[n]:e.setAttribute(n,a[n]);e.append(...k);return e};
 export const gesichtname=(n,i)=>n===1?'Gesicht':n===2?['Linkes Gesicht','Rechtes Gesicht'][i]:`Gesicht ${i+1} von links`;
 const LICHT=['kurven','ConvertToGrayscale','Temperature','Tint',...Object.keys(ZAHLEN)];
@@ -66,8 +67,11 @@ export class Palette{
     const M=s.masken;if(M.length) gruppe('masken','Masken',M.length,zu('masken',()=>l.wahl.maske=-1),()=>M.map((m,i)=>this.zeile({name:m.name||'Maske',tief:1,bild:this.bild('m'+l.foto.key+JSON.stringify({...m,werte:0,aus:0,name:0}),x=>{x.fillStyle='#000';x.fillRect(0,0,80,60);const G=this.foto()?.G;if(!G||m.art==='ki'&&!m.ki) return;const d=l.w.maskenbild(m),w=l.w.mw,h=l.w.mh,z=Math.min(80/G.w,60/G.h),b=Math.round(G.w*z),H=Math.round(G.h*z),I=new ImageData(b,H);for(let y=0;y<H;y++)for(let X=0;X<b;X++){const p=punkt(G.m,(X+.5)/b,(y+.5)/H),v=d[Math.max(0,Math.min(h-1,Math.floor(p[1]*h)))*w+Math.max(0,Math.min(w-1,Math.floor(p[0]*w)))],j=(y*b+X)*4;I.data[j]=I.data[j+1]=I.data[j+2]=m.um?255-v:v;I.data[j+3]=255}x.putImageData(I,(80-b)/2,(60-H)/2)}),an:l.reiter==='masken'&&l.wahl.maske===i,aus:!!m.aus,matt:!!R.masken,auge:()=>{if(m.aus) delete m.aus;else m.aus=true},tipp:zu('masken',()=>{l.pipette=false;l.wahl.maske=l.wahl.maske===i?-1:i})})).reverse());
     const W=s.entfernt||[],F=s.flecken;if(W.length+F.length) gruppe('retusche','Retusche',W.length+F.length,zu('retusche',()=>l.wahl.gesicht=-1),()=>[...F.map((f,i)=>this.zeile({name:`${f.art==='kopie'?'Kopiert':'Repariert'} ${i+1}`,tief:1,aus:!!f.aus,matt:!!R.retusche,an:l.reiter==='retusche'&&l.wegart==='kreis'&&l.wahl.fleck===i,auge:()=>{if(f.aus) delete f.aus;else f.aus=true},tipp:zu('retusche',()=>{l.wegart='kreis';l.wahl.fleck=i})})),...W.map((f,i)=>this.zeile({name:`Entfernt ${i+1}`,tief:1,aus:!!f.aus,matt:!!R.retusche,auge:()=>{if(f.aus) delete f.aus;else f.aus=true},tipp:zu('retusche',()=>{if(l.wegart==='kreis') l.wegart='malen'})}))]);
     if(lichtstand(s)!==lichtstand(neu())) r.push(this.zeile({name:'Licht und Farbe',bild:this.zeichen('◐'),aus:!!R.licht,auge:schalt('licht'),tipp:zu(document.body.classList.contains('lr')?'grund':'licht')}));
-    for(const [k,t,wo] of [['rahmen','Rahmen','rahmen'],['crop','Zuschnitt','schnitt']]) if(s[k]) r.push(this.zeile({name:t,bild:this.zeichen(k==='crop'?'⌗':'▢'),tipp:zu(wo)}));
-    if(WIRKUNG.some(k=>k!=='effekt'&&s[k])&&s.effekt) r.push(this.zeile({name:'Effekt aus „Allerlei“',bild:this.zeichen('✦'),tipp:zu('allerlei')}));
+    // Rahmen und Effekte sieht man nur in ihrem Reiter, deshalb geht es beim Umschalten dorthin; beim Zuschnitt umgekehrt heraus aus „Zuschnitt“
+    const haupt=document.body.classList.contains('lr')?'grund':'licht',zeig=(k,wo)=>()=>{schalt(k)();l.einpassen();l.reiter=wo},ef=aktiv(s);
+    if(s.rahmen) r.push(this.zeile({name:'Rahmen',bild:this.zeichen('▢'),an:l.reiter==='rahmen',aus:!!R.rahmen,auge:zeig('rahmen','rahmen'),tipp:zu('rahmen')}));
+    if(ef) r.push(this.zeile({name:EFFEKTE[ef]||'Effekt',hinweis:'Allerlei',bild:this.zeichen('✦'),an:l.reiter==='allerlei',aus:!!R.effekt,auge:zeig('effekt','allerlei'),tipp:zu('allerlei')}));
+    if(s.crop&&!s.crop.auto) r.push(this.zeile({name:'Zuschnitt',bild:this.zeichen('⌗'),an:l.reiter==='schnitt',aus:!!R.crop,auge:()=>{schalt('crop')();l.einpassen();if(/^(schnitt|rahmen|allerlei|info)$/.test(l.reiter)) l.reiter=haupt},tipp:zu('schnitt')}));
     r.push(this.zeile({name:'Foto',bild:this.bild('f'+l.foto.key+l.bereit,this.ausschnitt(null)),hinweis:'🔒',tipp:zu(document.body.classList.contains('lr')?'grund':'licht')}));return r;
   }
   male(){

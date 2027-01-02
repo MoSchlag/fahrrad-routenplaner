@@ -1,6 +1,6 @@
 // Entwickeln-Ansicht: Bühne mit Zoom, Regler, Zuschnitt, Masken, Retusche und Ebenen.
 import {FARBEN,ZAHLEN,neu,MASKENREGLER} from './xmp.js';
-import {Werkbank,geometrie,punkt,umkehr,kurve,ohneBearbeitung,MAXMASKEN,MAXFLECKEN} from './entwickeln.js';
+import {wirksam,Werkbank,geometrie,punkt,umkehr,kurve,ohneBearbeitung,MAXMASKEN,MAXFLECKEN} from './entwickeln.js';
 import {PSD} from './psd.js';
 import {BAHNEN,KRUMM,FORMEN,neueForm as neueGestalt,knoten,normiere,verzerrt,geradesNetz,geradeEcken,gueltig,hin,her,NETZE,netzAus,abbildung,umkehrung,durch} from './formen.js';
 import {istBahn,MUSTER,EFFEKT,satz,setze,aendereText,gibts,findeSchrift,hatFx,fxRand,skaliereFx} from './effekte.js';
@@ -39,13 +39,17 @@ export class Labor{
     $('#zoomleiste').onclick=e=>{const z=e.target.dataset.z;if(z==='ein') this.einpassen();else if(z){this.zoom=this.einsZuEins();this.mal()}};
   }
   get s(){return this.foto.settings}
+  get sw(){return wirksam(this.foto.settings)} // ohne das, was in der Palette ausgeschaltet ist
   // gerade bearbeitete Ebenenliste: die des Fotos oder die eines Smart Objects
   get S(){const k=this.innen?.at(-1);return k?this.s.smart?.[k]:null}
   get E(){if(this.innen?.length&&!this.S) this.innen=[];return this.S?.ebenen||this.s.ebenen}
   oeffne(foto){this.foto=foto;this.innen=[];this.objtext=undefined;this.objliste=null;this.verform=null;this.weg={striche:[]};this.ebmal=null;this.motivAn=false;this.motivFuer=null;this.teil=-1;this.schiebt=false;this.alterPunkte=null;this.wahl={maske:-1,fleck:-1,ebene:-1};this.folge=[JSON.stringify(foto.settings)];this.stand=0;this.bereit=false;this.einpassen();this.panel();this.x.clearRect(0,0,this.c.width,this.c.height)}
   lade(q){this.w.lade(q);this.bereit=true;if(this.reiter!=='info') this.panel();this.mal()}
   einpassen(){this.zoom=1;this.m=[.5,.5];this.mal()}
-  fest(){if(this.s.ruht?.licht&&this.folge[this.stand]&&lichtstand(JSON.parse(this.folge[this.stand]))!==lichtstand(this.s)){const {licht:_,...q}=this.s.ruht;this.s.ruht=Object.keys(q).length?q:null}if(this.s.smart) raeumeSmart(this.s);const j=JSON.stringify(this.s);if(j===this.folge[this.stand]) return;this.folge=this.folge.slice(Math.max(0,this.stand-60),this.stand+1);this.folge.push(j);this.stand=this.folge.length-1;this.knoepfe();this.rufe.geaendert(this.foto)}
+  // was man verstellt, will man auch sehen: dann geht es von selbst wieder an
+  weckt(){const R=this.s.ruht,alt=this.folge[this.stand]&&JSON.parse(this.folge[this.stand]);if(!R||!alt) return;const q={...R},eff=s=>JSON.stringify([s.effekt,s[aktiv(s)]]);if(lichtstand(alt)!==lichtstand(this.s)) delete q.licht;for(const k of ['crop','rahmen']) if(JSON.stringify(alt[k])!==JSON.stringify(this.s[k])) delete q[k];if(eff(alt)!==eff(this.s)) delete q.effekt;this.s.ruht=Object.keys(q).length?q:null}
+  ruhend(k,t){return this.s.ruht?.[k]&&(this.s[k]||k==='effekt')?[el('p',{className:'warn',textContent:t+' ist gerade ausgeblendet.'}),this.reihe(Object.assign(this.knopf('Wieder einblenden',()=>{const {[k]:_,...q}=this.s.ruht;this.s.ruht=Object.keys(q).length?q:null;this.fest();this.panel();this.mal()}),{className:'go'}))]:[]}
+  fest(){this.weckt();if(this.s.smart) raeumeSmart(this.s);const j=JSON.stringify(this.s);if(j===this.folge[this.stand]) return;this.folge=this.folge.slice(Math.max(0,this.stand-60),this.stand+1);this.folge.push(j);this.stand=this.folge.length-1;this.knoepfe();this.rufe.geaendert(this.foto)}
   zurueck(n){const k=this.stand+n;if(!(k in this.folge)) return;this.stand=k;this.foto.settings=JSON.parse(this.folge[k]);this.wahl={maske:-1,fleck:-1,ebene:-1};this.panel();this.mal();this.rufe.geaendert(this.foto)}
   ersetze(s){this.foto.settings=s;this.wahl={maske:-1,fleck:-1,ebene:-1};this.fest();this.panel();this.mal()}
   // dasselbe Foto wurde auf einem anderen Gerät geändert; Rückgängig führt zum hiesigen Stand zurück
@@ -55,7 +59,7 @@ export class Labor{
   // ---- Bühne
   geo(){
     if(this.S) return {m:[1,0,0,0,1,0,0,0,1],w:this.S.W,h:this.S.H};
-    if(this.reiter!=='schnitt') return geometrie(this.s.crop,this.w.w,this.w.h,this.foto.drehung);
+    if(this.reiter!=='schnitt') return geometrie(this.sw.crop,this.w.w,this.w.h,this.foto.drehung);
     // beim Zuschneiden das ganze, um den Winkel gedrehte Bild zeigen
     const W=this.w.w,H=this.w.h,a=(this.s.crop?.w||0)*Math.PI/180,C=Math.cos(a),S=Math.sin(a),b=W*Math.abs(C)+H*Math.abs(S),h=W*Math.abs(S)+H*Math.abs(C);
     const dx=b*C-h*S,dy=b*S+h*C;return geometrie({l:.5-dx/2/W,r:.5+dx/2/W,t:.5-dy/2/H,b:.5+dy/2/H,w:this.s.crop?.w||0},W,H,this.foto.drehung);
@@ -93,22 +97,22 @@ export class Labor{
     male(0);if(hatHinter(this.s)){let fr=null;if(brauchtFrei(this.s)){fr=document.createElement('canvas');fr.width=b;fr.height=h;this.w.zeichne(this.s,{breite:b,hoehe:h,geo:G,frei:1});fr.getContext('2d').drawImage(this.w.c,0,0)}legeEbenen(y,this.s,this.bilder,b,h,'hinten',fr);male(1)}legeEbenen(y,this.s,this.bilder,b,h,'vorn');return o;
   }
   zutaten(G,z){ // Bilder und freigestelltes Motiv für Streifen und Plakat
-    if(!brauchtMotiv(this.s)) return {bilder:this.bilder};if(!(this.schiebt&&this.motivbild)) this.motivbild=this.motivfrei(G,z);return {bilder:this.bilder,motiv:this.motivbild}}
+    if(!brauchtMotiv(this.sw)) return {bilder:this.bilder};if(!(this.schiebt&&this.motivbild)) this.motivbild=this.motivfrei(G,z);return {bilder:this.bilder,motiv:this.motivbild}}
   motivfrei(G,z){const b=Math.max(2,Math.round(G.w*z)),h=Math.max(2,Math.round(G.h*z)),c=el('canvas',{width:b,height:h});this.w.zeichne(this.s,{breite:b,hoehe:h,geo:G,frei:1});c.getContext('2d').drawImage(this.w.c,0,0);return c}
   async kopiereMotiv(still){ // Motiv ohne Hintergrund in die Ablage legen
-    if(!this.bereit||!this.s.motiv) return;const G=geometrie(this.s.crop,this.w.w,this.w.h,this.foto.drehung),c=this.motivfrei(G,Math.min(1,2200/Math.max(G.w,G.h))),d=c.getContext('2d').getImageData(0,0,c.width,c.height).data;let l=c.width,r=0,o=c.height,u=0;for(let y=0;y<c.height;y+=2)for(let x=0;x<c.width;x+=2) if(d[(y*c.width+x)*4+3]>60){l=Math.min(l,x);r=Math.max(r,x);o=Math.min(o,y);u=Math.max(u,y)}this.mal();if(r<=l) return this.rufe.melde('Das Motiv ist leer.');
+    if(!this.bereit||!this.s.motiv) return;const G=geometrie(this.sw.crop,this.w.w,this.w.h,this.foto.drehung),c=this.motivfrei(G,Math.min(1,2200/Math.max(G.w,G.h))),d=c.getContext('2d').getImageData(0,0,c.width,c.height).data;let l=c.width,r=0,o=c.height,u=0;for(let y=0;y<c.height;y+=2)for(let x=0;x<c.width;x+=2) if(d[(y*c.width+x)*4+3]>60){l=Math.min(l,x);r=Math.max(r,x);o=Math.min(o,y);u=Math.max(u,y)}this.mal();if(r<=l) return this.rufe.melde('Das Motiv ist leer.');
     l=Math.max(0,l-4);o=Math.max(0,o-4);const k=el('canvas',{width:Math.min(c.width,r+5)-l,height:Math.min(c.height,u+5)-o});k.getContext('2d').drawImage(c,-l,-o);try{const id=await this.rufe.motivAblegen(await new Promise(j=>k.toBlob(j,'image/png')),this.foto.name);if(still) return {id,x:(l+k.width/2)/c.width,y:(o+k.height/2)/c.height,gr:k.width/c.width};this.rufe.melde('Motiv kopiert. Öffne ein anderes Foto und tippe unter „Ebenen“ auf „+ Kopiertes Motiv“.',6500);this.panel()}catch(e){this.rufe.fehler('Kopieren klappt nicht.',e)}
   }
   puzzlebild(){
-    const m=this.mass(),G=this.G=geometrie(this.s.crop,this.w.w,this.w.h,this.foto.drehung),A=aktiv(this.s),p=effektmass(this.s,G.w,G.h),z=Math.min((m.b-24*m.d)/p.W,(m.h-24*m.d)/p.H);
+    const m=this.mass(),G=this.G=geometrie(this.sw.crop,this.w.w,this.w.h,this.foto.drehung),S=this.sw,A=aktiv(S),p=effektmass(S,G.w,G.h),z=Math.min((m.b-24*m.d)/p.W,(m.h-24*m.d)/p.H);
     // beim Schieben eines Teils bleibt das Foto gleich und wird nicht neu gerechnet
-    const o=this.schiebt&&this.zwischen?this.zwischen:this.fotofertig(G,z),e=A==='puzzle'?puzzle(o,this.s.puzzle,{leer:true,gewaehlt:this.teil??-1}):A?effekt(o,this.s,{leer:true,...this.zutaten(G,z)}):o;
+    const o=this.schiebt&&this.zwischen?this.zwischen:this.fotofertig(G,z),e=A==='puzzle'?puzzle(o,S.puzzle,{leer:true,gewaehlt:this.teil??-1}):A?effekt(o,S,{leer:true,...this.zutaten(G,z)}):o;
     if(this.c.width!==m.b||this.c.height!==m.h){this.c.width=m.b;this.c.height=m.h}const x=this.x,X=Math.round((m.b-e.width)/2),Y=Math.round((m.h-e.height)/2);x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,m.b,m.h);x.drawImage(e,X,Y);this.V={x:0,y:0,w:1,h:1,b:m.b,h2:m.h,d:m.d};this.B=m.b;this.H=m.h;this.griffe=[];this.pz={X,Y,B:o.width,H:o.height,W:e.width,G:e.height};
     clearTimeout(this.hz);this.hz=setTimeout(()=>this.histogramm(),60);
   }
   rahmenbild(){ // fertiges Bild mit Rand, eingepasst
-    const m=this.mass(),G=this.G=geometrie(this.s.crop,this.w.w,this.w.h,this.foto.drehung),R=this.s.rahmen,p=effektmass(this.s,G.w,G.h),f=R?mass(R,p.W,p.H):null,W=f?f.W*f.k:p.W,H=f?f.H*f.k:p.H,z=Math.min((m.b-24*m.d)/W,(m.h-24*m.d)/H);
-    let o=this.fotofertig(G,z);if(aktiv(this.s)) o=effekt(o,this.s,{leer:!R,...this.zutaten(G,z)});
+    const m=this.mass(),G=this.G=geometrie(this.sw.crop,this.w.w,this.w.h,this.foto.drehung),S=this.sw,R=S.rahmen,p=effektmass(S,G.w,G.h),f=R?mass(R,p.W,p.H):null,W=f?f.W*f.k:p.W,H=f?f.H*f.k:p.H,z=Math.min((m.b-24*m.d)/W,(m.h-24*m.d)/H);
+    let o=this.fotofertig(G,z);if(aktiv(S)) o=effekt(o,S,{leer:!R,...this.zutaten(G,z)});
     let e=o;if(R) try{e=rahme(o,R,{leer:true})}catch(x){if(!this.rahmenfehler) this.rufe.fehler('Der Rahmen klappt auf diesem Gerät nicht.',x);this.rahmenfehler=true}
     if(this.c.width!==m.b||this.c.height!==m.h){this.c.width=m.b;this.c.height=m.h}const x=this.x,X=(m.b-e.width)/2,Y=(m.h-e.height)/2;x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,m.b,m.h);x.drawImage(e,X,Y);this.V={x:0,y:0,w:1,h:1,b:m.b,h2:m.h,d:m.d};this.B=m.b;this.H=m.h;this.griffe=[];
     clearTimeout(this.hz);this.hz=setTimeout(()=>this.histogramm(),60);if(!R) return;
@@ -255,6 +259,7 @@ export class Labor{
     const q=e=>this.F.hin(...punkt(this.G.m,...this.aufBild(e)));
     if(this.reiter==='schnitt'){const r0=this.schnittRect(),innen=a0[0]>r0.x&&a0[0]<r0.x+r0.w&&a0[1]>r0.y&&a0[1]<r0.y+r0.h;if(!g&&!innen) return null;
       return {abbruch,zieh:e=>{const a=this.aufBild(e),dx=a[0]-a0[0],dy=a[1]-a0[1];if(g) this.zieheEcke(r0,g.was,dx,dy);else{for(const [x,y] of [[dx,dy],[dx,0],[0,dy]]) if(this.setzeSchnitt({...r0,x:r0.x+x,y:r0.y+y})) break}}}}
+    if(this.reiter==='allerlei'&&s.ruht?.effekt) return null;
     if(this.reiter==='allerlei'&&/marke|karte/.test(aktiv(s))){const q=this.pz,K=aktiv(s)==='karte',P=s[aktiv(s)];if(!q||(K?P.seite==='hinten':!P.stempel)) return null;const R=stempelradius(q.B,q.H);
       if(!K&&Math.hypot(p[0]-q.X-P.sx*q.W,p[1]-q.Y-P.sy*q.G)>R*1.5) return null;const a=K?[P.gx,P.gy]:[P.sx,P.sy];this.schiebt=true;
       return {abbruch:()=>{this.schiebt=false;abbruch()},zieh:(_,n)=>{const x=a[0]+(n[0]-p[0])/(K?q.B:q.W),y=a[1]+(n[1]-p[1])/(K?q.H:q.G);if(K){P.gx=klemm(x,0,1);P.gy=klemm(y,.05,.95)}else{P.sx=klemm(x,.02,.98);P.sy=klemm(y,.02,.98)}},ende:()=>{this.schiebt=false}}}
@@ -439,7 +444,7 @@ export class Labor{
   p_schnitt(){
     const dreh=n=>{const R={1:[6,8],6:[3,1],3:[8,6],8:[1,3],2:[7,5],7:[4,2],4:[5,7],5:[2,4]};this.foto.drehung=R[this.foto.drehung||1][n];this.rufe.geaendert(this.foto);this.panel()};
     const spiegel=()=>{const R={1:2,2:1,3:4,4:3,5:6,6:5,7:8,8:7};this.foto.drehung=R[this.foto.drehung||1];this.rufe.geaendert(this.foto);this.panel()};
-    return [this.kopf('Zuschnitt',()=>{this.s.crop=null;this.verh='frei';this.beschneide()}),this.reihe(this.waehl([['frei','Frei'],['original','Wie Original'],['1:1','1 : 1'],['3:2','3 : 2'],['4:3','4 : 3'],['5:4','5 : 4'],['16:9','16 : 9']],this.verh,v=>{this.verh=v;if(this.bereit) this.setzeVerhaeltnis()},'Seitenverhältnis'),this.knopf('Hochformat',()=>{this.hoch=!this.hoch;this.panel();if(this.bereit) this.setzeVerhaeltnis()},{an:!!this.hoch})),
+    return [...this.ruhend('crop','Der Zuschnitt'),this.kopf('Zuschnitt',()=>{this.s.crop=null;this.verh='frei';this.beschneide()}),this.reihe(this.waehl([['frei','Frei'],['original','Wie Original'],['1:1','1 : 1'],['3:2','3 : 2'],['4:3','4 : 3'],['5:4','5 : 4'],['16:9','16 : 9']],this.verh,v=>{this.verh=v;if(this.bereit) this.setzeVerhaeltnis()},'Seitenverhältnis'),this.knopf('Hochformat',()=>{this.hoch=!this.hoch;this.panel();if(this.bereit) this.setzeVerhaeltnis()},{an:!!this.hoch})),
       this.schieber('Gerade ausrichten',-(this.s.crop?.w||0),-45,45,.1,0,v=>{if(this.bereit) this.winkel(-v)},{fertig:()=>this.winkelAb=null}),this.reihe(this.knopf('Links drehen',()=>dreh(1)),this.knopf('Rechts drehen',()=>dreh(0)),this.knopf('Spiegeln',spiegel)),
       this.kopf('Gerade Linien',()=>{this.s.form=null;this.beschneide()}),el('p',{className:'klein',textContent:'Richtet schiefe Hauswände auf und begradigt gewölbte Linien. Leere Ecken schneidet die App weg.'}),
       this.reihe(this.knopf('Senkrechte aufrichten',()=>this.richteAuf('senkrecht')),this.knopf('Senkrecht und waagerecht',()=>this.richteAuf('voll')),this.knopf('Raster',()=>{this.gitter=!this.gitter;this.panel()},{an:!!this.gitter})),
@@ -614,7 +619,7 @@ export class Labor{
   }
   p_allerlei(){
     const a=aktiv(this.s),bau={puzzle:neuesPuzzle,marke:neueMarke,karte:neueKarte,streifen:neuerStreifen,plakat:neuesPlakat,zeitung:neueZeitung,zeichnung:neueZeichnung,steckbrief:neuerSteckbrief,comic:neuerComic,...Object.fromEntries(Object.entries(EXTRA).map(([k,x])=>[k,x.neu]))},nimm=k=>{this.s.effekt=k||'ohne';if(k) this.s[k]??=bau[k]();this.teil=-1;this.fest();this.panel()};
-    const r=[this.kopf('Allerlei'),this.reihe(this.knopf('Ohne',()=>nimm(null),{an:!a})),...Object.entries(GRUPPEN).flatMap(([t,l])=>[el('p',{className:'klein gruppe',textContent:t}),this.reihe(...l.map(k=>this.knopf(EFFEKTE[k],()=>nimm(k),{an:a===k})))])];
+    const r=[...(a?this.ruhend('effekt','Der Effekt'):[]),this.kopf('Allerlei'),this.reihe(this.knopf('Ohne',()=>nimm(null),{an:!a})),...Object.entries(GRUPPEN).flatMap(([t,l])=>[el('p',{className:'klein gruppe',textContent:t}),this.reihe(...l.map(k=>this.knopf(EFFEKTE[k],()=>nimm(k),{an:a===k})))])];
     if(!a) return [...r,el('p',{className:'klein',textContent:'Macht aus deinem fertigen Foto etwas Neues. Dein Foto und deine Bearbeitung bleiben dabei erhalten.'}),...this.altersregler()];
     return [...r,this.kopf(EFFEKTE[a],()=>{this.s[a]=bau[a]();this.teil=-1}),...(EXTRA[a]?this.a_extra(a):this['a_'+a]()),...this.altersregler()];
   }
@@ -682,7 +687,7 @@ export class Labor{
   async ladeAblage(ab){if(!this.bilder.has(ab.id)) await this.rufe.ladeBild(ab.id)}
   a_puzzle(){
     const P=this.s.puzzle,r=[];
-    const G=this.bereit?geometrie(this.s.crop,this.w.w,this.w.h,this.foto.drehung):null,T=G?puzzleteile(P,G.w,G.h):null,l=P.lose.find(t=>t.i===this.teil);
+    const G=this.bereit?geometrie(this.sw.crop,this.w.w,this.w.h,this.foto.drehung):null,T=G?puzzleteile(P,G.w,G.h):null,l=P.lose.find(t=>t.i===this.teil);
     const zahl=el('p',{className:'klein',textContent:T?`${T.l.length} Teile (${T.c} × ${T.r})${P.lose.length?`, ${P.lose.length} herausgenommen`:''}.`:''});
     r.push(el('p',{className:'klein',textContent:'Zieh ein Teil im Bild heraus und leg es ab, wo du willst. Nah an seinem Platz rastet es wieder ein.'}),
       this.schieber('Anzahl der Teile',P.teile,6,500,1,48,v=>{if(v===P.teile) return;P.teile=Math.round(v);P.lose=[];this.teil=-1;if(G){const t=puzzleteile(P,G.w,G.h);zahl.textContent=`${t.l.length} Teile (${t.c} × ${t.r}).`}},{fertig:()=>this.panel()}),zahl);
@@ -703,7 +708,7 @@ export class Labor{
   }
   p_rahmen(){
     const R=this.s.rahmen,setz=a=>{this.s.rahmen=a?{...neuerRahmen(a),...(R?{text:R.text,farbe:R.farbe,saat:R.saat,nadel:R.nadel,nadelfarbe:R.nadelfarbe}:{})}:null;this.fest();this.panel()};
-    const r=[this.kopf('Rahmen'),this.reihe(this.knopf('Ohne',()=>setz(null),{an:!R}),...Object.entries(RAHMEN).map(([k,[t]])=>this.knopf(t,()=>setz(k),{an:R?.art===k})))];
+    const r=[...this.ruhend('rahmen','Der Rahmen'),this.kopf('Rahmen'),this.reihe(this.knopf('Ohne',()=>setz(null),{an:!R}),...Object.entries(RAHMEN).map(([k,[t]])=>this.knopf(t,()=>setz(k),{an:R?.art===k})))];
     if(!R) return [...r,el('p',{className:'klein',textContent:'Macht aus dem Foto einen Papierabzug, auf Wunsch alt, gerissen oder mit hochgebogenen Ecken.'})];
     r.push(el('p',{className:'klein',textContent:'Zieh an den weißen Winkeln nach innen, um eine Ecke anzuheben. Die Winkel sind nur zum Anfassen da und nicht im fertigen Bild. Den Rahmen siehst du hier, in der Übersicht und im Export.'}),...this.rahmenregler(R));
     return r;
