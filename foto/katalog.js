@@ -14,9 +14,9 @@ onmessage=async({data:{f,namen}})=>{try{
   const jede=new Map(bild);for(const [id,r] of meister){const o=bild.get(r.m);if(!o) continue;const k={id,sterne:r.r||0,flagge:Math.sign(r.p||0),farbe:r.c||'',xmp:'',in:[]};o.kopien.push(k);jede.set(id,k)}
   const G=new Map();try{for(const r of zeilen('select * from AgLibraryCollection')) G.set(r.id_local,{name:r.name,art:String(r.creationId||''),oben:r.parent,nur:+r.systemOnly>0})}catch(e){console.warn(e)}
   const weg=k=>{const l=[];for(let g=G.get(k),n=0;g&&n<9;g=G.get(g.oben),n++) if(g.name) l.unshift(g.name);return l.join(' / ')},S=new Map();
-  for(const [k,g] of G) if(g.name&&!g.nur&&!/group|smart/i.test(g.art)) S.set(k,{name:weg(k),n:0});const kluge=[...G.values()].filter(g=>/smart/i.test(g.art)&&!g.nur).length;
+  for(const [k,g] of G) if(g.name&&!g.nur&&!/group|smart/i.test(g.art)) S.set(k,{name:weg(k),n:0});const kluge=new Map();for(const [k,g] of G) if(g.name&&/smart/i.test(g.art)&&!g.nur) kluge.set(k,{id:k,name:weg(k),lua:''});if(kluge.size) try{for(const r of zeilen("select collection c, content t from AgLibraryCollectionContent where owningModule='ag.library.smart_collection'")){const s=kluge.get(r.c);if(s) s.lua=typeof r.t==='string'?r.t:r.t?new TextDecoder().decode(r.t):''}}catch(e){console.warn(e)}
   try{for(const r of zeilen('select collection c, image i from AgLibraryCollectionImage')){const s=S.get(r.c);if(!s) continue;s.n++;const b=jede.get(r.i);if(b&&!b.in.includes(r.c)) b.in.push(r.c)}}catch(e){console.warn(e)}
   let n=0;const st=(()=>{try{return db.prepare('select xmp from Adobe_AdditionalMetadata where image=?')}catch(e){console.warn(e);return null}})();
   if(st) for(const b of jede.values()){st.bind([b.id]);if(st.step()) b.xmp=await text(st.get()[0]);st.reset();if(++n%100===0) postMessage({t:n/jede.size})}
-  postMessage({r:{fotos:[...bild.values()],sammlungen:[...S].map(([id,s])=>({id,...s})),kopien,alle,kluge}});
+  postMessage({r:{fotos:[...bild.values()],sammlungen:[...S].map(([id,s])=>({id,...s})),kopien,alle,kluge:[...kluge.values()]}});
 }catch(e){postMessage({fehler:e.message})}};

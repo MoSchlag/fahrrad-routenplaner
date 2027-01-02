@@ -1,7 +1,9 @@
 // Filter für Ebenen: weich, scharf, Bewegung, Mosaik, Rauschen. e.filter, Längen als Anteil der Bildbreite.
-export const FILTER={weich:['Weichzeichnen',0,8,.02],scharf:['Scharfzeichnen',0,300,1],laenge:['Bewegungsunschärfe',0,15,.05],mosaik:['Mosaik',0,15,.05],rausch:['Rauschen',0,100,1]};
-export const hatFilter=e=>!!e.filter&&['weich','scharf','laenge','mosaik','rausch'].some(k=>e.filter[k]>0);
-export const filterRand=e=>hatFilter(e)?(e.filter.weich||0)*2.6+(e.filter.laenge||0)/2+(e.filter.mosaik||0):0;
+export const FILTER={weich:['Weichzeichnen',0,8,.02],scharf:['Scharfzeichnen',0,300,1],laenge:['Bewegungsunschärfe',0,15,.05],mosaik:['Mosaik',0,15,.05],rausch:['Rauschen',0,100,1],kasten:['Gleichmäßig weich',0,8,.02],dreh:['Drehunschärfe',0,60,.5],hochpass:['Hochpass',0,5,.01],praeg:['Prägung',0,2,.01]};
+const REIHE=['weich','kasten','laenge','dreh','mosaik','scharf','hochpass','praeg','rausch'];
+export const istUnscharf=f=>!!f&&['weich','kasten','laenge','dreh'].some(k=>f[k]>0);
+export const hatFilter=e=>!!e.filter&&REIHE.some(k=>e.filter[k]>0);
+export const filterRand=e=>hatFilter(e)?(e.filter.weich||0)*2.6+(e.filter.laenge||0)/2+(e.filter.mosaik||0)+(e.filter.kasten||0)*1.1+(e.filter.dreh>0?.25:0):0;
 const VS=`#version 300 es
 in vec2 p;out vec2 v;void main(){v=p;gl_Position=vec4(p*2.-1.,0,1);}`,FS=`#version 300 es
 precision highp float;in vec2 v;out vec4 o;uniform sampler2D t,u;uniform int art;uniform vec2 px,r,ort;uniform float s,w;
@@ -13,6 +15,10 @@ void main(){vec4 c=texture(t,v);
  else if(art==2){vec4 b=texture(u,v);vec3 k=c.a>0.?c.rgb/c.a:vec3(0),l=b.a>0.?b.rgb/b.a:k;vec3 d=k-l;d*=step(s-1.,abs(d)*255.+.001);o=vec4(clamp(k+d*w,0.,1.)*c.a,c.a);}
  else if(art==3){vec2 z=(floor((v/px+ort)/s)+.5)*s-ort;vec4 q=vec4(0);for(int j=0;j<4;j++)for(int i=0;i<4;i++)q+=texture(t,clamp((z+(vec2(i,j)/3.-.5)*s*.8)*px,px*.5,1.-px*.5));o=q/16.;}
  else if(art==4||art==6){vec2 z=floor((v/px+ort)/s);vec3 n=vec3(norm(z));if(art==6)n=vec3(n.r,norm(z+71.7),norm(z+143.1));o=vec4(clamp(c.rgb+n*w*c.a,vec3(0),vec3(c.a)),c.a);}
+ else if(art==7){int n=int(s);vec4 q=c;for(int i=1;i<=n;i++)q+=texture(t,v+r*px*float(i))+texture(t,v-r*px*float(i));o=q/float(2*n+1);}
+ else if(art==8){vec4 q=vec4(0);float g=0.;vec2 p=v/px-ort;for(int i=0;i<96;i++){float a=(float(i)/95.-.5)*s,C=cos(a),S=sin(a);vec2 z=(ort+vec2(C*p.x-S*p.y,S*p.x+C*p.y))*px;if(z==clamp(z,0.,1.)){q+=texture(t,z);g+=1.;}}o=g>0.?q/g:c;}
+ else if(art==9){vec3 k=c.a>0.?c.rgb/c.a:vec3(0);o=vec4(clamp(k-texture(u,v).rgb+.502,0.,1.)*c.a,c.a);}
+ else if(art==10){vec4 a=texture(t,v+r*px),b=texture(t,v-r*px);vec3 d=(a.a>0.?a.rgb/a.a:vec3(0))-(b.a>0.?b.rgb/b.a:vec3(0));o=vec4(clamp(d*w+.502,0.,1.)*c.a,c.a);}
  else{vec4 b=texture(u,v);float a=b.a;o=c.a>0.?vec4(c.rgb/c.a*a,a):vec4(0);}}`; // 5: Farbe aus t, Deckung aus u
 let G;
 function bau(){
@@ -24,8 +30,8 @@ function bau(){
 const leinen=(w,h)=>{const c=document.createElement('canvas');c.width=Math.max(1,w);c.height=Math.max(1,h);return c};
 function textur(i,q,w,h){const {g,T}=G;g.activeTexture(g.TEXTURE0+(i===3?1:0));if(!T[i]){T[i]=g.createTexture();g.bindTexture(g.TEXTURE_2D,T[i]);for(const [k,v] of [[g.TEXTURE_WRAP_S,g.CLAMP_TO_EDGE],[g.TEXTURE_WRAP_T,g.CLAMP_TO_EDGE],[g.TEXTURE_MIN_FILTER,g.LINEAR],[g.TEXTURE_MAG_FILTER,g.LINEAR]]) g.texParameteri(g.TEXTURE_2D,k,v)}g.bindTexture(g.TEXTURE_2D,T[i]);q?g.texImage2D(g.TEXTURE_2D,0,g.RGBA,g.RGBA,g.UNSIGNED_BYTE,q):g.texImage2D(g.TEXTURE_2D,0,g.RGBA,w,h,0,g.RGBA,g.UNSIGNED_BYTE,null)}
 // einen Rechengang in Kacheln mit Überstand ausführen; zwei: zweites Bild gleicher Größe
-function gang(q,schritte,rand,zwei){
-  if(!G||G.g.isContextLost()) G=bau();const {c,g,u}=G,K=2048,Z=leinen(q.width,q.height),z=Z.getContext('2d');
+function gang(q,schritte,rand,zwei,K=2048){
+  if(!G||G.g.isContextLost()) G=bau();const {c,g,u}=G,Z=leinen(q.width,q.height),z=Z.getContext('2d');
   for(let y=0;y<q.height;y+=K)for(let x=0;x<q.width;x+=K){const l=Math.max(0,x-rand),o=Math.max(0,y-rand),w=Math.min(q.width,x+K+rand)-l,h=Math.min(q.height,y+K+rand)-o,t=leinen(w,h);t.getContext('2d').drawImage(q,-l,-o);if(c.width!==w||c.height!==h){c.width=w;c.height=h}g.viewport(0,0,w,h);
     textur(0,t);if(zwei){const b=leinen(w,h);b.getContext('2d').drawImage(zwei,-l,-o);textur(3,b);g.uniform1i(u('u'),1);b.width=1}g.uniform1i(u('t'),0);
     schritte.forEach((s,i)=>{const letzt=i===schritte.length-1;if(letzt) g.bindFramebuffer(g.FRAMEBUFFER,null);else{const n=1+i%2;textur(n,null,w,h);G.F[n]??=g.createFramebuffer();g.bindFramebuffer(g.FRAMEBUFFER,G.F[n]);g.framebufferTexture2D(g.FRAMEBUFFER,g.COLOR_ATTACHMENT0,g.TEXTURE_2D,G.T[n],0)}
@@ -39,16 +45,22 @@ function gross(q,w,h){if(q.width===w&&q.height===h) return q;const c=leinen(w,h)
 const weich=(q,s)=>{if(s<.25) return q;const z=Math.min(1,9/s);return gross(gang(verkleinert(q,z),gauss(s*z),Math.ceil(s*z*2.6)+2),q.width,q.height)};
 const zug=(q,l,a)=>{const z=Math.min(1,90/l);return gross(gang(verkleinert(q,z),[{art:1,r:[Math.cos(a)*l*z,Math.sin(a)*l*z]}],Math.ceil(l*z/2)+2),q.width,q.height)};
 // q: Leinwand. voll: Einstellungsebene, der Umriss bleibt wie er ist. ohne: Motiv, das nicht in die Unschärfe laufen soll. ort: Ursprung des Fotos auf q
-const REIHE=['weich','laenge','mosaik','scharf','rausch'];
 export const schaerfeR=(f,B)=>f.radius>0?f.radius*B:Math.max(.6,B/2400);
 export const RAUSCHEN=.245; // Streuung bei voller Stärke, als Anteil des Tonumfangs
 // q: Leinwand. voll: Einstellungsebene, der Umriss bleibt wie er ist. ohne: Motiv, das nicht in die Unschärfe laufen soll. ort: Ursprung des Fotos auf q
 // f.folge: andere Reihenfolge, zum Beispiel aus Photoshop. Radien, Winkel und Rauschen sind an Photoshops eigenen Ergebnissen geeicht
-export function filtere(q,f,B,{voll=false,ohne=null,ort=[0,0]}={}){
+export function filtere(q,f,B,{voll=false,ohne=null,ort=[0,0],H=q.height,maske=null}={}){
   let c=q,frei=ohne;const o=[-ort[0],ort[1]],tu={
     unscharf(r){if(frei){const t=leinen(q.width,q.height),x=t.getContext('2d');x.drawImage(c,0,0);x.globalCompositeOperation='destination-out';x.drawImage(frei,0,0);c=t;frei=null}c=r();if(voll) c=gang(c,[{art:5}],1,q)},
     weich(){tu.unscharf(()=>weich(c,f.weich*B))},laenge(){tu.unscharf(()=>zug(c,Math.max(1,f.laenge*B),(f.winkel||0)*Math.PI/180))},
+    kasten(){tu.unscharf(()=>{const n=f.kasten*B,z=Math.min(1,48/n),m=Math.max(1,Math.round(n*z));return gross(gang(verkleinert(c,z),[{art:7,r:[1,0],s:m},{art:7,r:[0,1],s:m}],m+2),q.width,q.height)})},
+    dreh(){tu.unscharf(()=>{const z=Math.min(1,4096/Math.max(c.width,c.height)),k=verkleinert(c,z),F=k.height/c.height;return gross(gang(k,[{art:8,s:f.dreh*Math.PI/180,ort:[(ort[0]+B/2)*F,k.height*2-(ort[1]+H/2)*F]}],0,null,4096),q.width,q.height)})},
+    hochpass(){c=gang(c,[{art:9}],1,weich(c,Math.max(.3,f.hochpass*B)))},praeg(){const d=f.praeg*B/2,a=(f.praegwinkel??135)*Math.PI/180;c=gang(c,[{art:10,r:[Math.cos(a)*d,Math.sin(a)*d],w:(f.praegkraft??100)/100}],Math.ceil(d)+2)},
     mosaik(){c=gang(c,[{art:3,s:Math.max(1,f.mosaik*B),ort:o}],Math.ceil(f.mosaik*B)+2)},scharf(){const r=schaerfeR(f,B);c=gang(c,[{art:2,w:f.scharf/100,s:1+(f.schwelle||0)}],1,weich(c,Math.sqrt(r*r+.2)))},
     rausch(){c=gang(c,[{art:f.bunt?6:4,s:Math.max(1,B/2200),w:f.rausch/100*RAUSCHEN,ort:o}],1)}};
-  for(const k of f.folge||REIHE) if(f[k]>0&&REIHE.includes(k)) tu[k]();return c;
+  for(const k of f.folge||REIHE) if(f[k]>0&&REIHE.includes(k)){const vor=c;tu[k]();const a=f.art?.[k];if(a&&(a.deck<100||a.misch)){ // Deckkraft und Mischmodus eines einzelnen Filters
+    const m=leinen(q.width,q.height),x=m.getContext('2d'),d=(a.deck??100)/100;if(a.misch){x.drawImage(vor,0,0);x.globalAlpha=d;x.globalCompositeOperation=a.misch;x.drawImage(c,0,0)}else{x.globalAlpha=1-d;x.drawImage(vor,0,0);x.globalCompositeOperation='lighter';x.globalAlpha=d;x.drawImage(c,0,0)}c=m}}
+  if(maske&&c!==q){ // wo die Maske durchsichtig ist, bleibt das ungefilterte Bild
+    const legt=(b,art)=>{const m=leinen(q.width,q.height),x=m.getContext('2d');x.drawImage(b,0,0);x.globalCompositeOperation=art;x.drawImage(maske,ort[0],ort[1],B,H);return m},m=legt(c,'destination-in'),x=m.getContext('2d');x.globalCompositeOperation='lighter';x.drawImage(legt(q,'destination-out'),0,0);c=m}
+  return c;
 }

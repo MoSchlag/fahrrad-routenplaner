@@ -4,7 +4,7 @@ import {rahme,mass} from './rahmen.js';
 import {kurve} from './entwickeln.js';
 import {entpacke} from './auswahl.js';
 import {ausBild} from './lut.js';
-import {filtere,hatFilter,filterRand} from './filter.js';
+import {istUnscharf,filtere,hatFilter,filterRand} from './filter.js';
 import {linienzug,knoten,zeichnePfad,verzerrt,verzerre,hin,FORMEN} from './formen.js';
 import {istBahn,aufBahn,kachele,stufe,satz,setze,hatFx,fxRand,wende} from './effekte.js';
 // Ebenen (Text und Bilder) über das entwickelte Foto legen. B/H: Ausgabegröße in Pixeln des Zielfelds
@@ -62,7 +62,7 @@ export function ebenenmass(x,e,bilder,B,H=B){ // Breite und Höhe einer Ebene
 }
 const lage=(x,e,B,H)=>{if(istVoll(e)) x.translate(B/2,H/2);else{x.translate(e.x*B,e.y*H);x.rotate((e.w||0)*Math.PI/180)}};
 // Smart Object: eigene kleine Ebenenliste in s.smart, die beliebig viele Ebenen gemeinsam zeigen
-export function bilderVon(E,smart,tief=0){return E.flatMap(e=>[e.art==='bild'&&e.id,e.maske?.bild,e.fx?.muster?.bild,e.muster?.bild,e.werte?.lut?.bild,...(e.smart&&smart?.[e.smart]&&tief<6?bilderVon(smart[e.smart].ebenen,smart,tief+1):[])]).filter(Boolean)}
+export function bilderVon(E,smart,tief=0){return E.flatMap(e=>[e.art==='bild'&&e.id,e.maske?.bild,e.fx?.muster?.bild,e.muster?.bild,e.werte?.lut?.bild,e.filter?.maske?.bild,...(e.smart&&smart?.[e.smart]&&tief<6?bilderVon(smart[e.smart].ebenen,smart,tief+1):[])]).filter(Boolean)}
 export function raeumeSmart(s){if(!s.smart) return;const da=new Set(),geh=E=>{for(const e of E) if(e.smart&&!da.has(e.smart)&&s.smart[e.smart]){da.add(e.smart);geh(s.smart[e.smart].ebenen)}};geh(s.ebenen);for(const k in s.smart) if(!da.has(k)) delete s.smart[k];if(!da.size) s.smart=null}
 const smarte=new Map();let zaehler=0,tiefe=0;
 function smartbild(e,s,bilder,w){
@@ -150,9 +150,9 @@ function fxTeile(x,e,oben,s,bilder,B,H,mit){ // mit: Mitglieder, wenn e eine Gru
 }
 const legeTeil=(x,c,l,o,deck,misch)=>{x.save();x.setTransform(1,0,0,1,0,0);x.globalAlpha=deck;x.globalCompositeOperation=misch||'source-over';x.drawImage(c,l,o);x.restore()};
 // Filter auf eine fertige Zwischenfläche anwenden
-function gefiltert(y,e,B,H,mehr){if(!hatFilter(e)) return;const t=y.getTransform(),c=filtere(y.canvas,e.filter,B,{ort:[t.e,t.f],...mehr});if(c===y.canvas) return;y.save();y.setTransform(1,0,0,1,0,0);y.globalAlpha=1;y.globalCompositeOperation='copy';y.drawImage(c,0,0);y.restore()}
+function gefiltert(y,e,B,H,mehr,bilder){if(!hatFilter(e)) return;const t=y.getTransform(),c=filtere(y.canvas,e.filter,B,{ort:[t.e,t.f],H,maske:e.filter.maske?bilder?.get(e.filter.maske.bild):null,...mehr});if(c===y.canvas) return;y.save();y.setTransform(1,0,0,1,0,0);y.globalAlpha=1;y.globalCompositeOperation='copy';y.drawImage(c,0,0);y.restore()}
 // Unschärfe nur im Hintergrund braucht das freigestellte Motiv, sonst läuft es als Saum hinein
-export const brauchtFrei=s=>hatHinter(s)&&s.ebenen.some(e=>e.hinter&&!e.aus&&e.art==='farbe'&&(e.filter?.weich>0||e.filter?.laenge>0));
+export const brauchtFrei=s=>hatHinter(s)&&s.ebenen.some(e=>e.hinter&&!e.aus&&e.art==='farbe'&&istUnscharf(e.filter));
 // teil: 'hinten' nur Ebenen hinter dem Motiv, 'vorn' nur die davor
 // frei: Leinwand in der Größe von x mit dem freigestellten Motiv, nur bei brauchtFrei nötig
 export function legeEbenen(x,s,bilder,B,H,teil,frei){
@@ -164,12 +164,12 @@ export function legeEbenen(x,s,bilder,B,H,teil,frei){
     const g=e.in&&gruppe.get(e.in);if(g&&hatFx(g)){const mit=[];let j=i;while(E[j]?.in===e.in) mit.push(E[j++]);i=j-1;const da=mit.filter((k,n)=>!teil||(teil==='hinten')===!!(mit.slice(0,n+1).findLast(q=>!q.schnitt)?.hinter&&s.motiv));if(g.aus||!da.some(k=>!k.aus)) continue;
       const T=fxTeile(x,g,[],s,bilder,B,H,da);if(T){for(const u of T.unten) legeTeil(x,u.c,T.l,T.o,u.deck*(g.deck??100)/100,u.misch);legeTeil(x,T.mitte,T.l,T.o,(g.deck??100)/100)}continue}
     const oben=[];let j=i+1;while(e.art!=='farbe'&&E[j]?.schnitt&&E[j].art!=='gruppe'&&E[j].in===e.in) oben.push(E[j++]);i=j-1;if(!an(e)) continue;const o=oben.filter(k=>!k.aus);
-    if(e.art==='farbe'){const y=zwischen(x,0);faerbe(x.canvas,y.canvas,e.werte,bilder);gefiltert(y,e,B,H,{voll:true,ohne:e.hinter?frei:null});if(hatMaske(e)) maskiere(y,e,bilder,B,H);lege(x,y.canvas,deck(e),e.misch);continue}
+    if(e.art==='farbe'){const y=zwischen(x,0);faerbe(x.canvas,y.canvas,e.werte,bilder);gefiltert(y,e,B,H,{voll:true,ohne:e.hinter?frei:null},bilder);if(hatMaske(e)) maskiere(y,e,bilder,B,H);lege(x,y.canvas,deck(e),e.misch);continue}
     if(hatFx(e)){const T=fxTeile(x,e,o,s,bilder,B,H);if(T){for(const u of T.unten) legeTeil(x,u.c,T.l,T.o,u.deck*deck(e),u.misch);legeTeil(x,T.mitte,T.l,T.o,deck(e),e.misch)}continue}
     if(!o.length&&!hatMaske(e)&&!hatFilter(e)&&!(e.art==='pinsel'&&e.striche?.length)){x.save();x.globalAlpha=deck(e);x.globalCompositeOperation=e.misch||'source-over';inhalt(x,e,s,bilder,B,H);x.restore();continue}
-    const y=zwischen(x,0);inhalt(y,e,s,bilder,B,H);gefiltert(y,e,B,H);if(hatMaske(e)) maskiere(y,e,bilder,B,H);
+    const y=zwischen(x,0);inhalt(y,e,s,bilder,B,H);gefiltert(y,e,B,H,null,bilder);if(hatMaske(e)) maskiere(y,e,bilder,B,H);
     if(o.length){const form=zwischen(x,1);lege(form,y.canvas,1);deckend(y.canvas,zwischen(x,2));
-      for(const k of o){const z=zwischen(x,2);if(k.art!=='farbe'&&hatFx(k)){tiefe++;try{legeEbenen(z,{ebenen:[{...k,schnitt:false,deck:100,misch:null,in:null}],smart:s.smart},bilder,B,H)}finally{tiefe--}}else{if(k.art==='farbe') faerbe(y.canvas,z.canvas,k.werte,bilder);else inhalt(z,k,s,bilder,B,H);gefiltert(z,k,B,H,{voll:k.art==='farbe'});if(hatMaske(k)) maskiere(z,k,bilder,B,H)}lege(y,z.canvas,(k.deck??100)/100,k.misch)}
+      for(const k of o){const z=zwischen(x,2);if(k.art!=='farbe'&&hatFx(k)){tiefe++;try{legeEbenen(z,{ebenen:[{...k,schnitt:false,deck:100,misch:null,in:null}],smart:s.smart},bilder,B,H)}finally{tiefe--}}else{if(k.art==='farbe') faerbe(y.canvas,z.canvas,k.werte,bilder);else inhalt(z,k,s,bilder,B,H);gefiltert(z,k,B,H,{voll:k.art==='farbe'},bilder);if(hatMaske(k)) maskiere(z,k,bilder,B,H)}lege(y,z.canvas,(k.deck??100)/100,k.misch)}
       lege(y,form.canvas,1,'destination-in')}
     lege(x,y.canvas,deck(e),e.misch);
   }
@@ -199,14 +199,14 @@ export async function zerlege(x,s,bilder,B,H,teil,nimm,hilfe,frei){
     if(e.art==='flaeche'&&!hatFilter(e)) return gib(e,null,{...mehr,bloecke:bl}); // Füllebenen rechnet Photoshop selbst
     const c=leinen(),y=c.getContext('2d');let maske;if(e.maske&&verzerrt(e)&&!hatFilter(e)&&hilfe.alsSmart(e)){ // die Maske bleibt auch bei Verformung eine eigene Maske
       maske=leinen();const t=maske.getContext('2d'),[b,h]=ebenenmass(x,e,bilder,B,H),z=Math.min(1,3000/Math.max(b,h)),q=neueFlaeche(Math.ceil(b*z),Math.ceil(h*z)),r=q.getContext('2d');if(e.spiegel){r.translate(q.width,0);r.scale(-1,1)}r.drawImage(masken_(e,b,h,bilder),0,0,q.width,q.height);t.save();lage(t,e,B,H);verzerre(t,q,e,b,h);t.restore();delete p.maske}
-    inhalt(y,p,s,bilder,B,H);if(hatFilter(e)) hilfe.merkeUngefiltert(c);gefiltert(y,e,B,H);await gib(e,c,{...mehr,bloecke:bl,...(maske?{maske}:{})})};
-  const farbe=async(e,von,mehr)=>{const w=e.werte||{},nurKurve=!hatFilter(e)&&w.kurven&&!Object.keys(EINSTELLUNG).some(k=>w[k]);if(nurKurve&&!w.matrix&&!w.selektiv&&!w.lut) return gib(e,null,{...mehr,kurven:w.kurven});if(hilfe&&!hatFilter(e)){const S=alsSchritte(w);if(S.length<2||(e.deck??100)===100&&!e.misch){for(const q of S.length?S:[{kurven:neueKurven()}]) await gib(e,null,q.kurven?{...mehr,kurven:q.kurven}:{...mehr,bloecke:hilfe.schritt(q)});return}}const c=leinen();faerbe(von,c,w,bilder);gefiltert(c.getContext('2d'),e,B,H,{voll:true,ohne:e.hinter?frei:null});await gib(e,c,mehr)};
+    inhalt(y,p,s,bilder,B,H);if(hatFilter(e)) hilfe.merkeUngefiltert(c,e);gefiltert(y,e,B,H,null,bilder);await gib(e,c,{...mehr,bloecke:bl,...(maske?{maske}:{})})};
+  const farbe=async(e,von,mehr)=>{const w=e.werte||{},nurKurve=!hatFilter(e)&&w.kurven&&!Object.keys(EINSTELLUNG).some(k=>w[k]);if(nurKurve&&!w.matrix&&!w.selektiv&&!w.lut) return gib(e,null,{...mehr,kurven:w.kurven});if(hilfe&&!hatFilter(e)){const S=alsSchritte(w);if(S.length<2||(e.deck??100)===100&&!e.misch){for(const q of S.length?S:[{kurven:neueKurven()}]) await gib(e,null,q.kurven?{...mehr,kurven:q.kurven}:{...mehr,bloecke:hilfe.schritt(q)});return}}const c=leinen();faerbe(von,c,w,bilder);gefiltert(c.getContext('2d'),e,B,H,{voll:true,ohne:e.hinter?frei:null},bilder);await gib(e,c,mehr)};
   for(let i=0;i<E.length;i++){const e=E[i];
     if(e.art==='gruppe'){if(offen.has(e.id)) await nimm({name:ebenenname(e),teiler:1,deck:(e.deck??100)/100,aus:e.aus,bloecke:hatFx(e)&&hilfe?hilfe.gruppe(e,B):[]});if(hatFx(e)) legeEbenen(x,{...s,ebenen:[...E.filter(k=>k.in===e.id),e]},bilder,B,H,teil,frei);continue}
     const oben=[];let j=i+1;while(e.art!=='farbe'&&E[j]?.schnitt&&E[j].art!=='gruppe'&&E[j].in===e.in) oben.push(E[j++]);i=j-1;if(!dran(e)) continue;
     if(e.in&&!offen.has(e.in)){offen.add(e.in);await nimm({name:'</Layer group>',teiler:3})}
     if(e.art!=='farbe'&&hatFx(e)&&!hilfe){const T=fxTeile(x,e,oben.filter(k=>!k.aus),s,bilder,B,H),b={...e};delete b.maske;if(T){const voll=q=>{const c=leinen();c.getContext('2d').drawImage(q,T.l,T.o);return c};for(const u of T.unten) await gib(b,voll(u.c),{zusatz:u.name,deck:u.deck*(e.deck??100)/100,misch:u.misch});await gib(b,voll(T.mitte))}legeEbenen(x,{...s,ebenen:[...G,e,...oben]},bilder,B,H,teil,frei);continue}
-    if(e.art==='farbe') await farbe(e,x.canvas);else if(hilfe) await ganz(e);else if(e.art==='vektor'&&!hatFilter(e)&&e.fuell&&!e.rand&&!e.schatten&&!verzerrt(e)) await gib(e,null,{form:{farbe:e.farbe,teile:imFoto(e,B,H)}});else{const c=leinen();inhalt(c.getContext('2d'),e,s,bilder,B,H);gefiltert(c.getContext('2d'),e,B,H);await gib(e,c)}
+    if(e.art==='farbe') await farbe(e,x.canvas);else if(hilfe) await ganz(e);else if(e.art==='vektor'&&!hatFilter(e)&&e.fuell&&!e.rand&&!e.schatten&&!verzerrt(e)) await gib(e,null,{form:{farbe:e.farbe,teile:imFoto(e,B,H)}});else{const c=leinen();inhalt(c.getContext('2d'),e,s,bilder,B,H);gefiltert(c.getContext('2d'),e,B,H,null,bilder);await gib(e,c)}
     for(const [n,k] of oben.entries()){if(k.art!=='farbe'&&hilfe){await ganz(k,{schnitt:true});continue}if(k.art!=='farbe'){const c=leinen(),f=hatFx(k);if(f) legeEbenen(c.getContext('2d'),{ebenen:[{...k,schnitt:false,deck:100,misch:null,in:null,aus:false}],smart:s.smart},bilder,B,H);else inhalt(c.getContext('2d'),k,s,bilder,B,H);await gib(f?{...k,maske:null}:k,c,{schnitt:true});continue}
       const u=leinen(),b={...e,deck:100,aus:false};delete b.in;delete b.misch;delete b.fx;delete b.fuellung;legeEbenen(u.getContext('2d'),{smart:s.smart,ebenen:[b,...oben.slice(0,n).map(({in:_,...q})=>q)]},bilder,B,H);deckend(u,leinen().getContext('2d'));await farbe(k,u,{schnitt:true});u.width=u.height=1}
     if(!(e.in&&hatFx(G.find(g=>g.id===e.in)||{}))) legeEbenen(x,{...s,ebenen:[...G,e,...oben]},bilder,B,H,teil,frei);

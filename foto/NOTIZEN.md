@@ -113,7 +113,7 @@ Diese Datei hält fest, was besprochen und gebaut wurde. Sie ist öffentlich, de
 - Weich, scharf, Bewegung, Mosaik, Rauschen als `e.filter` an jeder Ebene, Längen als Anteil der Bildbreite. An einer Einstellungsebene wirken sie auf alles darunter.
 - „Hintergrund unscharf“ ist eine Einstellungsebene hinter dem Motiv. Das freigestellte Motiv wird vor dem Weichzeichnen herausgenommen (`brauchtFrei`), sonst liefe es als Saum in den Hintergrund. Nicht wieder weglassen.
 - Geeicht an der öffentlichen Testdatei `smart-filters` von ag-psd, in der Photoshops ungefiltertes und gefiltertes Bild liegen: Radius = Streuung, Mosaik am Ursprung des Fotos ausgerichtet, Bewegung = Abstand + 1 Pixel, Rauschen = Stärke mal Tonumfang. Nicht nach Gefühl ändern.
-- Smartfilter: Gaußscher Weichzeichner, Bewegungsunschärfe, Unscharf maskieren, Mosaik, Rauschen hinzufügen, in beide Richtungen. Andere Filter, Filter mit Maske, Deckkraft oder Mischmodus: die Ebene bleibt ein Bild. Die Reihenfolge (`folge`) gilt als „erster in der Liste wirkt zuerst“, das ist eine Annahme.
+- Smartfilter in beide Richtungen: Gaußscher Weichzeichner, Feld-Weichzeichnung (`kasten`), Bewegungsunschärfe, radialer Weichzeichner kreisförmig (`dreh`, Mitte des Fotos), Mosaik, Unscharf maskieren, Hochpass, Relief (`praeg`), Rauschen hinzufügen. Dazu Deckkraft und Mischmodus je Filter (`filter.art`) und die Filtermaske (`filter.maske`, Bild in Fotogröße). Masken sind nur an selbst geschriebenen Dateien geprüft. Bei anderen Filtern bleibt die Ebene ein Bild, und die App sagt es beim Öffnen. Die Reihenfolge (`folge`) gilt als „erster in der Liste wirkt zuerst“, das ist eine Annahme.
 - Nach Photoshop werden Bilder, Texte und Formen mit Filter zu Smart Objects. Einstellungsebenen mit Filter, Pinselebenen und Texte auf einer Bahn mit Filter gehen als fertiges Bild. Zu jedem Smartfilter gehören im Abschnitt „FEid“ das ungefilterte Bild und eine weiße Maske.
 
 ## Virtuelle Kopien (`app.js`)
@@ -190,10 +190,11 @@ Diese Datei hält fest, was besprochen und gebaut wurde. Sie ist öffentlich, de
 Licht, Präsenz, Kurven, Weißabgleich, Farben (HSL), Schwarzweiß, Color-Grading, Schärfe, Rauschen, Vignette, Körnung, Zuschnitt und Winkel, einfache lineare und radiale Masken, Sterne, Ablehnung, Farbmarkierung, Stichwörter, Drehung.
 
 ## Noch nicht übernommen (die App sagt es beim Foto)
-Entfernen mit KI, Perspektive, Kameraprofile/Looks, Smart-Sammlungen. Die Form von KI-Masken steht nicht in der XMP: Himmel, Motiv und Hintergrund merkt die App ausgeschaltet vor (`suche`) und sucht sie auf Knopfdruck neu. Andere KI-Masken (Objekt, Person, Teile davon) fehlen weiter. Objektivprofile werden nicht von selbst angewendet, lassen sich aber unter „Details“ nachholen.
+Entfernen mit KI, Perspektive, Kameraprofile/Looks. Die Form von KI-Masken steht nicht in der XMP: Himmel, Motiv und Hintergrund merkt die App ausgeschaltet vor (`suche`) und sucht sie auf Knopfdruck neu. Andere KI-Masken (Objekt, Person, Teile davon) fehlen weiter. Objektivprofile werden nicht von selbst angewendet, lassen sich aber unter „Details“ nachholen.
 
 ## Lightroom-Katalog, Pinselmasken, Reparaturstellen (`katalog.js`, `xmp.js`)
 - „Mehr“, „Lightroom-Katalog laden (.lrcat)“: nur lesend, mit SQLite (`vendor/sqljs`) im Worker. Übernommen werden Sammlungen, Sterne, Markierung, Farbe, Stichwörter und Einstellungen für Fotos, die schon in der Liste stehen. Selbst bearbeitete Fotos bekommen nur die Sammlungen.
+- Smart-Sammlungen kommen mit ihren Regeln mit (`lua`, `regelAus`, `klug` in `ordnung.js`), wenn die App jede Regel kennt: Sterne, Markierung, Farbe, Stichwörter, Dateiname, Ordner, Kamera, Objektiv, Aufnahmedatum, bearbeitet, virtuelle Kopie. Sonst nennt sie die Sammlung beim Laden. Lieber weglassen als falsch füllen. Nur an selbst gebauten Regeln geprüft.
 - Zugeordnet wird nach Dateiname, dann Ordnern von hinten und Aufnahmezeit; im Zweifel gar nicht.
 - Gemalte Masken werden zu Pinselstrichen, zusammengesetzte zu `art:'gruppe'` mit Bausteinen (dazu oder schneiden, Abziehen ist Schneiden mit Umkehrung). Fehlt ein Baustein (KI), fällt die ganze Maske weg und die App sagt es.
 - Radien von Lightroom gelten hier als Anteil der langen Seite (`lang`). Das und der Aufbau des Katalogs sind nur an selbst gebauten Beispielen geprüft, noch nicht an echten Dateien.
@@ -212,7 +213,7 @@ Entfernen mit KI, Perspektive, Kameraprofile/Looks, Smart-Sammlungen. Die Form v
 
 ## Ideen für später
 1. Generatives Füllen mit erfundenem Inhalt bräuchte einen fremden Dienst, an den Fotos gehen. Nicht eingebaut, erst nach ausdrücklicher Entscheidung.
-2. Photoshop: weitere Smartfilter (Feld-Weichzeichnung, Kurven als Filter), Filter mit eigener Maske oder Deckkraft.
+2. Photoshop: weitere Smartfilter (Kurven und andere Farbkorrekturen als Filter, Filtergalerie, Verflüssigen).
 Vereinbarte Reihenfolge der Ausbaupakete: Ordnen (fertig), Zeigen (fertig), bessere Masken (fertig), gerade Linien (fertig).
 
 ## Große Ordner (gewünscht: mit 1400 Hochzeitsfotos flott)

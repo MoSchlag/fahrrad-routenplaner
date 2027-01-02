@@ -56,8 +56,8 @@ function textAufBahn(x,e,B,H){ // Photoshop führt Text auf einem Pfad als Textk
 }
 function smartfilter(f,B){ // Filter der App als Smartfilter von Photoshop
   const w={r:255,g:255,b:255},s={r:0,g:0,b:0},A={weich:()=>['Gaussian Blur...','gaussian blur',{radius:px(f.weich*B)}],laenge:()=>['Motion Blur...','motion blur',{angle:Math.round(f.winkel||0),distance:px(Math.max(1,Math.round(f.laenge*B-1)))}],mosaik:()=>['Mosaic...','mosaic',{cellSize:px(Math.max(2,Math.round(f.mosaik*B)))}],
-    scharf:()=>['Unsharp Mask...','unsharp mask',{amount:f.scharf/100,radius:px(Math.max(.1,+schaerfeR(f,B).toFixed(1))),threshold:f.schwelle||0}],rausch:()=>['Add Noise...','add noise',{amount:f.rausch/100*RAUSCHEN,distribution:'gaussian',monochromatic:!f.bunt,randomSeed:1}]};
-  return {enabled:true,validAtPosition:true,maskEnabled:true,maskLinked:false,maskExtendWithWhite:true,list:(f.folge||Object.keys(A)).filter(k=>f[k]>0).map(k=>{const [name,type,filter]=A[k]();return {name,opacity:1,blendMode:'normal',enabled:true,hasOptions:true,foregroundColor:s,backgroundColor:w,type,filter}})};
+    scharf:()=>['Unsharp Mask...','unsharp mask',{amount:f.scharf/100,radius:px(Math.max(.1,+schaerfeR(f,B).toFixed(1))),threshold:f.schwelle||0}],kasten:()=>['Box Blur...','box blur',{radius:px(Math.max(1,Math.round(f.kasten*B)))}],dreh:()=>['Radial Blur...','radial blur',{amount:Math.max(1,Math.min(100,Math.round(f.dreh))),method:'spin',quality:'good'}],hochpass:()=>['High Pass...','high pass',{radius:px(Math.max(.1,+(f.hochpass*B).toFixed(1)))}],praeg:()=>['Emboss...','emboss',{angle:Math.round(f.praegwinkel??135),height:Math.max(1,Math.min(100,Math.round(f.praeg*B))),amount:Math.round(f.praegkraft??100)}],rausch:()=>['Add Noise...','add noise',{amount:f.rausch/100*RAUSCHEN,distribution:'gaussian',monochromatic:!f.bunt,randomSeed:1}]};
+  return {enabled:true,validAtPosition:true,maskEnabled:true,maskLinked:false,maskExtendWithWhite:true,list:(f.folge||['weich','kasten','laenge','dreh','mosaik','scharf','hochpass','praeg','rausch']).filter(k=>f[k]>0).map(k=>{const [name,type,filter]=A[k]();const a=f.art?.[k]||{};return {name,opacity:(a.deck??100)/100,blendMode:MISCH[a.misch]||a.misch||'normal',enabled:true,hasOptions:true,foregroundColor:s,backgroundColor:w,type,filter}})};
 }
 const H0=(A,B,H)=>A[4]?A[4]*B:H;
 const png=async(c)=>new Uint8Array(await(await new Promise(r=>c.toBlob(r,'image/png'))).arrayBuffer());
@@ -78,10 +78,11 @@ export class Angaben{
   mixer(M){const z=v=>Math.max(-200,Math.min(200,Math.round(v*100))),k=i=>({red:z(M[i*3]),green:z(M[i*3+1]),blue:z(M[i*3+2]),constant:z(M[9+i])});return this.hilfsdatei({adjustment:{type:'channel mixer',monochrome:false,red:k(0),green:k(1),blue:k(2)}}).ebene.filter(([k])=>k==='mixr')}
   alsSmart(e){const f=hatFilter(e);return (e.art==='bild'&&!e.rahmen&&(f||!!e.smart||verzerrt(e))||/^(text|vektor)$/.test(e.art)&&!(e.art==='text'&&e.teile)&&(f||verzerrt(e)&&!nurKrumm(e)))&&this.tiefe<4}
   // Zu jedem Smartfilter legt Photoshop das ungefilterte Bild und eine weiße Filtermaske ab
-  merkeUngefiltert(c){
+  merkeUngefiltert(c,e){
     if(!this.placed) return;const {width:w,height:h}=c,d=c.getContext('2d').getImageData(0,0,w,h).data,u=(...l)=>{const a=new Uint8Array(l.length*4),v=new DataView(a.buffer);l.forEach((x,i)=>v.setUint32(i*4,x));return a},
       kanal=k=>{const len=new DataView(new ArrayBuffer(h*4)),T=[];for(let y=0;y<h;y++){const z=new Uint8Array(w);if(k<0) z.fill(255);else for(let x=0,i=y*w*4+k;x<w;x++,i+=4) z[x]=d[i];const p=packbits(z);len.setUint32(y*4,p.length);T.push(p)}const D=[new Uint8Array(len.buffer),...T],n=D.reduce((s,a)=>s+a.length,0)+2;return [u(0,n),new Uint8Array([0,1]),...D]};
-    const K=[0,1,2].flatMap(k=>[u(1),...kanal(k)]);for(let i=3;i<25;i++) K.push(u(0));K.push(u(1),...kanal(3));const innen=[u(0,0,h,w,8,24),...K],n=innen.reduce((s,a)=>s+a.length,0),id=Uint8Array.from(this.placed,z=>z.charCodeAt(0)),satz=[new Uint8Array([id.length]),id,u(1),u(0,n),...innen,new Uint8Array([1]),u(0,0,h,w),...kanal(-1)],g=satz.reduce((s,a)=>s+a.length,0);
+    const fm=e.filter.maske&&this.bilder.get(e.filter.maske.bild),maske=()=>{if(!fm) return kanal(-1);const q=document.createElement('canvas');q.width=w;q.height=h;const x=q.getContext('2d');x.drawImage(fm,0,0,w,h);d.set(x.getImageData(0,0,w,h).data);q.width=1;return kanal(3)};
+    const K=[0,1,2].flatMap(k=>[u(1),...kanal(k)]);for(let i=3;i<25;i++) K.push(u(0));K.push(u(1),...kanal(3));const innen=[u(0,0,h,w,8,24),...K],n=innen.reduce((s,a)=>s+a.length,0),id=Uint8Array.from(this.placed,z=>z.charCodeAt(0)),satz=[new Uint8Array([id.length]),id,u(1),u(0,n),...innen,new Uint8Array([1]),u(0,0,h,w),...maske()],g=satz.reduce((s,a)=>s+a.length,0);
     this.ungefiltert.push(new Blob([u(0,g),...satz,new Uint8Array((4-g%4)%4)]));this.placed=null;
   }
   async inhalt(e,x,bb,hh){ // eingebettete Datei: das Originalbild, sonst eine eigene Photoshop-Datei mit den Ebenen des Smart Objects
