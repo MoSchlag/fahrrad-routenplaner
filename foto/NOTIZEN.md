@@ -45,6 +45,24 @@ Diese Datei hält fest, was besprochen und gebaut wurde. Sie ist öffentlich, de
 - „Farbe“ und „Helligkeit“ rechnen je Bildpunkt nach dem unbearbeiteten Foto. Beides kann auch jede andere Maske begrenzen.
 - Gefundene Flächen stehen als Text in den Einstellungen und gehen deshalb beim Abgleich, in der Sicherung und in der .xmp mit. Lightroom zeigt sie nicht an.
 
+- Porträt-Pinsel „Haut weicher“, „Zähne heller“, „Augen klarer“ sind gewöhnliche Pinselmasken mit vorbelegten Reglern. Dafür gibt es in Masken auch „Struktur“ (in Lightroom `LocalTexture`).
+
+## Entfernen (`entfernen.js`, `fuellen.js`)
+- Gewünscht: Störende Personen übermalen, dann sind sie weg. Zu finden unter „Retusche“: „Übermalen“, „Antippen“ oder wie bisher „Stempel“.
+- Gespeichert werden keine Bildpunkte, sondern je Zelle der Versatz zur Stelle, von der abgeschrieben wird (`entfernt`). Darum gilt das Ergebnis für jede Auflösung, für RAW, im Abgleich und in der .xmp, und alle Regler wirken danach weiter.
+- Verfahren: häufige Verschiebungen im Bild suchen, dann per kleinstem Schnitt so verteilen, dass die Nähte kaum auffallen. Ein erster Versuch mit gemittelten Bildstücken (PatchMatch) gab graue Schlieren.
+- Personen und andere erkannte Motive dienen nicht als Vorlage, sonst wuchs neben der Frau ein zweiter Haarschopf. Ausnahme: Die Stelle liegt selbst auf einer Person.
+- Grenze: Es wird nur aus dem Foto abgeschrieben, nichts erfunden. Große Flächen vor verwickeltem Hintergrund bleiben erkennbar. „Anders füllen“ probiert eine andere Lösung.
+- „Motiv versetzen“ (Ebenen) schneidet das Motiv aus, füllt die Lücke und legt es als Ebene darüber (höchstens 2200 Pixel, mit der Bearbeitung von diesem Moment).
+
+## Ebenen (`ebenen.js`)
+- Gewünscht: arbeiten wie in Photoshop. Arten: Text, Bild, Einstellung (wirkt auf alles darunter), Pinsel, Farbfläche oder Verlauf, Gruppe.
+- Jede Ebene kann eine Maske haben (malen oder Motiv freistellen). Ihre Punkte gelten im Rechteck der Ebene und wandern deshalb mit.
+- „Nur auf Ebene darunter“ ist die Schnittmaske, zum Beispiel ein Foto in einer Schrift.
+- Eine Gruppe steht direkt über ihren Mitgliedern (`in`). Ihre Deckkraft wird mit der jeder Ebene malgenommen, sie wird nicht vorher zusammengerechnet.
+- „Hinter das Motiv“ bei einer Einstellung ändert nur den Hintergrund. „Hintergrund austauschen“ legt ein Bild bildfüllend hinter das angetippte Motiv.
+- Maske und Papierrand schließen sich bei einem Bild gegenseitig aus.
+
 ## Gerade Linien (`linien.js`)
 - Unter „Zuschnitt“: Senkrechte automatisch aufrichten, auf Wunsch auch Waagerechte, dazu Regler für Kippen, Drehen, Wölbung und Größe sowie ein Raster.
 - Gerechnet wird wie bei einer echten Kamera (drehen, neigen, schief halten). Für „Senkrecht und waagerecht“ schätzt die Automatik die Brennweite mit (`form.b`).
@@ -117,7 +135,7 @@ Pinsel-, KI- und zusammengesetzte Masken, Bereichsreparatur, Objektivprofile, Pe
    Geprüfter Weg: eine kleine PHP-Datei auf dem Webserver des NAS bewahrt den verschlüsselten Stand auf, das NAS braucht dafür eine HTTPS-Adresse mit gültigem Zertifikat. Nur im Heimnetz, ohne Freigabe ins Internet. WebDAV scheidet aus, weil es Zugriffe von fremden Webseiten (CORS) ab Werk offenbar nicht erlaubt. Safari auf dem iPad zuerst mit einer Testseite prüfen. Der direkte Abgleich bleibt zusätzlich.
 2. Lightroom-Katalog (.lrcat) direkt lesen, samt Sammlungen.
 3. Pinselmasken und Bereichsreparatur aus Lightroom.
-4. Freistellen, Ebenenmasken, PSD öffnen.
+4. PSD mit Ebenen schreiben und lesen (bisher nur das Gesamtbild). Generatives Füllen mit erfundenem Inhalt bräuchte einen fremden Dienst und ist nicht eingebaut.
 5. Objektivprofile (Verzeichnung, Randabschattung und Farbsäume automatisch nach Objektiv).
 Vereinbarte Reihenfolge der Ausbaupakete: Ordnen (fertig), Zeigen (fertig), bessere Masken (fertig), gerade Linien (fertig).
 

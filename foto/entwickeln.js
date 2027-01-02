@@ -3,7 +3,7 @@ import {FARBEN,ZAHLEN,neu} from './xmp.js';
 import {planck} from './datei.js';
 import {entpacke} from './auswahl.js';
 import {form} from './linien.js';
-import {rahme,mass} from './rahmen.js';
+import {karten as wegkarten,imKleinen} from './entfernen.js';
 export const MAXMASKEN=8, MAXFLECKEN=24;
 const VS=`#version 300 es
 in vec2 p;out vec2 v;void main(){v=vec2(p.x,1.-p.y);gl_Position=vec4(p*2.-1.,0,1);}`;
@@ -16,10 +16,15 @@ uniform vec3 uWB;uniform float uEV,uKon,uLi,uTi,uWe,uSw,uTex,uKla,uDun,uDyn,uSat
 uniform float uSch,uSchR,uRau,uFRau;uniform vec4 uVig;uniform vec2 uKorn;
 uniform bool uSW;uniform vec3 uHSL[8];uniform float uGrau[8];uniform vec3 uTonS,uTonM,uTonL;
 uniform sampler2D uMotiv;uniform float uAlt;uniform vec2 uE1,uE2,uNase;uniform bool uAltMaske;uniform int uFrei;uniform int uMZ;uniform vec3 uMA[8],uMB[8],uMC[8],uMF[8];uniform vec4 uMR[8];uniform bool uMBer;
-uniform int uFZ;uniform vec4 uFl[24],uFq[24];uniform vec3 uFg[24];
+uniform sampler2D uWegOrt,uWegTon;uniform vec2 uWegGr;uniform bool uWegAn,uMTex;uniform float uMD[8];uniform int uFZ;uniform vec4 uFl[24],uFq[24];uniform vec3 uFg[24];
 vec2 fo;float fm;vec3 fg;
 const vec3 L=vec3(.2126,.7152,.0722);
-vec3 hol(vec2 u){vec3 c=textureLod(uBild,u,uLod).rgb;return uRoh?c*c:c;}
+vec3 hol0(vec2 u){vec3 c=textureLod(uBild,u,uLod).rgb;return uRoh?c*c:c;}
+// Entferntes: jede Zelle sagt, von wo im Foto abgeschrieben wird (entfernen.js). An Nähten mischen sich bis zu vier Zellen.
+vec3 hol(vec2 u){if(!uWegAn)return hol0(u);vec4 t=texture(uWegTon,u);if(t.a<.003)return hol0(u);
+ vec2 p=u*uWegGr-.5,i=floor(p),f=p-i;vec3 s=vec3(0);float g=0.;ivec2 m=ivec2(uWegGr)-1;vec2 e=vec2(-9);vec3 ec=vec3(0);
+ for(int k=0;k<4;k++){vec2 d=vec2(k&1,k>>1);vec2 r=texelFetch(uWegOrt,clamp(ivec2(i+d),ivec2(0),m),0).xy;if(r.x>8.)continue;vec2 b=mix(1.-f,f,d);float w=b.x*b.y+1e-5;if(r!=e){e=r;ec=hol0(u+floor(r*uGr+.5)/uGr);}s+=ec*w;g+=w;}
+ return g>0.?mix(hol0(u),s/g*exp2(t.rgb),t.a):hol0(u);}
 vec3 q(vec2 u){vec3 c=hol(u);if(fm>0.)c=mix(c,hol(u+fo)*fg,fm);return c;}
 vec3 srgb(vec3 c){c=max(c,0.);return mix(c*12.92,1.055*pow(c,vec3(1./2.4))-.055,step(.0031308,c));}
 float lg(vec3 c){return log2(dot(c,L)+.002);}
@@ -64,13 +69,13 @@ void main(){
  float l0=lg(c),fd=0.;
  if(uSch>0.){float m=lg(q(u+vec2(px.x,0)*uSchR))+lg(q(u-vec2(px.x,0)*uSchR))+lg(q(u+vec2(0,px.y)*uSchR))+lg(q(u-vec2(0,px.y)*uSchR));
   float d=l0-m*.25;fd+=clamp(d,-1.,1.)*uSch*smoothstep(.01,.05,abs(d));}
- if(uTex!=0.){float m=0.;vec2 r=px*max(3.,uGr.x/900.);for(int i=0;i<8;i++){float w=float(i)*.7854;m+=lg(q(u+vec2(cos(w),sin(w))*r));}
-  fd+=clamp(l0-m*.125,-.8,.8)*uTex*.9;}
+ float td=0.;if(uTex!=0.||uMTex){float m=0.;vec2 r=px*max(3.,uGr.x/900.);for(int i=0;i<8;i++){float w=float(i)*.7854;m+=lg(q(u+vec2(cos(w),sin(w))*r));}
+  td=clamp(l0-m*.125,-.8,.8);fd+=td*uTex*.9;}
  float ev=uEV,kon=uKon,li=uLi,ti=uTi,sat=uSat,kla=uKla,dun=uDun,zeig=0.;vec3 wb=uWB;
  vec3 ur=vec3(0);if(uMBer){ur=textureLod(uBild,u,uLod+1.2).rgb;if(uRoh){ur*=ur*1.6;ur=ur*(1.+ur/2.56)/(1.+ur);}ur=srgb(ur);}
  for(int i=0;i<uMZ;i++){float w=texture(uMasken,vec3(u,float(i))).r;if(uMR[i].x!=0.)w*=bereich(uMR[i],uMF[i],ur);if(i==uZeig)zeig=w;
   ev+=uMA[i].x*w;kon+=uMA[i].y*w;li+=uMA[i].z*w;ti+=uMB[i].x*w;sat+=uMB[i].y*w;kla+=uMB[i].z*w;
-  float t=uMC[i].x*w,n=uMC[i].y*w;wb*=exp2(vec3(t*.45,-n*.35,-t*.45));dun+=uMC[i].z*w;}
+  fd+=td*uMD[i]*w*.9;float t=uMC[i].x*w,n=uMC[i].y*w;wb*=exp2(vec3(t*.45,-n*.35,-t*.45));dun+=uMC[i].z*w;}
  vec4 k=texture(uKarte,u);float b1=k.x*l0+k.y,b2=k.z*l0+k.w;
  if(dun!=0.){float d=texture(uDunst,u).r;float t=dun>0.?dun*.85*d:dun*.35;c=dun>0.?(c-t)/(1.-t*.9):mix(c,vec3(.75),-t);c=max(c,0.);}
  c*=wb*exp2(ev);
@@ -149,7 +154,7 @@ export class Werkbank{
     for(const [t,s] of [[g.VERTEX_SHADER,VS],[g.FRAGMENT_SHADER,FS]]){const x=g.createShader(t);g.shaderSource(x,s);g.compileShader(x);if(!g.getShaderParameter(x,g.COMPILE_STATUS)&&!g.isContextLost()) throw new Error(g.getShaderInfoLog(x));g.attachShader(p,x)}
     g.bindAttribLocation(p,0,'p');g.linkProgram(p); if(!g.getProgramParameter(p,g.LINK_STATUS)&&!g.isContextLost()) throw new Error(g.getProgramInfoLog(p)); g.useProgram(p);
     g.bindBuffer(g.ARRAY_BUFFER,g.createBuffer());g.bufferData(g.ARRAY_BUFFER,new Float32Array([0,0,1,0,0,1,1,1]),g.STATIC_DRAW);g.enableVertexAttribArray(0);g.vertexAttribPointer(0,2,g.FLOAT,false,0,0);
-    this.ort={};this.t={};this.maskenstand=this.kurvenstand=this.motivstand='';this.max=g.getParameter(g.MAX_TEXTURE_SIZE);
+    this.ort={};this.t={};this.maskenstand=this.kurvenstand=this.motivstand=this.wegstand='';this.max=g.getParameter(g.MAX_TEXTURE_SIZE);
   }
   u(n){return this.ort[n]??=this.g.getUniformLocation(this.p,n)}
   tex(name,i,ziel=this.g.TEXTURE_2D){const g=this.g;g.activeTexture(g.TEXTURE0+i);if(this.t[name]) g.deleteTexture(this.t[name]);const t=this.t[name]=g.createTexture();g.bindTexture(ziel,t);
@@ -163,7 +168,7 @@ export class Werkbank{
     if(roh) g.texImage2D(g.TEXTURE_2D,0,g.RGB10_A2,w,h,0,g.RGBA,g.UNSIGNED_INT_2_10_10_10_REV,q.daten);
     else g.texImage2D(g.TEXTURE_2D,0,g.SRGB8_ALPHA8,g.RGBA,g.UNSIGNED_BYTE,q);
     g.texParameteri(g.TEXTURE_2D,g.TEXTURE_MIN_FILTER,g.LINEAR_MIPMAP_LINEAR);g.generateMipmap(g.TEXTURE_2D);
-    this.karten(q); this.maskenstand=this.motivstand='';
+    this.karten(q); this.maskenstand=this.motivstand=this.wegstand='';
   }
   karten(q){
     const g=this.g, f=Math.min(1,512/Math.max(this.w,this.h)), w=Math.max(2,Math.round(this.w*f)), h=Math.max(2,Math.round(this.h*f)), n=w*h, F=new Float32Array(n*3);
@@ -172,7 +177,10 @@ export class Werkbank{
       F.set([r/z,gg/z,b/z],(y*w+x)*3)}}
     else{const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d',{willReadFrequently:true});x.imageSmoothingQuality='high';x.drawImage(q,0,0,w,h);const d=x.getImageData(0,0,w,h).data;
       const t=Float32Array.from({length:256},(_,i)=>{i/=255;return i<=.04045?i/12.92:((i+.055)/1.055)**2.4});for(let i=0;i<n;i++){F[i*3]=t[d[i*4]];F[i*3+1]=t[d[i*4+1]];F[i*3+2]=t[d[i*4+2]]}}
-    this.klein={w,h,F};
+    this.urklein={w,h,F};this.ausKlein(this.urklein);
+  }
+  ausKlein(k){ // Umgebungshelligkeit und Dunst
+    const g=this.g,{w,h,F}=this.klein=k,n=w*h;
     const I=new Float32Array(n),D=new Float32Array(n);
     for(let i=0;i<n;i++){const r=F[i*3],G=F[i*3+1],b=F[i*3+2];I[i]=Math.log2(r*.2126+G*.7152+b*.0722+.002);D[i]=Math.min(r,G,b)}
     const box=(a,r)=>{let s=a;for(const quer of [1,0]){const o=new Float32Array(n),A=quer?h:w,B=quer?w:h;for(let i=0;i<A;i++){let sum=0,z=0;const k=j=>quer?i*w+j:j*w+i;
@@ -218,11 +226,12 @@ export class Werkbank{
       this.tex('uMasken',3,g.TEXTURE_2D_ARRAY);g.pixelStorei(g.UNPACK_ALIGNMENT,1);const w=ms.length?this.mw:1,h=ms.length?this.mh:1;
       g.texImage3D(g.TEXTURE_2D_ARRAY,0,g.R8,w,h,Math.max(1,ms.length),0,g.RED,g.UNSIGNED_BYTE,null);neuE.forEach((e,i)=>g.texSubImage3D(g.TEXTURE_2D_ARRAY,0,0,0,i,w,h,1,g.RED,g.UNSIGNED_BYTE,e.d));g.pixelStorei(g.UNPACK_ALIGNMENT,4);this.maskenstand=st;
     }
-    g.uniform1i(this.u('uMZ'),ms.length);if(!ms.length) return;
+    g.uniform1i(this.u('uMZ'),ms.length);if(!ms.length){g.uniform1i(this.u('uMTex'),false);return}
     g.uniform1i(this.u('uMBer'),ms.some(m=>m.bereich));g.uniform4fv(this.u('uMR'),ms.flatMap(({bereich:b,um,art})=>!b?[0,0,0,0]:[(b.art==='hell'?1:2)*(um&&art==='alles'?-1:1),b.art==='hell'?b.a:b.tol,b.art==='hell'?b.b:0,Math.max(.01,b.s||0)]));g.uniform3fv(this.u('uMF'),ms.flatMap(m=>m.bereich?.c||[0,0,0]));
     const k=(m,n)=>(m.werte[n]||0)/100,an=m=>m.aus?0:1;
     g.uniform3fv(this.u('uMA'),ms.flatMap(m=>[(m.werte.Exposure2012||0)*an(m),k(m,'Contrast2012')*an(m),k(m,'Highlights2012')*an(m)]));
     g.uniform3fv(this.u('uMB'),ms.flatMap(m=>[k(m,'Shadows2012')*an(m),k(m,'Saturation')*an(m),k(m,'Clarity2012')*an(m)]));
+    g.uniform1i(this.u('uMTex'),ms.some(m=>m.werte.Texture&&!m.aus));g.uniform1fv(this.u('uMD'),ms.map(m=>k(m,'Texture')*an(m)));
     g.uniform3fv(this.u('uMC'),ms.flatMap(m=>[k(m,'Temperature')*an(m),k(m,'Tint')*an(m),k(m,'Dehaze')*an(m)]));
   }
   farbe(x,y){ // Farbe an einer Stelle des Originals, so wie der Farbbereich im Shader sie sieht
@@ -234,6 +243,13 @@ export class Werkbank{
   setzeMotiv(s){ // freigestelltes Motiv für Ebenen dahinter
     const g=this.g,st=s.motiv?JSON.stringify(s.motiv)+this.w+'x'+this.h:'-';if(st===this.motivstand) return;this.motivstand=st;this.tex('uMotiv',5);g.pixelStorei(g.UNPACK_ALIGNMENT,1);
     if(s.motiv) {const d=this.maskenbild(s.motiv);g.texImage2D(g.TEXTURE_2D,0,g.R8,this.mw,this.mh,0,g.RED,g.UNSIGNED_BYTE,d)}else g.texImage2D(g.TEXTURE_2D,0,g.R8,1,1,0,g.RED,g.UNSIGNED_BYTE,new Uint8Array(1));g.pixelStorei(g.UNPACK_ALIGNMENT,4);
+  }
+  setzeWeg(s){ // entfernte Dinge
+    const g=this.g,L=s.entfernt||[],st=L.length?L.map(e=>e.id).join()+this.w+'x'+this.h:'';g.uniform1i(this.u('uWegAn'),!!L.length);
+    if(st===this.wegstand&&this.t.uWegOrt) return;const war=this.wegstand;this.wegstand=st;const K=L.length?wegkarten(L):{gw:1,gh:1,ort:new Float32Array(2),ton:new Float32Array(4)};
+    this.tex('uWegOrt',6);for(const k of [g.TEXTURE_MIN_FILTER,g.TEXTURE_MAG_FILTER]) g.texParameteri(g.TEXTURE_2D,k,g.NEAREST);g.texImage2D(g.TEXTURE_2D,0,g.RG32F,K.gw,K.gh,0,g.RG,g.FLOAT,K.ort);
+    this.tex('uWegTon',7);g.texImage2D(g.TEXTURE_2D,0,g.RGBA16F,K.gw,K.gh,0,g.RGBA,g.FLOAT,K.ton);g.uniform2f(this.u('uWegGr'),K.gw,K.gh);
+    if(L.length) this.ausKlein(imKleinen(this.urklein,K));else if(war) this.ausKlein(this.urklein);
   }
   setzeFlecken(s){
     const g=this.g,f=s.flecken.slice(0,MAXFLECKEN);g.uniform1i(this.u('uFZ'),f.length);if(!f.length) return;
@@ -250,7 +266,7 @@ export class Werkbank{
   zeichne(s,{breite,hoehe,sicht={x:0,y:0,w:1,h:1},dreh=1,zeig=-1,warn=false,geo,frei=0}={}){
     const g=this.g,f=(n,v)=>g.uniform1f(this.u(n),v),G=geo||geometrie(s.crop,this.w,this.h,dreh);
     if(this.c.width!==breite||this.c.height!==hoehe){this.c.width=breite;this.c.height=hoehe}
-    g.viewport(0,0,breite,hoehe);g.useProgram(this.p);this.setzeMasken(s);this.setzeMotiv(s);g.uniform1i(this.u('uFrei'),frei);{const A=s.alter;g.uniform1f(this.u('uAlt'),A?A.wert/100:0);if(A){g.uniform2f(this.u('uE1'),...A.l);g.uniform2f(this.u('uE2'),...A.r);g.uniform2f(this.u('uNase'),...A.n);g.uniform1i(this.u('uAltMaske'),!!s.motiv)}}this.setzeFlecken(s);this.setzeKurve(s);
+    g.viewport(0,0,breite,hoehe);g.useProgram(this.p);this.setzeWeg(s);this.setzeMasken(s);this.setzeMotiv(s);g.uniform1i(this.u('uFrei'),frei);{const A=s.alter;g.uniform1f(this.u('uAlt'),A?A.wert/100:0);if(A){g.uniform2f(this.u('uE1'),...A.l);g.uniform2f(this.u('uE2'),...A.r);g.uniform2f(this.u('uNase'),...A.n);g.uniform1i(this.u('uAltMaske'),!!s.motiv)}}this.setzeFlecken(s);this.setzeKurve(s);
     g.uniformMatrix3fv(this.u('uSicht'),false,[sicht.w,0,0,0,sicht.h,0,sicht.x,sicht.y,1]);g.uniformMatrix3fv(this.u('uGeo'),false,G.m);
     const F=form(s.form,this.w,this.h);g.uniform1i(this.u('uGeformt'),!F.leer);if(!F.leer){const m=F.P;g.uniformMatrix3fv(this.u('uForm'),false,[m[0],m[3],m[6],m[1],m[4],m[7],m[2],m[5],m[8]]);g.uniform3f(this.u('uWoelb'),...F.skala,F.k)}
     g.uniform2f(this.u('uGr'),this.w,this.h);f('uLod',Math.max(0,Math.log2(G.w*sicht.w/breite)));g.uniform1i(this.u('uRoh'),this.roh);g.uniform1i(this.u('uWarn'),warn);g.uniform1i(this.u('uZeig'),zeig);
@@ -266,29 +282,3 @@ export class Werkbank{
   frei(){this.g.getExtension('WEBGL_lose_context')?.loseContext()}
 }
 export const ohneBearbeitung=s=>({...neu(),crop:s.crop,form:s.form});
-
-// Ebenen (Text und Bilder) über das entwickelte Foto legen. B/H: Ausgabegröße in Pixeln des Zielfelds
-export const MISCHEN={'source-over':'Normal',multiply:'Multiplizieren',screen:'Negativ multiplizieren',overlay:'Ineinanderkopieren','soft-light':'Weiches Licht','hard-light':'Hartes Licht',darken:'Abdunkeln',lighten:'Aufhellen','color-dodge':'Farbig abwedeln','color-burn':'Farbig nachbelichten',luminosity:'Luminanz',color:'Farbe'};
-// eingefügtes Bild mit Rand; die letzten fertigen bleiben liegen, damit Verschieben flüssig ist
-const fertige=new Map();
-function gerahmt(b,e,w){
-  const px=Math.min(b.width,2**Math.ceil(Math.log2(Math.max(64,w)))),k=JSON.stringify([e.id,px,!!e.spiegel,e.rahmen]);let c=fertige.get(k);if(c){fertige.delete(k);fertige.set(k,c);return c}
-  const q=document.createElement('canvas');q.width=Math.round(px);q.height=Math.max(1,Math.round(px*b.height/b.width));const x=q.getContext('2d');x.imageSmoothingQuality='high';if(e.spiegel){x.translate(q.width,0);x.scale(-1,1)}x.drawImage(b,0,0,q.width,q.height);
-  c=rahme(q,e.rahmen,{leer:true});fertige.set(k,c);if(fertige.size>8) fertige.delete(fertige.keys().next().value);return c;
-}
-export const hatHinter=s=>!!s.motiv&&s.ebenen.some(e=>e.hinter&&!e.aus);
-// teil: 'hinten' nur Ebenen hinter dem Motiv, 'vorn' nur die davor
-export function legeEbenen(x,s,bilder,B,H,teil){
-  for(const e of s.ebenen){
-    if(e.aus||teil&&(teil==='hinten')!==!!(e.hinter&&s.motiv)) continue; x.save();x.globalAlpha=(e.deck??100)/100;x.globalCompositeOperation=e.misch||'source-over';x.translate(e.x*B,e.y*H);x.rotate((e.w||0)*Math.PI/180);
-    if(e.art==='text'){const g=e.gr*B;x.font=`${e.fett?700:400} ${g}px ${e.schrift||'system-ui'}, sans-serif`;x.fillStyle=e.farbe||'#fff';x.textAlign='center';x.textBaseline='middle';const z=(e.text||'').split('\n');
-      if(e.schatten){x.shadowColor='rgba(0,0,0,.6)';x.shadowBlur=g*.15;x.shadowOffsetY=g*.03}
-      z.forEach((t,i)=>x.fillText(t,0,(i-(z.length-1)/2)*g*1.15))}
-    else{const b=bilder.get(e.id);if(b){const w=e.gr*B,h=w*b.height/b.width;if(e.rahmen){const m=mass(e.rahmen,w,h),g=gerahmt(b,e,w);x.drawImage(g,-m.W*m.k/2,-m.H*m.k/2,m.W*m.k,m.H*m.k)}else{x.scale(e.spiegel?-1:1,1);x.drawImage(b,-w/2,-h/2,w,h)}}}
-    x.restore();
-  }
-}
-export function ebenenmass(x,e,bilder,B){
-  if(e.art==='text'){x.save();const g=e.gr*B;x.font=`${e.fett?700:400} ${g}px ${e.schrift||'system-ui'}, sans-serif`;const z=(e.text||' ').split('\n'),w=Math.max(...z.map(t=>x.measureText(t).width));x.restore();return [w+g*.3,z.length*g*1.15]}
-  const b=bilder.get(e.id),w=e.gr*B,h=b?w*b.height/b.width:w;if(e.rahmen){const m=mass(e.rahmen,w,h);return [m.dw*m.k,m.dh*m.k]}return [w,h];
-}

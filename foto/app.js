@@ -1,6 +1,7 @@
 import {lies,schreibe,neu,ZAHLEN,WIRKUNG} from './xmp.js';
 import {TIF,RAW,istFoto,infos,vorschau,bitmap,ungedreht,rohdaten,exifBlock} from './datei.js';
-import {Werkbank,geometrie,legeEbenen,hatHinter,umkehr} from './entwickeln.js';
+import {Werkbank,geometrie,umkehr} from './entwickeln.js';
+import {legeEbenen,hatHinter} from './ebenen.js';
 import {fertige,gesamtfaktor,hatSchluss,brauchtMotiv} from './allerlei.js';
 import {Labor,$,el,kopie} from './werkzeuge.js';
 import {STILE} from './stile.js';
@@ -289,13 +290,13 @@ for(let n=1;n<=5;n++) $('#sterne').append(el('button',{textContent:'★','aria-l
 function bewertung(){ansicht.zellenstand();[...$('#sterne').children].forEach((b,i)=>b.classList.toggle('an',i<offen.sterne));$('#gut').setAttribute('aria-pressed',offen.flagge>0);$('#schlecht').setAttribute('aria-pressed',offen.flagge<0);$('#marken').replaceChildren(...markenknoepfe(offen,bewertung))}
 const flagge=n=>{offen.flagge=offen.flagge===n?0:n;geaendert(offen);bewertung()};$('#gut').onclick=()=>flagge(1);$('#schlecht').onclick=()=>flagge(-1);
 // Zuschnitt, Masken, Retusche und Ebenen gehören zum einzelnen Foto und werden nicht mitkopiert
-const OHNE=['crop','form','motiv','alter',...WIRKUNG,'masken','flecken','ebenen'];
+const OHNE=['crop','form','motiv','alter',...WIRKUNG,'masken','entfernt','flecken','ebenen'];
 function fuegeEin(f,q=ablage.s,raw=ablage.raw){const s={...kopie(q)};for(const k of OHNE) s[k]=f.settings[k];if(f.raw!==raw){s.Temperature=s.Tint=null;s.IncrementalTemperature=s.IncrementalTint=0}if(offen===f) labor.ersetze(s);else{f.settings=s;geaendert(f)}}
 const kopiere=()=>{ablage={s:kopie(offen.settings),raw:offen.raw};melde('Einstellungen kopiert.')},einfuegen=()=>ablage?fuegeEin(offen):melde('Noch nichts kopiert.');$('#kopieren').onclick=kopiere;$('#einfuegen').onclick=einfuegen;
 $('#exportknopf').onclick=()=>exportDialog([offen]);
 function waehleDatei(accept){return new Promise(r=>{const i=$('#sonstwahl');i.accept=accept;i.value='';i.onchange=()=>r(i.files[0]);i.oncancel=()=>r(null);i.click()})}
 let motivAblage=null; // zuletzt kopiertes Motiv, lässt sich in jedes Foto einsetzen
-async function motivAblegen(blob,name){const a=await blob.arrayBuffer(),id='m'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);await sp.setze('ebenen',id,a);labor.bilder.set(id,await createImageBitmap(new Blob([a])));motivAblage={id,name};await sp.setze('sonst','motivablage',motivAblage)}
+async function motivAblegen(blob,name){const a=await blob.arrayBuffer(),id='m'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);await sp.setze('ebenen',id,a);labor.bilder.set(id,await createImageBitmap(new Blob([a])));motivAblage={id,name};await sp.setze('sonst','motivablage',motivAblage);return id}
 async function bildEbene(){const d=await waehleDatei('image/*');if(!d) return null;try{const a=await d.arrayBuffer(),b=await createImageBitmap(new Blob([a],{type:d.type})),id='e'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);await sp.setze('ebenen',id,a);labor.bilder.set(id,b);return {id,name:d.name}}catch(e){fehler('Dieses Bild lässt sich nicht einfügen.',e);return null}}
 function info(f,{el,knopf,reihe,kopf}){
   const i=f.info||{},z=i.zeit?(i.zeit<.4?`1/${Math.round(1/i.zeit)} s`:`${+i.zeit.toFixed(1)} s`):'',d=el('dl');
