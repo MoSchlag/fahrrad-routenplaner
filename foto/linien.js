@@ -1,5 +1,6 @@
 // Gerade Linien: Perspektive und Wölbung. Gespeichert als settings.form = {v,h,d,g,w,o}:
 // v senkrecht, h waagerecht kippen (-100..100), d drehen (Grad), g Größe (%), b geschätzte Brennweite (nur von der Automatik), w Wölbung (-100..100), o Bildlage, in der das gilt.
+import {strecke} from './objektiv.js';
 const LAGE={1:[1,0,0,1],2:[-1,0,0,1],3:[-1,0,0,-1],4:[1,0,0,-1],5:[0,1,1,0],6:[0,-1,1,0],7:[0,-1,-1,0],8:[0,1,-1,0]};
 export const neueForm=o=>({v:0,h:0,d:0,g:100,w:0,o:o||1});
 export const ohneForm=f=>!f||!f.v&&!f.h&&!f.d&&!f.w&&f.g===100;
@@ -15,12 +16,12 @@ export function matrix({v=0,h=0,d=0,g=100,b:f=BRENN}){
   return mal(mal([Math.cos(r),Math.sin(r),0,-Math.sin(r),Math.cos(r),0,0,0,1],M),[z,0,0,0,z,0,0,0,1]);
 }
 const teile=(m,x,y)=>{const z=m[6]*x+m[7]*y+m[8];return z>.05?[(m[0]*x+m[1]*y+m[2])/z,(m[3]*x+m[4]*y+m[5])/z]:[9,9]};
-export function form(f,W,H){
-  if(ohneForm(f)) return {leer:true,hin:(x,y)=>[x,y],her:(x,y)=>[x,y],gut:(x,y)=>x>=-.0008&&x<=1.0008&&y>=-.0008&&y<=1.0008};
-  const [a,b,c,d]=LAGE[f.o]||LAGE[1],O=[a,c,0,b,d,0,0,0,1],P=mal(mal(O,matrix(f)),inv(O)),Q=inv(P),k=f.w/100*.2,D=Math.hypot(W,H)/2;
-  const hin=(x,y)=>{const p=teile(P,(x-.5)*W/D,(y-.5)*H/D),t=1-k*Math.min(p[0]*p[0]+p[1]*p[1],1.6);return [p[0]*t*D/W+.5,p[1]*t*D/H+.5]};
-  const her=(x,y)=>{const X=(x-.5)*W/D,Y=(y-.5)*H/D,r=Math.hypot(X,Y);let q=r;for(let i=0;i<12;i++) q=r/(1-k*Math.min(q*q,1.6));const t=r?q/r:1,p=teile(Q,X*t,Y*t);return [p[0]*D/W+.5,p[1]*D/H+.5]};
-  return {P,k,skala:[W/D,H/D],hin,her,gut:(x,y)=>{if(x<-.0008||x>1.0008||y<-.0008||y>1.0008) return false;const p=hin(x,y);return p[0]>=-.0008&&p[0]<=1.0008&&p[1]>=-.0008&&p[1]<=1.0008}};
+export function form(f,W,H,obj){
+  const L=obj&&strecke(obj,W,H);if(ohneForm(f)&&!L) return {leer:true,hin:(x,y)=>[x,y],her:(x,y)=>[x,y],gut:(x,y)=>x>=-.0008&&x<=1.0008&&y>=-.0008&&y<=1.0008};
+  f=f||neueForm(1);const [a,b,c,d]=LAGE[f.o]||LAGE[1],O=[a,c,0,b,d,0,0,0,1],P=mal(mal(O,matrix(f)),inv(O)),Q=inv(P),k=f.w/100*.2,D=Math.hypot(W,H)/2;
+  const hin=(x,y)=>{const p=teile(P,(x-.5)*W/D,(y-.5)*H/D),t=1-k*Math.min(p[0]*p[0]+p[1]*p[1],1.6);const q=L?L.hin(p[0]*t,p[1]*t):[p[0]*t,p[1]*t];return [q[0]*D/W+.5,q[1]*D/H+.5]};
+  const her=(x,y)=>{let X=(x-.5)*W/D,Y=(y-.5)*H/D;if(L) [X,Y]=L.her(X,Y);const r=Math.hypot(X,Y);let q=r;for(let i=0;i<12;i++) q=r/(1-k*Math.min(q*q,1.6));const t=r?q/r:1,p=teile(Q,X*t,Y*t);return [p[0]*D/W+.5,p[1]*D/H+.5]};
+  return {P,k,L,skala:[W/D,H/D],hin,her,gut:(x,y)=>{if(x<-.0008||x>1.0008||y<-.0008||y>1.0008) return false;const p=hin(x,y);return p[0]>=-.0008&&p[0]<=1.0008&&p[1]>=-.0008&&p[1]<=1.0008}};
 }
 // Liegt ein (um w Grad gedrehter) Ausschnitt ganz im Foto? Auch die Kanten prüfen, denn bei Wölbung sind sie krumm.
 export function passt(F,c,W,H){

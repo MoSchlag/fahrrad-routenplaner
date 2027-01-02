@@ -13,6 +13,7 @@ import {RAHMEN,GRUND,NADELN,neuerRahmen,bildRahmen,ecke,mass,rahme} from './rahm
 import {neuesPuzzle,puzzlemass,puzzle,treffer,streue,teile as puzzleteile,EFFEKTE,GRUPPEN,aktiv,effektmass,effekt,brauchtMotiv} from './allerlei.js';
 import {neuerStreifen,neuesPlakat,TOENE,PLAKATE} from './film.js';
 import {EXTRA} from './extra.js';
+import {finde,suche,werte} from './objektiv.js';
 import {neuerSteckbrief,neuerComic,STECK} from './spass.js';
 import {neueZeitung,neueZeichnung,STIFTE,vorgabe} from './papier.js';
 import {neueMarke,neueKarte,SEITEN,stempelradius} from './post.js';
@@ -38,7 +39,7 @@ export class Labor{
   // gerade bearbeitete Ebenenliste: die des Fotos oder die eines Smart Objects
   get S(){const k=this.innen?.at(-1);return k?this.s.smart?.[k]:null}
   get E(){if(this.innen?.length&&!this.S) this.innen=[];return this.S?.ebenen||this.s.ebenen}
-  oeffne(foto){this.foto=foto;this.innen=[];this.verform=null;this.weg={striche:[]};this.ebmal=null;this.motivAn=false;this.motivFuer=null;this.teil=-1;this.schiebt=false;this.alterPunkte=null;this.wahl={maske:-1,fleck:-1,ebene:-1};this.folge=[JSON.stringify(foto.settings)];this.stand=0;this.bereit=false;this.einpassen();this.panel();this.x.clearRect(0,0,this.c.width,this.c.height)}
+  oeffne(foto){this.foto=foto;this.innen=[];this.objtext=undefined;this.objliste=null;this.verform=null;this.weg={striche:[]};this.ebmal=null;this.motivAn=false;this.motivFuer=null;this.teil=-1;this.schiebt=false;this.alterPunkte=null;this.wahl={maske:-1,fleck:-1,ebene:-1};this.folge=[JSON.stringify(foto.settings)];this.stand=0;this.bereit=false;this.einpassen();this.panel();this.x.clearRect(0,0,this.c.width,this.c.height)}
   lade(q){this.w.lade(q);this.bereit=true;if(this.reiter!=='info') this.panel();this.mal()}
   einpassen(){this.zoom=1;this.m=[.5,.5];this.mal()}
   fest(){if(this.s.smart) raeumeSmart(this.s);const j=JSON.stringify(this.s);if(j===this.folge[this.stand]) return;this.folge=this.folge.slice(Math.max(0,this.stand-60),this.stand+1);this.folge.push(j);this.stand=this.folge.length-1;this.knoepfe();this.rufe.geaendert(this.foto)}
@@ -114,7 +115,7 @@ export class Labor{
   aufBild(e){const r=this.c.getBoundingClientRect(),V=this.V;return [V.x+(e.clientX-r.left)/r.width*V.w,V.y+(e.clientY-r.top)/r.height*V.h]}
   anzeige(a){return [(a[0]-this.V.x)*this.B,(a[1]-this.V.y)*this.H]}
   pinselkreis(r=this.pinsel.r*this.w.w/this.G.w*this.B){const x=this.x,d=this.V.d;for(const [f,b] of [['#0009',3.5],['#fff',1.5]]){x.beginPath();x.arc(...this.zeigt,r,0,7);x.strokeStyle=f;x.lineWidth=b*d;x.stroke()}}
-  get F(){return form(this.s.form,this.w.w,this.w.h)}
+  get F(){return form(this.s.form,this.w.w,this.w.h,this.s.objektiv)}
   ausQuelle(x,y){return this.anzeige(punkt(umkehr(this.G.m),...this.F.her(x,y)))}
   histogramm(){
     if(!this.G) return;const c=$('#histogramm');if(!c.offsetParent) return;const t=this.ht??=document.createElement('canvas');t.width=200;t.height=150;const y=t.getContext('2d',{willReadFrequently:true});y.clearRect(0,0,200,150);y.drawImage(this.hinten||this.reiter==='rahmen'||this.reiter==='allerlei'?this.c:this.w.c,0,0,200,150);
@@ -364,7 +365,7 @@ export class Labor{
   umstellen(an){const r=this.reiter;if(an&&/^(licht|farbe|detail)$/.test(r)) this.reiter='grund';else if(!an&&r==='grund') this.reiter='licht';if(r!==this.reiter&&this.foto) this.panel();else if(this.foto) this.mal()}
   stilliste(){return this.rufe.stile().map(t=>({name:t.name,an:istStil(this.s,t.w),f:()=>this.ersetze(mitStil(this.s,t.w))}))}
   schritte(){ // Verlauf, neueste zuerst
-    const N={crop:'Zuschnitt',form:'Gerade Linien',motiv:'Motiv',entfernt:'Entfernt',smart:'Smart Object',rahmen:'Rahmen',alter:'Alter',effekt:'Effekt',masken:'Maske',flecken:'Retusche',ebenen:'Ebene',kurven:'Gradationskurve',ConvertToGrayscale:'Schwarzweiß',IncrementalTemperature:'Temperatur',IncrementalTint:'Tönung',Sharpness:'Schärfen',LuminanceSmoothing:'Rauschen verringern',ColorNoiseReduction:'Farbrauschen verringern'},art=k=>N[k]||TITEL[k]||EFFEKTE[k]||(/Adjustment|GrayMixer/.test(k)?'Farben einzeln':/SplitToning|ColorGrade/.test(k)?'Color-Grading':/Vignette/.test(k)?'Vignette':/Grain/.test(k)?'Körnung':/Parametric/.test(k)?'Gradationskurve':'Änderung'),o=this.folge.map(j=>JSON.parse(j));
+    const N={crop:'Zuschnitt',form:'Gerade Linien',objektiv:'Objektiv',motiv:'Motiv',entfernt:'Entfernt',smart:'Smart Object',rahmen:'Rahmen',alter:'Alter',effekt:'Effekt',masken:'Maske',flecken:'Retusche',ebenen:'Ebene',kurven:'Gradationskurve',ConvertToGrayscale:'Schwarzweiß',IncrementalTemperature:'Temperatur',IncrementalTint:'Tönung',Sharpness:'Schärfen',LuminanceSmoothing:'Rauschen verringern',ColorNoiseReduction:'Farbrauschen verringern'},art=k=>N[k]||TITEL[k]||EFFEKTE[k]||(/Adjustment|GrayMixer/.test(k)?'Farben einzeln':/SplitToning|ColorGrade/.test(k)?'Color-Grading':/Vignette/.test(k)?'Vignette':/Grain/.test(k)?'Körnung':/Parametric/.test(k)?'Gradationskurve':'Änderung'),o=this.folge.map(j=>JSON.parse(j));
     return o.map((s,i)=>{let text='Geöffnet';if(i){const a=o[i-1],k=Object.keys(s).filter(k=>JSON.stringify(s[k])!==JSON.stringify(a[k])),n=[...new Set(k.map(art))],st=n.length>2&&this.rufe.stile().find(t=>istStil(s,t.w));text=st?`Stil: ${st.name}`:n.length>2?'Mehrere Einstellungen':n.join(', ');if(k.length===1&&typeof s[k[0]]==='number') text+=`  ${s[k[0]]>0?'+':''}${String(+s[k[0]].toFixed(2)).replace('.',',')}`}return {text,an:i===this.stand,f:()=>this.zurueck(i-this.stand)}}).reverse();
   }
   p_licht(){
@@ -401,7 +402,15 @@ export class Labor{
     return r;
   }
   p_detail(){return [this.kopf('Schärfen',this.nullen('Sharpness','SharpenRadius')),this.reg('Sharpness',0,150,1,'Betrag'),this.reg('SharpenRadius',.5,3,.1,'Radius'),this.kopf('Rauschen verringern',this.nullen('LuminanceSmoothing','ColorNoiseReduction')),this.reg('LuminanceSmoothing',0,100,1,'Helligkeit'),this.reg('ColorNoiseReduction',0,100,1,'Farbe'),el('p',{className:'klein',textContent:'Schärfe und Rauschen am besten bei 100 % beurteilen.'}),
-    this.kopf('Vignette',this.nullen('PostCropVignetteAmount','PostCropVignetteMidpoint','PostCropVignetteFeather')),this.reg('PostCropVignetteAmount',-100,100,1,'Betrag'),this.reg('PostCropVignetteMidpoint',0,100,1,'Mittelpunkt'),this.reg('PostCropVignetteFeather',0,100,1,'Weiche Kante'),this.kopf('Körnung',this.nullen('GrainAmount','GrainSize')),this.reg('GrainAmount',0,100,1,'Stärke'),this.reg('GrainSize',0,100,1,'Größe')]}
+    this.kopf('Vignette',this.nullen('PostCropVignetteAmount','PostCropVignetteMidpoint','PostCropVignetteFeather')),this.reg('PostCropVignetteAmount',-100,100,1,'Betrag'),this.reg('PostCropVignetteMidpoint',0,100,1,'Mittelpunkt'),this.reg('PostCropVignetteFeather',0,100,1,'Weiche Kante'),this.kopf('Körnung',this.nullen('GrainAmount','GrainSize')),this.reg('GrainAmount',0,100,1,'Stärke'),this.reg('GrainSize',0,100,1,'Größe'),...this.objektivregler()]}
+  // ---- Objektiv
+  objektivregler(){
+    const O=this.s.objektiv,i=this.foto.info||{},neu=()=>{this.fest();this.panel()},wahl=async o=>{try{const {crop}=await finde(i);this.s.objektiv=werte(o,i,crop);this.objliste=null;neu()}catch(e){this.rufe.fehler('Die Objektivdaten lassen sich nicht laden.',e)}},r=[this.kopf('Objektiv',O?()=>{this.s.objektiv=null}:null)];
+    if(O) r.push(el('p',{className:'klein',textContent:`${O.n}${O.d||O.v||O.t?'':': ohne Messwerte'}`}),...(O.d?[this.schieber('Verzeichnung',O.sv,0,150,1,100,v=>O.sv=v)]:[]),...(O.v?[this.schieber('Randabschattung',O.sr,0,150,1,100,v=>O.sr=v)]:[]),...(O.t?[this.reihe(this.knopf('Farbsäume entfernen',()=>{O.farb=!O.farb;neu()},{an:!!O.farb}))]:[]));
+    else r.push(el('p',{className:'klein',textContent:i.objektiv?`Aufgenommen mit ${i.objektiv}.`:'In der Datei steht kein Objektiv.'}),...(this.foto.raw?[]:[el('p',{className:'klein',textContent:'Viele Kameras korrigieren JPEG schon selbst. Dann bitte nicht noch einmal.'})]),this.reihe(this.knopf('Objektiv korrigieren',async()=>{try{const {o,crop}=await finde(i);if(!o) return this.rufe.melde('Dieses Objektiv steht nicht in der Liste. Mit „Objektiv wählen“ kannst du ein ähnliches suchen.',6000);this.s.objektiv=werte(o,i,crop);neu()}catch(e){this.rufe.fehler('Die Objektivdaten lassen sich nicht laden. Beim ersten Mal braucht es Internet.',e)}})));
+    const f=el('input',{type:'text',className:'voll',placeholder:'Zum Beispiel: Sigma 35mm','aria-label':'Objektiv suchen',value:this.objtext??=(i.objektiv||'').replace(/(\d+)\.0\b/g,'$1').match(/\d+(-\d+)?\s?mm|\d+-\d+/)?.[0]?.replace(/\s?mm/,'')||''}),liste=el('div',{className:'reihen'}),such=async()=>{this.objtext=f.value;if(f.value.trim().length<2) return liste.replaceChildren();try{const l=await suche(f.value);liste.replaceChildren(...l.map(o=>this.knopf(`${o.n}${o.c>1.05?` (Crop ${o.c})`:''}`,()=>wahl(o))));if(!l.length) liste.textContent='Nichts gefunden.'}catch(e){this.rufe.fehler('Die Objektivdaten lassen sich nicht laden.',e)}};f.oninput=()=>{clearTimeout(this.oz);this.oz=setTimeout(such,250)};
+    r.push(this.reihe(this.knopf('Objektiv wählen',()=>{this.objliste=!this.objliste;this.panel()},{an:!!this.objliste})),...(this.objliste?[f,liste]:[]));if(this.objliste&&this.objtext) such();return r;
+  }
   p_schnitt(){
     const dreh=n=>{const R={1:[6,8],6:[3,1],3:[8,6],8:[1,3],2:[7,5],7:[4,2],4:[5,7],5:[2,4]};this.foto.drehung=R[this.foto.drehung||1][n];this.rufe.geaendert(this.foto);this.panel()};
     const spiegel=()=>{const R={1:2,2:1,3:4,4:3,5:6,6:5,7:8,8:7};this.foto.drehung=R[this.foto.drehung||1];this.rufe.geaendert(this.foto);this.panel()};

@@ -5,6 +5,7 @@ import {legeEbenen,hatHinter,zerlege,bilderVon} from './ebenen.js';
 import {Schreiber,ebenenLesen} from './psd.js';
 import {Angaben} from './psdangaben.js';
 import {normiere} from './formen.js';
+import {finde as findeObjektiv,werte as objektivWerte} from './objektiv.js';
 import {fertige,gesamtfaktor,hatSchluss,brauchtMotiv} from './allerlei.js';
 import {Labor,$,el,kopie} from './werkzeuge.js';
 import {STILE} from './stile.js';
@@ -213,6 +214,7 @@ function sammel(){$('#sammel').hidden=ansicht.an?!auswahl.size:!waehlen;$('#samm
 $('#sammel').onclick=e=>{const s=e.target.dataset.s,f=[...auswahl].map(k=>fotos.get(k)).filter(Boolean);
   if(s==='hdr'&&f.length===1){const g=alleReihen().find(g=>g.includes(f[0]));g?serie.frage('hdr',g):melde('Zu diesem Foto gibt es keine Belichtungsreihe. Wähle mehrere verschieden helle Fotos derselben Stelle aus.',6000)}
   else if(s==='pano'||s==='hdr') serie.frage(s,f);
+  if(s==='objektiv') dialog('Objektive korrigieren',d=>d.append(el('p',{textContent:'Gleicht Verzeichnung, dunkle Ränder und Farbsäume aus, jedes Foto passend zu seinem Objektiv. Gedacht für RAW-Fotos, denn JPEG haben viele Kameras schon selbst korrigiert.'}),stapel(...[['Nur RAW-Fotos',x=>x.raw],['Alle ausgewählten',()=>true]].map(([t,nur],i)=>[t,async()=>{try{let n=0;const ohneO=new Set();for(const x of f.filter(nur)){if(x.settings.objektiv) continue;const r=await findeObjektiv(x.info||{});if(!r.o){ohneO.add(x.info?.objektiv||'unbekannt');continue}x.settings.objektiv=objektivWerte(r.o,x.info,r.crop);geaendert(x);n++}zeige();melde(`${n===1?'Ein Foto':n+' Fotos'} korrigiert.${ohneO.size?` Nicht in der Liste: ${[...ohneO].slice(0,3).join(', ')}.`:''}`,7000)}catch(e){fehler('Die Objektivdaten lassen sich nicht laden. Beim ersten Mal braucht es Internet.',e)}},...(i?[]:['go'])]))));
   if(s==='alle'){for(const x of liste) auswahl.add(x.key);zeige()}
   if(s==='einfuegen'){if(!ablage) return melde('Öffne zuerst ein Foto und tippe dort auf „Einstellungen kopieren“.');for(const x of f) fuegeEin(x);zeige();melde(`In ${f.length} Fotos eingefügt.`)}
   if(s==='stil') dialog('Stil anwenden',d=>d.append(el('p',{textContent:`Licht, Farbe und Schärfe von ${f.length===1?'einem Foto':f.length+' Fotos'} werden auf den Stil eingestellt, auch wenn sie schon in Lightroom oder hier bearbeitet sind. Zuschnitt, Masken, Retusche und Ebenen bleiben.`}),stapel(...alleStile().map(t=>[t.name,()=>{for(const x of f){x.settings=mitStil(x.settings,t.w);geaendert(x)}zeige();melde(`Stil „${t.name}“ auf ${f.length===1?'ein Foto':f.length+' Fotos'} angewendet.`)}]))));
@@ -293,7 +295,7 @@ for(let n=1;n<=5;n++) $('#sterne').append(el('button',{textContent:'★','aria-l
 function bewertung(){ansicht.zellenstand();[...$('#sterne').children].forEach((b,i)=>b.classList.toggle('an',i<offen.sterne));$('#gut').setAttribute('aria-pressed',offen.flagge>0);$('#schlecht').setAttribute('aria-pressed',offen.flagge<0);$('#marken').replaceChildren(...markenknoepfe(offen,bewertung))}
 const flagge=n=>{offen.flagge=offen.flagge===n?0:n;geaendert(offen);bewertung()};$('#gut').onclick=()=>flagge(1);$('#schlecht').onclick=()=>flagge(-1);
 // Zuschnitt, Masken, Retusche und Ebenen gehören zum einzelnen Foto und werden nicht mitkopiert
-const OHNE=['crop','form','motiv','alter',...WIRKUNG,'masken','entfernt','flecken','ebenen','smart'];
+const OHNE=['crop','form','objektiv','motiv','alter',...WIRKUNG,'masken','entfernt','flecken','ebenen','smart'];
 function fuegeEin(f,q=ablage.s,raw=ablage.raw){const s={...kopie(q)};for(const k of OHNE) s[k]=f.settings[k];if(f.raw!==raw){s.Temperature=s.Tint=null;s.IncrementalTemperature=s.IncrementalTint=0}if(offen===f) labor.ersetze(s);else{f.settings=s;geaendert(f)}}
 const kopiere=()=>{ablage={s:kopie(offen.settings),raw:offen.raw};melde('Einstellungen kopiert.')},einfuegen=()=>ablage?fuegeEin(offen):melde('Noch nichts kopiert.');$('#kopieren').onclick=kopiere;$('#einfuegen').onclick=einfuegen;
 $('#exportknopf').onclick=()=>exportDialog([offen]);

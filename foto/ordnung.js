@@ -27,7 +27,7 @@ export const liste=t=>Object.entries(t).filter(([,s])=>!s.weg).map(([id,s])=>({i
 export const spaeter=alt=>Math.max(Date.now(),Math.abs(alt||0)+1);
 
 // ---- Stile. Zum einzelnen Foto gehören und bleiben deshalb unberührt:
-const BLEIBT=['crop','form','motiv','rahmen','alter',...WIRKUNG,'masken','entfernt','flecken','ebenen','smart','Temperature','Tint','LuminanceSmoothing'];
+const BLEIBT=['crop','form','objektiv','motiv','rahmen','alter',...WIRKUNG,'masken','entfernt','flecken','ebenen','smart','Temperature','Tint','LuminanceSmoothing'];
 const kopie=x=>JSON.parse(JSON.stringify(x));
 export function stilAus(s){const w=kopie(s);for(const k of BLEIBT) delete w[k];return w}
 // Ein Stil setzt alle übrigen Regler, damit beim Wechsel nichts vom vorigen hängen bleibt

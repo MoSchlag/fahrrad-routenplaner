@@ -87,14 +87,16 @@ Diese Datei hält fest, was besprochen und gebaut wurde. Sie ist öffentlich, de
 - Verbogener Text (Textverkrümmung) und Text auf einem Pfad werden beim Ändern gerade.
 - Effekte (`fx`): Schlagschatten, Schein außen und innen, Kontur, Farb- und Verlaufsüberlagerung, Schatten nach innen, abgeflachte Kante (nur ungefähr wie Photoshop). „Füllung der Ebene“ blendet den Inhalt aus, die Effekte bleiben. Größen sind Anteile der Bildbreite.
 - Gerechnet wird über den Schatten der Leinwand, weil Safari keine Filter auf der Leinwand kennt. Danach die Schattenfarbe immer zurücksetzen, sonst löscht das nächste Zuschneiden alles.
-- Aus Photoshop fehlen Glanz, Muster, Verläufe mit mehr als zwei Farben und Effekte auf Gruppen.
+- Aus Photoshop fehlen Glanz und Muster. Effekte auf Gruppen gehen nur bei der äußersten Gruppe.
 
 ## Bearbeitbar nach Photoshop (`psdangaben.js`, `psd.js`)
 - Gewünscht: Texte, Effekte und Smart Objects bleiben in Photoshop bearbeitbar.
 - Das Format dieser Angaben schreibt ag-psd (`vendor/agpsd`, erst beim Export geladen) in eine winzige Hilfsdatei, die Blöcke kommen von dort in die eigene Datei. So bleiben die großen Bilddaten beim sparsamen eigenen Schreiber. Fehlt die Bibliothek (erster Export ohne Internet), gehen Effekte eingerechnet als Bilder mit.
 - Jede Ebene enthält ihr Bild ohne Effekte, die Effekte rechnet Photoshop dazu. Das Gesamtbild ist das der App.
 - Smart Objects: Ein einzelnes unverändertes Bild wird im Original eingebettet, alles andere als eigene PSB mit Ebenen. Verzerrte Bilder gehen auch als Smart Object hinaus, damit die Verformung rückgängig zu machen ist.
-- Verformte Texte und Formen gehen als Bild. Die Standardschrift der App heißt in Photoshop Helvetica Neue.
+- Verformte Texte und Formen gehen als Smart Object mit dem unverformten Inhalt.
+- Einstellungen gehen als Kurven und Kanalmixer hinaus (`alsSchritte`): Helligkeit, Kontrast, Temperatur und Tönung sind reine Kurven, Farbton und Sättigung lineare Mischungen. Bei weichen Masken und zwei Schritten ist der Übergang minimal anders.
+- 16 Bit und CMYK sind mit selbst gebauten Dateien geprüft. Die Standardschrift der App heißt in Photoshop Helvetica Neue.
 - Geprüft mit psd-tools, ag-psd und dem eigenen Leser, noch nicht im echten Photoshop.
 
 ## Aussehen
@@ -158,22 +160,31 @@ Diese Datei hält fest, was besprochen und gebaut wurde. Sie ist öffentlich, de
 Licht, Präsenz, Kurven, Weißabgleich, Farben (HSL), Schwarzweiß, Color-Grading, Schärfe, Rauschen, Vignette, Körnung, Zuschnitt und Winkel, einfache lineare und radiale Masken, Sterne, Ablehnung, Farbmarkierung, Stichwörter, Drehung.
 
 ## Noch nicht übernommen (die App sagt es beim Foto)
-Pinsel-, KI- und zusammengesetzte Masken, Bereichsreparatur, Objektivprofile, Perspektive, Kameraprofile/Looks. Sammlungen und virtuelle Kopien stehen nur im Lightroom-Katalog und fehlen ganz.
+KI-Masken, Entfernen mit KI, Perspektive, Kameraprofile/Looks, virtuelle Kopien, Smart-Sammlungen. Objektivprofile werden nicht von selbst angewendet, lassen sich aber unter „Details“ nachholen.
+
+## Lightroom-Katalog, Pinselmasken, Reparaturstellen (`katalog.js`, `xmp.js`)
+- „Mehr“, „Lightroom-Katalog laden (.lrcat)“: nur lesend, mit SQLite (`vendor/sqljs`) im Worker. Übernommen werden Sammlungen, Sterne, Markierung, Farbe, Stichwörter und Einstellungen für Fotos, die schon in der Liste stehen. Selbst bearbeitete Fotos bekommen nur die Sammlungen.
+- Zugeordnet wird nach Dateiname, dann Ordnern von hinten und Aufnahmezeit; im Zweifel gar nicht.
+- Gemalte Masken werden zu Pinselstrichen, zusammengesetzte zu `art:'gruppe'` mit Bausteinen (dazu oder schneiden, Abziehen ist Schneiden mit Umkehrung). Fehlt ein Baustein (KI), fällt die ganze Maske weg und die App sagt es.
+- Radien von Lightroom gelten hier als Anteil der langen Seite (`lang`). Das und der Aufbau des Katalogs sind nur an selbst gebauten Beispielen geprüft, noch nicht an echten Dateien.
+
+## Objektive (`objektiv.js`, `vendor/lensfun`)
+- Verzeichnung, Randabschattung und Farbsäume nach den Messwerten von Lensfun, unter „Details“ oder für viele Fotos über „Auswählen“, „Objektiv korrigieren“. Gegen das Original von Lensfun geprüft: höchstens 0,2 Bildpunkte Abstand bei 24 Megapixeln.
+- Nicht von selbst, weil viele Kameras JPEG schon korrigieren. Leere Ränder entstehen nicht, die App vergrößert passend.
+- Die fertigen Werte stehen in den Einstellungen (`objektiv`), die Datenbank braucht es nur beim Auswählen. Sie gelten für Brennweite und Blende dieses Fotos und werden deshalb nicht mitkopiert.
 
 ## Bekannte Grenzen
 - Das Bild ähnelt Lightroom, ist aber nicht pixelgleich: Adobes Rechenwege sind nicht öffentlich.
 - Mit echten Kamera-RAWs, Safari und iPad noch nicht geprüft (Tests liefen in Chromium mit selbst erzeugten Dateien). Das Vorzeichen von `CropAngle` an einem echten schrägen Zuschnitt prüfen.
 - Der Abgleich läuft nur, während die App auf beiden Geräten offen ist. Über den öffentlichen PeerJS-Vermittler und mit echtem Mac und iPad noch nicht geprüft.
 - Safari merkt sich geöffnete Ordner nicht, sie müssen je Sitzung neu gewählt werden (Kopien in der Werkstatt bleiben). Chrome auf dem Mac kann es und schreibt .xmp direkt.
-- Höchstens 8 Masken und 24 Retuschestellen je Foto. Ausgabe in sRGB, ohne GPS-Daten.
+- Höchstens 8 Masken und 48 Retuschestellen je Foto. Ausgabe in sRGB, ohne GPS-Daten.
 
 ## Ideen für später
 1. Abgleich über einen kleinen Dienst auf dem NAS, damit nicht beide Geräte gleichzeitig offen sein müssen (noch nicht gebaut).
    Geprüfter Weg: eine kleine PHP-Datei auf dem Webserver des NAS bewahrt den verschlüsselten Stand auf, das NAS braucht dafür eine HTTPS-Adresse mit gültigem Zertifikat. Nur im Heimnetz, ohne Freigabe ins Internet. WebDAV scheidet aus, weil es Zugriffe von fremden Webseiten (CORS) ab Werk offenbar nicht erlaubt. Safari auf dem iPad zuerst mit einer Testseite prüfen. Der direkte Abgleich bleibt zusätzlich.
-2. Lightroom-Katalog (.lrcat) direkt lesen, samt Sammlungen.
-3. Pinselmasken und Bereichsreparatur aus Lightroom.
-4. Übrige Einstellungen als echte Einstellungsebenen nach Photoshop schreiben. Generatives Füllen mit erfundenem Inhalt bräuchte einen fremden Dienst und ist nicht eingebaut.
-5. Objektivprofile (Verzeichnung, Randabschattung und Farbsäume automatisch nach Objektiv).
+2. Generatives Füllen mit erfundenem Inhalt bräuchte einen fremden Dienst, an den Fotos gehen. Nicht eingebaut, erst nach ausdrücklicher Entscheidung.
+3. Photoshop: Glanz, Muster, selektive Farbkorrektur, Farb-Lookup, Text auf Pfad und Textverkrümmung.
 Vereinbarte Reihenfolge der Ausbaupakete: Ordnen (fertig), Zeigen (fertig), bessere Masken (fertig), gerade Linien (fertig).
 
 ## Große Ordner (gewünscht: mit 1400 Hochzeitsfotos flott)

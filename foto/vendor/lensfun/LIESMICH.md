@@ -1,0 +1,1 @@
+Objektivdaten aus der Datenbank von Lensfun (https://lensfun.github.io, Fassung aus lensfunpy 1.18.0), Lizenz CC BY-SA 3.0 (https://creativecommons.org/licenses/by-sa/3.0/). Umgewandelt nach JSON und gekürzt: bei der Randabschattung nur die größte Entfernung je Brennweite und Blende. Diese Datei steht unter derselben Lizenz. Wird erst beim Korrigieren geladen.

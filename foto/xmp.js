@@ -22,7 +22,7 @@ const LINEAR=()=>[[0,0],[255,255]];
 // alles, was zum Reiter „Allerlei“ gehört
 export const WIRKUNG=['effekt','puzzle','marke','karte','streifen','plakat','zeitung','zeichnung','steckbrief','comic','kugel','magazin','sammel','gemaelde','kalender','platte','fenster'];
 export const neu=()=>({...ZAHLEN,Temperature:null,Tint:null,ConvertToGrayscale:false,
-  kurven:{rgb:LINEAR(),r:LINEAR(),g:LINEAR(),b:LINEAR()},crop:null,form:null,motiv:null,rahmen:null,alter:null,...Object.fromEntries(WIRKUNG.map(k=>[k,null])),masken:[],entfernt:[],flecken:[],ebenen:[],smart:null});
+  kurven:{rgb:LINEAR(),r:LINEAR(),g:LINEAR(),b:LINEAR()},crop:null,form:null,objektiv:null,motiv:null,rahmen:null,alter:null,...Object.fromEntries(WIRKUNG.map(k=>[k,null])),masken:[],entfernt:[],flecken:[],ebenen:[],smart:null});
 export const MASKENREGLER={Exposure2012:4,Contrast2012:100,Highlights2012:100,Shadows2012:100,Temperature:100,Tint:100,Saturation:100,Texture:100,Clarity2012:100,Dehaze:100};
 
 export const MAXSTELLEN=48; // Retuschestellen je Foto, siehe Shader in entwickeln.js
@@ -70,11 +70,11 @@ export function lies(text){
   }
   // eigene Angaben dieser App (gehen vor)
   let eigen=null; try{eigen=JSON.parse(hole(FW,'Arbeit')||'null')}catch{}
-  if(eigen){s.flecken=eigen.flecken||[];s.entfernt=eigen.entfernt||[];s.ebenen=eigen.ebenen||[];s.form=eigen.form||null;s.motiv=eigen.motiv||null;s.rahmen=eigen.rahmen||null;for(const k of ['alter',...WIRKUNG]) s[k]=eigen[k]||null;hat=true}
+  if(eigen){s.flecken=eigen.flecken||[];s.entfernt=eigen.entfernt||[];s.ebenen=eigen.ebenen||[];s.form=eigen.form||null;s.objektiv=eigen.objektiv||null;s.motiv=eigen.motiv||null;s.rahmen=eigen.rahmen||null;for(const k of ['alter',...WIRKUNG]) s[k]=eigen[k]||null;hat=true}
   if(eigen?.masken) s.masken=eigen.masken; else masken(knoten,s,fehlt);
   if(s.masken.length) hat=true;
   if(!eigen){retusche(knoten,s,fehlt);if(s.flecken.length) hat=true}
-  const profil=hole(CRS,'LensProfileEnable'); if(profil==='1') fehlt.push('Objektivprofil');
+  const profil=hole(CRS,'LensProfileEnable'); if(profil==='1') fehlt.push('Objektivprofil (unter „Details“ nachholen)');
   if(['PerspectiveUpright','PerspectiveVertical','PerspectiveHorizontal','PerspectiveRotate'].some(k=>zahl(hole(CRS,k)))) fehlt.push('Perspektivkorrektur');
   const look=knoten(CRS,'Look'); if(look){const li=kind(look,RDF,'Description')||look;const n=wert(li,CRS,'Name'); if(n&&!/^Adobe /.test(n)) fehlt.push('Profil „'+n+'“')}
   const stern=zahl(hole(XMP,'Rating')), o=zahl(hole(TIFF,'Orientation'));
@@ -162,11 +162,11 @@ export function schreibe(alt,foto,ausgang){
   if(foto.drehung) setze(TIFF,'Orientation',foto.drehung);
   // unveränderte Reparaturstellen aus Lightroom stehen dort schon
   const alteStellen={flecken:[]};retusche((ns,n)=>{for(const x of ds){const k=kind(x,ns,n);if(k) return k}},alteStellen,[]);const gleichF=JSON.stringify(alteStellen.flecken)===JSON.stringify(s.flecken);
-  const eigen={masken:s.masken,flecken:s.flecken,ebenen:s.ebenen.filter(e=>e.art!=='bild'),...(s.entfernt?.length?{entfernt:s.entfernt}:{}),...Object.fromEntries(['form','motiv','rahmen','alter',...WIRKUNG].filter(k=>s[k]).map(k=>[k,s[k]]))};
+  const eigen={masken:s.masken,flecken:s.flecken,ebenen:s.ebenen.filter(e=>e.art!=='bild'),...(s.entfernt?.length?{entfernt:s.entfernt}:{}),...Object.fromEntries(['form','objektiv','motiv','rahmen','alter',...WIRKUNG].filter(k=>s[k]).map(k=>[k,s[k]]))};
   // unveränderte Lightroom-Masken nicht doppelt ablegen, sonst gingen spätere Änderungen in Lightroom verloren
   const lr={masken:[]};masken((ns,n)=>{for(const x of ds){const k=kind(x,ns,n);if(k) return k}},lr,[]);
   const gleich=JSON.stringify(lr.masken)===JSON.stringify(s.masken);if(gleich) delete eigen.masken;
-  if(!gleich||!gleichF||eigen.entfernt||eigen.ebenen.length||s.form||s.motiv||s.rahmen||s.alter||WIRKUNG.some(k=>s[k])||steht(FW,'Arbeit')) setze(FW,'Arbeit',JSON.stringify(eigen));
+  if(!gleich||!gleichF||eigen.entfernt||eigen.ebenen.length||s.form||s.objektiv||s.motiv||s.rahmen||s.alter||WIRKUNG.some(k=>s[k])||steht(FW,'Arbeit')) setze(FW,'Arbeit',JSON.stringify(eigen));
   const text=new XMLSerializer().serializeToString(doc.documentElement);
   return '<?xpacket begin="\ufeff" id="W5M0MpCehiHzreSzNTczkc9d"?>\n'+text+'\n<?xpacket end="w"?>\n';
 }

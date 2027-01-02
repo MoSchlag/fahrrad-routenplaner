@@ -3,6 +3,7 @@ import {FARBEN,ZAHLEN,neu,MAXSTELLEN} from './xmp.js';
 import {planck} from './datei.js';
 import {entpacke} from './auswahl.js';
 import {form} from './linien.js';
+import {fuerShader} from './objektiv.js';
 import {karten as wegkarten,imKleinen} from './entfernen.js';
 export const MAXMASKEN=8, MAXFLECKEN=MAXSTELLEN;
 const VS=`#version 300 es
@@ -19,7 +20,11 @@ uniform sampler2D uMotiv;uniform float uAlt;uniform vec2 uE1,uE2,uNase;uniform b
 uniform sampler2D uWegOrt,uWegTon;uniform vec2 uWegGr;uniform bool uWegAn,uMTex;uniform float uMD[8];uniform int uFZ;uniform vec4 uFl[48],uFq[48];uniform vec3 uFg[48];
 vec2 fo;float fm;vec3 fg;
 const vec3 L=vec3(.2126,.7152,.0722);
-vec3 hol0(vec2 u){vec3 c=textureLod(uBild,u,uLod).rgb;return uRoh?c*c:c;}
+// Objektiv: Halbdiagonale als Einheit, siehe objektiv.js
+uniform bool uObj;uniform vec4 uOA,uOD,uOV;uniform vec3 uOR,uOB;uniform float uOVs;
+vec2 objektiv(vec2 u){vec2 s=uGr/(.5*length(uGr)),p=(u-.5)*s*uOA.y;float r=length(p)*uOA.x,q=uOA.z>.5?1.+uOD.x*r*r+uOD.y*r*r*r*r:uOD.x*r*r*r+uOD.y*r*r+uOD.z*r+uOD.w;return p*(1.+(q-1.)*uOA.w)/s+.5;}
+vec2 saum(vec2 u,vec3 k){vec2 s=uGr/(.5*length(uGr)),p=(u-.5)*s;float r=length(p)*uOA.x;return p*(k.x*r*r+k.y*r+k.z)/s+.5;}
+vec3 hol0(vec2 u){vec3 c=textureLod(uBild,u,uLod).rgb;if(uObj){c.r=textureLod(uBild,saum(u,uOR),uLod).r;c.b=textureLod(uBild,saum(u,uOB),uLod).b;}return uRoh?c*c:c;}
 // Entferntes: jede Zelle sagt, von wo im Foto abgeschrieben wird (entfernen.js). An Nähten mischen sich bis zu vier Zellen.
 vec3 hol(vec2 u){if(!uWegAn)return hol0(u);vec4 t=texture(uWegTon,u);if(t.a<.003)return hol0(u);
  vec2 p=u*uWegGr-.5,i=floor(p),f=p-i;vec3 s=vec3(0);float g=0.;ivec2 m=ivec2(uWegGr)-1;vec2 e=vec2(-9);vec3 ec=vec3(0);
@@ -35,7 +40,7 @@ vec3 rgb(vec3 h){vec3 k=clamp(abs(mod(h.x/60.+vec3(0,4,2),6.)-3.)-1.,0.,1.);retu
 float hash(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 float rausch(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);}
 // begradigtes Bild → Original, siehe linien.js
-vec2 zurueck(vec2 g){if(!uGeformt)return g;vec3 p=uForm*vec3((g-.5)*uWoelb.xy,1);if(p.z<.05)return vec2(-9);vec2 n=p.xy/p.z;return n*(1.-uWoelb.z*min(dot(n,n),1.6))/uWoelb.xy+.5;}
+vec2 zurueck(vec2 g){if(!uGeformt)return g;vec3 p=uForm*vec3((g-.5)*uWoelb.xy,1);if(p.z<.05)return vec2(-9);vec2 n=p.xy/p.z;n=n*(1.-uWoelb.z*min(dot(n,n),1.6))/uWoelb.xy+.5;return uObj?objektiv(n):n;}
 // Bereich einer Maske: 1 Helligkeit von..bis, 2 Ähnlichkeit zu einer Farbe; negativ heißt umgekehrt
 float bereich(vec4 r,vec3 f,vec3 c){float w,y=dot(c,L);
  if(abs(r.x)<1.5)w=smoothstep(r.y-r.w,r.y,y)*(1.-smoothstep(r.z,r.z+r.w,y));
@@ -71,7 +76,7 @@ void main(){
   float d=l0-m*.25;fd+=clamp(d,-1.,1.)*uSch*smoothstep(.01,.05,abs(d));}
  float td=0.;if(uTex!=0.||uMTex){float m=0.;vec2 r=px*max(3.,uGr.x/900.);for(int i=0;i<8;i++){float w=float(i)*.7854;m+=lg(q(u+vec2(cos(w),sin(w))*r));}
   td=clamp(l0-m*.125,-.8,.8);fd+=td*uTex*.9;}
- float ev=uEV,kon=uKon,li=uLi,ti=uTi,sat=uSat,kla=uKla,dun=uDun,zeig=0.;vec3 wb=uWB;
+ float ev=uEV;if(uOVs>0.){vec2 rp=(u-.5)*uGr/(.5*length(uGr));float r2=dot(rp,rp)*uOV.w;ev-=log2(max(.15,1.+uOVs*r2*(uOV.x+r2*(uOV.y+r2*uOV.z))));}float kon=uKon,li=uLi,ti=uTi,sat=uSat,kla=uKla,dun=uDun,zeig=0.;vec3 wb=uWB;
  vec3 ur=vec3(0);if(uMBer){ur=textureLod(uBild,u,uLod+1.2).rgb;if(uRoh){ur*=ur*1.6;ur=ur*(1.+ur/2.56)/(1.+ur);}ur=srgb(ur);}
  for(int i=0;i<uMZ;i++){float w=texture(uMasken,vec3(u,float(i))).r;if(uMR[i].x!=0.)w*=bereich(uMR[i],uMF[i],ur);if(i==uZeig)zeig=w;
   ev+=uMA[i].x*w;kon+=uMA[i].y*w;li+=uMA[i].z*w;ti+=uMB[i].x*w;sat+=uMB[i].y*w;kla+=uMB[i].z*w;
@@ -271,7 +276,7 @@ export class Werkbank{
     if(this.c.width!==breite||this.c.height!==hoehe){this.c.width=breite;this.c.height=hoehe}
     g.viewport(0,0,breite,hoehe);g.useProgram(this.p);this.setzeWeg(s);this.setzeMasken(s);this.setzeMotiv(s);g.uniform1i(this.u('uFrei'),frei);{const A=s.alter;g.uniform1f(this.u('uAlt'),A?A.wert/100:0);if(A){g.uniform2f(this.u('uE1'),...A.l);g.uniform2f(this.u('uE2'),...A.r);g.uniform2f(this.u('uNase'),...A.n);g.uniform1i(this.u('uAltMaske'),!!s.motiv)}}this.setzeFlecken(s);this.setzeKurve(s);
     g.uniformMatrix3fv(this.u('uSicht'),false,[sicht.w,0,0,0,sicht.h,0,sicht.x,sicht.y,1]);g.uniformMatrix3fv(this.u('uGeo'),false,G.m);
-    const F=form(s.form,this.w,this.h);g.uniform1i(this.u('uGeformt'),!F.leer);if(!F.leer){const m=F.P;g.uniformMatrix3fv(this.u('uForm'),false,[m[0],m[3],m[6],m[1],m[4],m[7],m[2],m[5],m[8]]);g.uniform3f(this.u('uWoelb'),...F.skala,F.k)}
+    const F=form(s.form,this.w,this.h,s.objektiv),O=s.objektiv&&fuerShader(s.objektiv,F.L.z);g.uniform1i(this.u('uObj'),!!O);f('uOVs',O?.r||0);if(O){g.uniform4f(this.u('uOA'),...O.a);g.uniform4f(this.u('uOD'),...O.d);g.uniform4f(this.u('uOV'),...O.v);g.uniform3f(this.u('uOR'),...O.t.slice(0,3));g.uniform3f(this.u('uOB'),...O.t.slice(3))}g.uniform1i(this.u('uGeformt'),!F.leer);if(!F.leer){const m=F.P;g.uniformMatrix3fv(this.u('uForm'),false,[m[0],m[3],m[6],m[1],m[4],m[7],m[2],m[5],m[8]]);g.uniform3f(this.u('uWoelb'),...F.skala,F.k)}
     g.uniform2f(this.u('uGr'),this.w,this.h);f('uLod',Math.max(0,Math.log2(G.w*sicht.w/breite)));g.uniform1i(this.u('uRoh'),this.roh);g.uniform1i(this.u('uWarn'),warn);g.uniform1i(this.u('uZeig'),zeig);
     g.uniform3fv(this.u('uWB'),this.weissabgleich(s));f('uEV',s.Exposure2012);
     for(const [n,k] of [['uKon','Contrast2012'],['uLi','Highlights2012'],['uTi','Shadows2012'],['uWe','Whites2012'],['uSw','Blacks2012'],['uTex','Texture'],['uKla','Clarity2012'],['uDun','Dehaze'],['uDyn','Vibrance'],['uSat','Saturation'],['uSch','Sharpness'],['uRau','LuminanceSmoothing'],['uFRau','ColorNoiseReduction']]) f(n,s[k]/100);
@@ -284,4 +289,4 @@ export class Werkbank{
   }
   frei(){this.g.getExtension('WEBGL_lose_context')?.loseContext()}
 }
-export const ohneBearbeitung=s=>({...neu(),crop:s.crop,form:s.form});
+export const ohneBearbeitung=s=>({...neu(),crop:s.crop,form:s.form,objektiv:s.objektiv});
