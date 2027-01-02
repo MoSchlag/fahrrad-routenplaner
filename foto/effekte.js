@@ -54,7 +54,7 @@ export const EFFEKT={ // Name und Ausgangswerte
   kante:['Abgeflachte Kante',{farbe:'#ffffff',farbe2:'#000000',deck:65,winkel:120,groesse:.006}]};
 export const hatFx=e=>!!e.fx&&Object.values(e.fx).some(f=>f&&!f.aus)||(e.fuellung??100)<100;
 const an=(e,k)=>e.fx?.[k]&&!e.fx[k].aus?e.fx[k]:null;
-export const fxRand=e=>{let r=0;for(const k of ['schatten','schein','kontur','innen','glut','kante']){const f=an(e,k);if(f) r=Math.max(r,(f.abstand||0)+f.groesse*1.6)}return r};
+export const fxRand=e=>{let r=0;for(const k of ['schatten','schein','kontur','innen','glut','kante']){const f=an(e,k);if(f) r=Math.max(r,(f.abstand||0)+Math.max(f.groesse,...(f.mehr||[]).map(k=>k.groesse))*1.6)}return r};
 export const skaliereFx=(e,z)=>{if(e.muster) e.muster.kachel*=z;for(const f of Object.values(e.fx||{})) if(f) for(const k of ['abstand','groesse','kachel','px','py']) if(f[k]) f[k]*=z};
 const flaeche=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c};
 // eingefärbter, weicher Umriss. Der Weg über den Schatten der Leinwand geht auch in Safari, das keine Filter kennt
@@ -83,7 +83,10 @@ export function wende(e,c,inhalt,B,durchscheinend,R,bilder){
   const u=(name,k,f)=>{if(loch) schnitt(k,c,'destination-out');unten.push({name,c:k,deck:f.deck/100,misch:f.misch})};
   if(f=an(e,'schatten')) u('Schatten',halo(c,f,B,...weg(f,B)),f);
   if(f=an(e,'schein')) u('Schein',halo(c,f,B),f);
-  const K=an(e,'kontur'),kr=K?K.groesse*B:0;if(K&&K.lage!=='innen') u('Kontur',riss(dicker(c,K.lage==='mitte'?kr/2:kr),K.farbe),K);
+  const K=an(e,'kontur'),kr=K?K.groesse*B:0;
+  // mehrere Konturen: die obere spart die unteren aus
+  const ringe=(q,nicht)=>{const l=[];let frei=null;for(const k of K?[K,...(K.mehr||[])]:[]){if(k.lage===nicht) continue;const d=dicker(q(),k.groesse*B/(k.lage==='mitte'?2:1)),r=riss(d,k.farbe);if(frei) schnitt(r,frei,'destination-out');l.unshift([r,k]);if(frei){const m=flaeche(c.width,c.height),x=m.getContext('2d');x.drawImage(frei,0,0);x.drawImage(d,0,0);frei=m}else frei=d}return l};
+  for(const [r,k] of ringe(()=>c,'innen')) u('Kontur',r,k);
   const oben=[],o=(k,f,deck=f.deck,misch=f.misch)=>oben.push({c:schnitt(k,c),deck:deck/100,misch}),I=()=>I.c??=gegen(c);
   if(f=an(e,'muster')){const k=flaeche(c.width,c.height);kachele(k.getContext('2d'),f,bilder,B,f.an==='foto'?R.fx:R.x,f.an==='foto'?R.fy:R.y,0,0,k.width,k.height);o(k,f)}
   if(f=an(e,'verlauf')){const k=flaeche(c.width,c.height),x=k.getContext('2d'),a=(f.winkel??90)*Math.PI/180,C=Math.cos(a),S=-Math.sin(a),mx=R.x+R.w/2,my=R.y+R.h/2,l=(Math.abs(C)*R.w+Math.abs(S)*R.h)/2,g=f.kreis?x.createRadialGradient(mx,my,0,mx,my,Math.max(R.w,R.h)/2):x.createLinearGradient(mx-C*l,my-S*l,mx+C*l,my+S*l);stufe(g,f.stufen||[[0,f.farbe2],[1,f.farbe]]);x.fillStyle=g;x.fillRect(0,0,k.width,k.height);o(k,f)}
@@ -93,8 +96,10 @@ export function wende(e,c,inhalt,B,durchscheinend,R,bilder){
   if(f=an(e,'glut')) o(halo(I(),f,B),f);
   if(f=an(e,'innen')) o(halo(I(),f,B,...weg(f,B)),f);
   if(f=an(e,'kante')){const [dx,dy]=weg(f,B);o(riss(I(),f.farbe,f.groesse*B,dx,dy),f,f.deck,'screen');o(riss(I(),f.farbe2,f.groesse*B,-dx,-dy),f,f.deck,'multiply')}
-  if(K&&K.lage!=='aussen') o(riss(dicker(I(),K.lage==='mitte'?kr/2:kr),K.farbe),K);
+  for(const [r,k] of ringe(I,'aussen')) o(r,k);
   const m=flaeche(c.width,c.height),x=m.getContext('2d');if(fuell<1||!oben.length){x.globalAlpha=fuell;x.drawImage(inhalt,0,0)}else{x.drawImage(inhalt,0,0);for(let i=0;i<7;i++){const k=flaeche(c.width,c.height);k.getContext('2d').drawImage(m,0,0);x.globalCompositeOperation='destination-over';x.drawImage(k,0,0)}}
+  // Hat die Ebene einen eigenen Mischmodus, verrechnet Photoshop jeden inneren Effekt einzeln mit dem Hintergrund
+  if(e.misch&&!e.fxgruppe&&oben.length) return {unten,mitte:fuell===1?schnitt(m,c)||m:m,innen:oben.map(t=>({...t,misch:!t.misch||t.misch==='source-over'?e.misch:t.misch}))};
   for(const t of oben){x.globalCompositeOperation=t.misch||'source-over';x.globalAlpha=t.deck;x.drawImage(t.c,0,0)}x.globalAlpha=1;if(oben.length&&fuell===1) schnitt(m,c);
   return {unten,mitte:m};
 }

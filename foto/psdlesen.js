@@ -1,6 +1,6 @@
 // Gehört zum Worker tif.js: liest die einzelnen Ebenen einer Photoshop-Datei. Aufbau nach Adobes veröffentlichter Formatbeschreibung.
 'use strict';
-const PMISCH={'norm':'source-over','pass':'source-over','diss':'source-over','mul ':'multiply','scrn':'screen','over':'overlay','sLit':'soft-light','hLit':'hard-light','dark':'darken','lite':'lighten','div ':'color-dodge','idiv':'color-burn','lddg':'lighter','diff':'difference','smud':'exclusion','hue ':'hue','sat ':'saturation','colr':'color','lum ':'luminosity'};
+const PMISCH={'norm':'source-over','pass':'source-over','diss':'source-over','mul ':'multiply','scrn':'screen','over':'overlay','sLit':'soft-light','hLit':'hard-light','dark':'darken','lite':'lighten','div ':'color-dodge','idiv':'color-burn','lddg':'lighter','lbrn':'linear-burn','lLit':'linear-light','vLit':'vivid-light','pLit':'pin-light','hMix':'hard-mix','dkCl':'darker-color','lgCl':'lighter-color','fsub':'subtract','fdiv':'divide','diff':'difference','smud':'exclusion','hue ':'hue','sat ':'saturation','colr':'color','lum ':'luminosity'};
 const PLANG=new Set(['LMsk','Lr16','Lr32','Layr','Mt16','Mt32','Mtrn','Alph','FMsk','lnk2','FEid','FXid','PxSD']);
 const ptext=(b,a,n)=>String.fromCharCode(...b.subarray(a,a+n));
 const pfinde=(b,t,ab=0)=>{const c=[...t].map(z=>z.charCodeAt(0));aussen:for(let i=ab;i<=b.length-c.length;i++){for(let j=0;j<c.length;j++) if(b[i+j]!==c[j]) continue aussen;return i+c.length}return -1};
@@ -32,8 +32,8 @@ async function pfiltermasken(f,bl,W,H){
       p+=8+Math.ceil(n/4)*4}}return m;
 }
 function psmart(z,W,masken,melde){
-  const d=z.SoLd||z.SoLE;if(d){const o=pangaben(d,16)||pangaben(d,12);if(!o?.Idnt) return null;const t=o.nonAffineTransform||o.Trnf;if(!t||t.length!==8) return null;const fi=o.filterFX&&o.filterFX.enab!==false?pfilter(o.filterFX,W,melde):{};if(!fi) return null;const fm=Object.keys(fi).length&&o.filterFX.filterMaskEnable!==false?masken?.get(o.placed):null;if(fm===false){melde?.('Smartfilter mit besonderer Maske');return null}if(fm?.png) fi.maske=fm;const w=o.warp?.warpStyle?o.warp:null;let netz=null;
-    if(w&&w.warpStyle!=='warpNone'){const q=w.customEnvelopeWarp?.meshPoints,g=w.bounds;if(w.warpStyle!=='warpCustom'||!q||!g||q.Hrzn?.length!==16||q.Vrtc?.length!==16) return null;const b=g.Rght-g.Left,h=g.Btom-g.Top;if(!(b>0&&h>0)) return null;netz=q.Hrzn.map((x,i)=>[(x-g.Left)/b,(q.Vrtc[i]-g.Top)/h]);if(netz.every(([x,y],i)=>Math.abs(x-i%4/3)<.002&&Math.abs(y-(i>>2)/3)<.002)) netz=null}
+  const d=z.SoLd||z.SoLE;if(d){const o=pangaben(d,16)||pangaben(d,12);if(!o?.Idnt) return null;const t=o.nonAffineTransform||o.Trnf;if(!t||t.length!==8) return null;const fi=o.filterFX&&o.filterFX.enab!==false?pfilter(o.filterFX,W,melde):{};if(!fi) return null;const fm=Object.keys(fi).length&&o.filterFX.filterMaskEnable!==false?masken?.get(o.placed):null;if(fm===false){melde?.('Smartfilter mit besonderer Maske');return null}if(fm?.png) fi.maske=fm;if(o.quiltWarp) return null;const w=o.warp?.warpStyle?o.warp:null;let netz=null;
+    if(w&&w.warpStyle!=='warpNone'){const q=w.customEnvelopeWarp?.meshPoints,g=w.bounds;if(o.quiltWarp||w.warpStyle!=='warpCustom'||!q||!g||q.Hrzn?.length!==16||q.Vrtc?.length!==16) return null;const b=g.Rght-g.Left,h=g.Btom-g.Top;if(!(b>0&&h>0)) return null;netz=q.Hrzn.map((x,i)=>[(x-g.Left)/b,(q.Vrtc[i]-g.Top)/h]);if(netz.every(([x,y],i)=>Math.abs(x-i%4/3)<.002&&Math.abs(y-(i>>2)/3)<.002)) netz=null}
     return {id:o.Idnt,t,netz,...(Object.keys(fi).length?{filter:fi}:{})}}
   const p=z.PlLd;if(p&&pfinde(p,'warpNone')>=0){const n=p[8],id=ptext(p,9,n),v=new DataView(p.buffer,p.byteOffset,p.byteLength),a=9+n+16;return {id,t:Array.from({length:8},(_,i)=>v.getFloat64(a+i*8))}}return null;
 }
@@ -45,8 +45,13 @@ async function peingebettet(f,bl){ // Kennung → {ab, n, name}
 }
 const plesbar=k=>k[0]===0xff&&k[1]===0xd8||k[0]===0x89&&k[1]===0x50||ptext(k,0,4)==='8BPS'||ptext(k,0,4)==='GIF8'||ptext(k,8,4)==='WEBP';
 function ppfad(vek){ // Vektormaske als Teilpfade in Bildanteilen; null, wenn leer, ausgeschaltet oder umgekehrt
-  if(!vek||vek.length<34) return null;const v=new DataView(vek.buffer,vek.byteOffset,vek.byteLength);if(v.getUint32(4)&5) return null;const T=[];for(let o=8;o+26<=vek.length;o+=26){const s=v.getUint16(o),F=i=>v.getInt32(o+i)/16777216;if(s===0||s===3) T.push({zu:s===0,k:[]});else if([1,2,4,5].includes(s)&&T.length) T.at(-1).k.push([F(6),F(2),F(14),F(10),F(22),F(18)])}
-  const t=T.filter(t=>t.k.length>1);return t.length?t:null;
+  if(!vek||vek.length<34) return null;const v=new DataView(vek.buffer,vek.byteOffset,vek.byteLength);if(v.getUint32(4)&5) return null;const T=[];for(let o=8;o+26<=vek.length;o+=26){const s=v.getUint16(o),F=i=>v.getInt32(o+i)/16777216;if(s===0||s===3) T.push({zu:s===0,k:[],op:v.getInt16(o+4),voll:v.getUint16(o+6)===2});else if([1,2,4,5].includes(s)&&T.length) T.at(-1).k.push([F(6),F(2),F(14),F(10),F(22),F(18)])}
+  const t=T.filter(t=>t.k.length>1);if(!t.length) return null;
+  // Die App füllt alle Teilpfade auf einmal. Schneiden, Abziehen oder überlappendes Vereinen kann sie so nicht, dann null
+  const kasten=t=>{const X=t.k.flatMap(k=>[k[0],k[2],k[4]]),Y=t.k.flatMap(k=>[k[1],k[3],k[5]]);return [Math.min(...X),Math.min(...Y),Math.max(...X),Math.max(...Y)]},K=t.map(kasten),frei=(a,b)=>a[2]<=b[0]||b[2]<=a[0]||a[3]<=b[1]||b[3]<=a[1];
+  for(let i=1;i<t.length;i++) if(t[i].op>0&&!(t[i].op===1&&K.slice(0,i).every(k=>frei(k,K[i])))) return null;if(t.length>1&&t[0].op>1) return null;
+  const voll=t.every(t=>t.voll);if(voll&&t.length>1&&t.slice(1).some(x=>x.op<=0)&&!K.every((k,i)=>K.slice(0,i).every(j=>frei(j,k)))&&t.slice(1).some(x=>x.op===0)) return null;
+  return Object.assign(t.map(({zu,k})=>({zu,k})),{voll});
 }
 // Texte: Inhalt und Schrift stehen in einer eigenen, PostScript-ähnlichen Sprache („EngineData“)
 function pmaschine(b){
@@ -101,23 +106,30 @@ function psdEffekte(z,W,licht,melde){
   if(f=q('DrSh','dropShadowMulti')) fx.schatten={farbe:farbe(f.Clr),deck:f.Opct,misch:m(f),winkel:win(f),abstand:r(g(f.Dstn)),groesse:r(g(f.blur)),dicht:f.Ckmt||0};
   if(f=q('IrSh','innerShadowMulti')) fx.innen={farbe:farbe(f.Clr),deck:f.Opct,misch:m(f),winkel:win(f),abstand:r(g(f.Dstn)),groesse:r(g(f.blur)),dicht:f.Ckmt||0};
   const schein=f=>({farbe:farbe(f.Clr||f.Grad?.Clrs?.[0]?.Clr),deck:f.Opct,misch:m(f),groesse:r(g(f.blur)),dicht:f.Ckmt||0});if(f=q('OrGl')) fx.schein=schein(f);if(f=q('IrGl')) fx.glut=schein(f);
-  if(f=q('FrFX','frameFXMulti')){if(f.Clr) fx.kontur={farbe:farbe(f.Clr),deck:f.Opct,misch:m(f),groesse:r(g(f.Sz)),lage:{OutF:'aussen',InsF:'innen',CtrF:'mitte'}[f.Styl]||'aussen'};else melde('Kontur mit Verlauf oder Muster')}
+  const viele=k=>(o[k]||[]).filter(f=>f&&f.enab&&f.present!==false),eine=f=>({farbe:farbe(f.Clr),deck:f.Opct,misch:m(f),groesse:r(g(f.Sz)),lage:{OutF:'aussen',InsF:'innen',CtrF:'mitte'}[f.Styl]||'aussen'});
+  {const l=viele('frameFXMulti'),K=l.length?l:[o.FrFX].filter(f=>f&&f.enab&&f.present!==false);if(K.some(f=>!f.Clr)) melde('Kontur mit Verlauf oder Muster');const E=K.filter(f=>f.Clr).map(eine);if(E.length) fx.kontur={...E[0],...(E.length>1?{mehr:E.slice(1)}:{})}}
+  for(const [k,t] of [['dropShadowMulti','mehrere Schlagschatten'],['innerShadowMulti','mehrere Schatten nach innen'],['solidFillMulti','mehrere Farbüberlagerungen'],['gradientFillMulti','mehrere Verlaufsüberlagerungen']]) if(viele(k).length>1) melde(t+', nur der oberste');
   if(f=q('SoFi','solidFillMulti')) fx.farbe={farbe:farbe(f.Clr),deck:f.Opct,misch:m(f)};
   if(f=q('GrFl','gradientFillMulti')){const S=pstufen(f);if(S){fx.verlauf={farbe:S.at(-1)[1],farbe2:S[0][1],...(S.length>2||S.some(s=>s[2]<1)?{stufen:S}:{}),deck:f.Opct,misch:m(f),winkel:f.Angl??90,...((f.Type||'').trim()==='Rdl'?{kreis:true}:{})};}else melde('Verlaufsüberlagerung')}
   if(f=q('ebbl')){fx.kante={farbe:farbe(f.hglC),farbe2:farbe(f.sdwC),deck:Math.round(((f.hglO??75)+(f.sdwO??75))/2),winkel:win(f),groesse:r(g(f.blur))};melde('abgeflachte Kante, nur ungefähr')}
   if(f=q('ChFX')) fx.glanz={farbe:farbe(f.Clr),deck:f.Opct,misch:m(f),winkel:f.lagl??19,abstand:r(g(f.Dstn)),groesse:r(g(f.blur)),um:f.Invr!==false};
   if(f=q('patternFill')){const id=f.Ptrn?.Idnt;if(id) fx.muster={id,skala:f.Scl??100,deck:f.Opct??100,misch:m(f),an:f.Algn===false?'foto':'ebene',px:r(g(f.phase?.Hrzn)),py:r(g(f.phase?.Vrtc))};else melde('Musterüberlagerung')}return Object.keys(fx).length?fx:null;
 }
+// Mischfarbe zweier Farben im Farbraum OKLab („Perzeptuell“) oder in linearem Licht
+const pmittel=ok=>(a,b,t)=>{const rein=h=>{const c=[1,3,5].map(i=>{const x=parseInt(h.slice(i,i+2),16)/255;return x<=.04045?x/12.92:((x+.055)/1.055)**2.4});if(!ok) return c;const [r,g,b]=c,l=Math.cbrt(.4122214708*r+.5363325363*g+.0514459929*b),m=Math.cbrt(.2119034982*r+.6806995451*g+.1073969566*b),s=Math.cbrt(.0883024619*r+.2817188376*g+.6299787005*b);return [.2104542553*l+.793617785*m-.0040720468*s,1.9779984951*l-2.428592205*m+.4505937099*s,.0259040371*l+.7827717662*m-.808675766*s]},x=rein(a),y=rein(b);let q=x.map((v,i)=>v+(y[i]-v)*t);
+  if(ok){const [L,A,B]=q,l=(L+.3963377774*A+.2158037573*B)**3,m=(L-.1055613458*A-.0638541728*B)**3,s=(L-.0894841775*A-1.291485548*B)**3;q=[4.0767416621*l-3.3077115913*m+.2309699292*s,-1.2684380046*l+2.6097574011*m-.3413193965*s,-.0041960863*l-.7034186147*m+1.707614701*s]}
+  return '#'+q.map(v=>{v=Math.max(0,Math.min(1,v));v=v<=.0031308?12.92*v:1.055*v**(1/2.4)-.055;return Math.round(v*255).toString(16).padStart(2,'0')}).join('')};
 function pstufen(f){ // Farb- und Deckungsstufen eines Verlaufs zusammenführen: [[Stelle, Farbe, Deckung]]
   const C=(f.Grad?.Clrs||[]).map(c=>[c.Lctn/4096,phex(c.Clr)]).filter(c=>c[1]).sort((a,b)=>a[0]-b[0]);if(!C.length) return null;const A=(f.Grad.Trns||[]).map(t=>[t.Lctn/4096,(t.Opct??100)/100]).sort((a,b)=>a[0]-b[0]);if(!A.length) A.push([0,1]);
   const an=(l,p,m)=>{if(p<=l[0][0]) return l[0][1];for(let i=1;i<l.length;i++) if(p<=l[i][0]) return m(l[i-1][1],l[i][1],(p-l[i-1][0])/Math.max(1e-6,l[i][0]-l[i-1][0]));return l.at(-1)[1]},hex=(a,b,t)=>'#'+[1,3,5].map(i=>Math.round(parseInt(a.slice(i,i+2),16)*(1-t)+parseInt(b.slice(i,i+2),16)*t).toString(16).padStart(2,'0')).join('');
-  let l=[...new Set([0,1,...C.map(c=>c[0]),...A.map(a=>a[0])])].sort((a,b)=>a-b).map(p=>[+p.toFixed(4),an(C,p,hex),+an(A,p,(a,b,t)=>a+(b-a)*t).toFixed(3)]);if(f.Rvrs) l=l.map(([p,c,a])=>[+(1-p).toFixed(4),c,a]).reverse();return l;
+  const art=(f.gradientsInterpolationMethod||f.gs99||'').trim(),H=/^(Perc|Lnr)$/.test(art)?pmittel(art==='Perc'):hex;
+  let l=[...new Set([0,1,...C.map(c=>c[0]),...A.map(a=>a[0]),...(H!==hex?C.slice(1).flatMap((c,i)=>[1,2,3,4,5,6,7].map(k=>C[i][0]+(c[0]-C[i][0])*k/8)):[])])].sort((a,b)=>a-b).map(p=>[+p.toFixed(4),an(C,p,H),+an(A,p,(a,b,t)=>a+(b-a)*t).toFixed(3)]);if(f.Rvrs) l=l.map(([p,c,a])=>[+(1-p).toFixed(4),c,a]).reverse();return l;
 }
 const phsb=(h,s,b)=>{s/=100;b*=2.55;const k=n=>{const t=(n+h/60)%6;return b*(1-s*Math.max(0,Math.min(t,4-t,1)))};return {Rd:k(5),Grn:k(3),Bl:k(1)}};
 const phex=c=>c&&'Strt' in c?phex(phsb(c.H||0,c.Strt,c.Brgh)):c&&'Gry' in c?phex({Rd:255-c.Gry*2.55,Grn:255-c.Gry*2.55,Bl:255-c.Gry*2.55}):c&&'redFloat' in c?phex({Rd:c.redFloat*255,Grn:c.greenFloat*255,Bl:c.blueFloat*255}):c&&'Rd' in c?'#'+[c.Rd,c.Grn,c.Bl].map(v=>Math.max(0,Math.min(255,Math.round(v))).toString(16).padStart(2,'0')).join(''):null;
 function pform(z){ // Formebene mit einfarbiger Füllung oder Kontur
   const T=ppfad(z.vmsk||z.vsms);if(!T) return null;const st=z.vstk&&pangaben(z.vstk,4),inh=z.SoCo?pangaben(z.SoCo,4):z.vscg&&ptext(z.vscg,0,4)==='SoCo'?pangaben(z.vscg,8):null,f=phex(inh?.Clr);if(!f) return null;const rand=st?.strokeEnabled,rf=phex(st?.strokeStyleContent?.Clr);if(rand&&!rf) return null;
-  return {teile:T,farbe:f,fuell:st?st.fillEnabled!==false:true,rand:rand?st.strokeStyleLineWidth||0:0,randfarbe:rf||'#ffffff'};
+  return {teile:[...T],...(T.voll?{regel:'voll'}:{}),farbe:f,fuell:st?st.fillEnabled!==false:true,rand:rand?st.strokeStyleLineWidth||0:0,randfarbe:rf||'#ffffff'};
 }
 // Einstellungsebenen, soweit die App etwas Entsprechendes hat; ungefaehr: true, wenn nicht genau gleich
 function peinstellung(z){
@@ -150,7 +162,7 @@ function psaetze(R,gross){ // Ebenensätze; wirft RangeError, wenn das gelesene 
   const v=new DataView(R.buffer,R.byteOffset,R.byteLength),n=Math.abs(v.getInt16(0));let p=2;const L=[];
   for(let i=0;i<n;i++){const e={t:v.getInt32(p),l:v.getInt32(p+4),b:v.getInt32(p+8),r:v.getInt32(p+12),kan:[],z:{}};const nk=v.getUint16(p+16);p+=18;for(let k=0;k<nk;k++){e.kan.push({id:v.getInt16(p),len:gross?Number(v.getBigUint64(p+2)):v.getUint32(p+2)});p+=gross?10:6}
     if(v.getUint32(p)!==0x3842494d) throw new Error('Datei beschädigt');e.misch=ptext(R,p+4,4);e.deck=v.getUint8(p+8)/255;e.schnitt=v.getUint8(p+9)===1;e.aus=!!(v.getUint8(p+10)&2);const ende=p+16+v.getUint32(p+12);p+=16;v.getUint8(ende-1);
-    const ml=v.getUint32(p);if(ml>=18) e.maske={t:v.getInt32(p+4),l:v.getInt32(p+8),b:v.getInt32(p+12),r:v.getInt32(p+16),grund:v.getUint8(p+20),aus:!!(v.getUint8(p+21)&2)};p+=4+ml;p+=4+v.getUint32(p);
+    const ml=v.getUint32(p);if(ml>=18) e.maske={t:v.getInt32(p+4),l:v.getInt32(p+8),b:v.getInt32(p+12),r:v.getInt32(p+16),grund:v.getUint8(p+20),aus:!!(v.getUint8(p+21)&2)};p+=4+ml;{const l=v.getUint32(p);for(let j=0;j+8<=l;j++) if(v.getUint8(p+4+j)!==(j%4<2?0:255)) e.wenn=true;p+=4+l}
     const nl=v.getUint8(p);e.name=new TextDecoder('macintosh').decode(R.subarray(p+1,p+1+nl));p+=Math.ceil((nl+1)/4)*4;
     while(p+12<=ende){const s=ptext(R,p,4);if(s!=='8BIM'&&s!=='8B64') break;const k=ptext(R,p+4,4),lang=gross&&PLANG.has(k),l=lang?Number(v.getBigUint64(p+8)):v.getUint32(p+8),a=p+(lang?16:12);e.z[k]=R.subarray(a,a+l);p=a+l+(l&1)}
     if(e.z.luni){const q=e.z.luni,c=new DataView(q.buffer,q.byteOffset,q.byteLength),m=c.getUint32(0);let t='';for(let j=0;j<m&&4+j*2+2<=q.length;j++) t+=String.fromCharCode(c.getUint16(4+j*2));e.name=t.replace(/\0+$/,'')||e.name}
@@ -169,7 +181,7 @@ async function psdEbenen(f,grenze){
   let S;for(let n=Math.min(lang,4e6);;n=Math.min(lang,n*4)){try{S=psaetze(await teil(f,ort,n),gross);break}catch(e){if(!(e instanceof RangeError)||n>=lang) throw e}}
   const L=S.L;let q=ort+S.ende;for(const e of L) for(const c of e.kan){c.ort=q;q+=c.len}
   // Gruppen von oben nach unten auflösen
-  const offen=[];for(let i=L.length-1;i>=0;i--){const e=L[i];if(e.teiler===1||e.teiler===2) offen.push(i);else if(e.teiler===3) offen.pop();else e.eltern=[...offen]}
+  const offen=[];for(let i=L.length-1;i>=0;i--){const e=L[i];if(e.teiler===1||e.teiler===2) offen.push(i);else if(e.teiler===3) e.gruppe=offen.pop();else e.eltern=[...offen]}
   const bild=e=>e.r>e.l&&e.b>e.t&&e.kan.some(c=>c.id===0&&c.len>2),summe=L.reduce((s,e)=>s+(bild(e)?(e.r-e.l)*(e.b-e.t):0),0),z=Math.min(1,Math.sqrt(grenze/Math.max(1,summe)),8192/Math.max(W,H)),fl=bits===32,nicht=new Set();
   const kanal=async(c,w,h)=>{const d=await teil(f,c.ort,c.len),komp=d[0]<<8|d[1],zb=w*bits/8;let a;
     if(komp===0) a=d.slice(2,2+zb*h);else if(komp===1){const v=new DataView(d.buffer),s=gross?4:2;let o=2+h*s;a=new Uint8Array(zb*h);for(let y=0;y<h;y++){const l=gross?v.getUint32(2+y*4):v.getUint16(2+y*2);a.set(entpacke(32773,d.subarray(o,o+l),zb),y*zb);o+=l}}else a=await entpacke(8,d.subarray(2),zb*h);
@@ -178,16 +190,18 @@ async function psdEbenen(f,grenze){
   const masken=new Map(),maske=async i=>{ // alle Masken einer Ebene oder Gruppe als Liste {c,l,t,r,b,grund}
     if(masken.has(i)) return masken.get(i);const e=L[i],aus=[],M=e.maske,c=e.kan.find(c=>c.id===-2);
     if(M&&c&&!M.aus){const w=M.r-M.l,h=M.b-M.t;let t=null;if(w>0&&h>0){const a=await kanal(c,w,h),I=new ImageData(w,h);for(let j=0;j<w*h;j++) I.data[j*4+3]=a[j]/voll*255;let x;[t,x]=leinen(w,h);x.putImageData(I,0,0)}aus.push({c:t,l:M.l,t:M.t,r:M.r,b:M.b,grund:M.grund/255})}
-    const vek=e.z.vmsk||e.z.vsms;if(vek&&!e.kan.some(c=>c.id===-3)){const v=new DataView(vek.buffer,vek.byteOffset,vek.byteLength),fl=v.getUint32(4);if(!(fl&4)&&vek.length>=34){const f2=Math.min(1,3000/Math.max(W,H)),[t,x]=leinen(Math.round(W*f2),Math.round(H*f2)),weg=new Path2D();let K=[],zu=false;const F=o=>v.getInt32(o)/16777216,los=()=>{if(K.length>1){weg.moveTo(K[0][2],K[0][3]);for(let j=1;j<K.length+(zu?1:0);j++){const a=K[j-1],b=K[j%K.length];weg.bezierCurveTo(a[4],a[5],b[0],b[1],b[2],b[3])}if(zu) weg.closePath()}K=[]};
-        for(let o=8;o+26<=vek.length;o+=26){const s=v.getUint16(o);if(s===0||s===3){los();zu=s===0}else if([1,2,4,5].includes(s)) K.push([F(o+6)*t.width,F(o+2)*t.height,F(o+14)*t.width,F(o+10)*t.height,F(o+22)*t.width,F(o+18)*t.height])}los();x.fill(weg,'evenodd');if(fl&1){x.globalCompositeOperation='source-out';x.fillRect(0,0,t.width,t.height)}aus.push({c:t,l:0,t:0,r:W,b:H,grund:0})}}
+    const vek=e.z.vmsk||e.z.vsms;if(vek&&!e.kan.some(c=>c.id===-3)){const v=new DataView(vek.buffer,vek.byteOffset,vek.byteLength),fl=v.getUint32(4);if(!(fl&4)&&vek.length>=34){const f2=Math.min(1,3000/Math.max(W,H)),[t,x]=leinen(Math.round(W*f2),Math.round(H*f2)),weg0=()=>new Path2D();let weg=weg0(),K=[],zu=false,op=1,voll=false,Z=[];const F=o=>v.getInt32(o)/16777216,los=()=>{if(K.length>1){weg.moveTo(K[0][2],K[0][3]);for(let j=1;j<K.length+(zu?1:0);j++){const a=K[j-1],b=K[j%K.length];weg.bezierCurveTo(a[4],a[5],b[0],b[1],b[2],b[3])}if(zu) weg.closePath();Z.push({weg,op,voll});weg=weg0()}K=[]};
+        for(let o=8;o+26<=vek.length;o+=26){const s=v.getUint16(o);if(s===0||s===3){los();zu=s===0;op=v.getInt16(o+4);voll=v.getUint16(o+6)===2}else if([1,2,4,5].includes(s)) K.push([F(o+6)*t.width,F(o+2)*t.height,F(o+14)*t.width,F(o+10)*t.height,F(o+22)*t.width,F(o+18)*t.height])}los();if(Z.slice(1).every(q=>q.op<=0)){for(const q of Z) weg.addPath(q.weg);x.fill(weg,Z.length===1&&Z[0].voll?'nonzero':'evenodd')}else for(const [i,q] of Z.entries()){x.globalCompositeOperation=i?({0:'xor',1:'source-over',2:'destination-out',3:'destination-in'}[q.op]||'xor'):'source-over';x.fill(q.weg,q.voll?'nonzero':'evenodd')}x.globalCompositeOperation='source-over';if(fl&1){x.globalCompositeOperation='source-out';x.fillRect(0,0,t.width,t.height)}aus.push({c:t,l:0,t:0,r:W,b:H,grund:0})}}
     masken.set(i,aus);return aus};
   const png=async c=>(await c.convertToBlob({type:'image/png'})).arrayBuffer();
   if(fxbl.length) fxmasken=await pfiltermasken(f,fxbl,W,H).catch(e=>{console.warn('Filtermasken',e);return null});const drin=verweise.length?await peingebettet(f,verweise):new Map();const muster=kacheln.length?await pmuster(f,kacheln):new Map();postMessage({kopf:{W:Math.round(W*z),H:Math.round(H*z),z,zahl:L.filter(e=>!e.teiler).length}});if(muster.size) postMessage({muster:[...muster].map(([id,m])=>({id,...m}))});let erste=true;
   for(const [i,e] of L.entries()){
+    if(e.teiler===3&&e.gruppe!==undefined){const z=L[e.gruppe].z,b=z.artb||z.artd||z.abdd,a=b&&pangaben(b,4),q=a?.artboardRect;if(q&&a.artboardBackgroundType!==3){const c=a.artboardBackgroundType===2?'#000000':a.artboardBackgroundType===4||!a.artboardBackgroundType?phex(a.Clr)||'#ffffff':'#ffffff',w=q.Rght-q.Left,h=q.Btom-q.Top;if(w>0&&h>0) postMessage({ebene:{name:'Fläche von '+L[e.gruppe].name,deck:100,misch:'source-over',gruppe:e.gruppe,art:'vektor',form:'rechteck',fuell:true,rand:0,randfarbe:'#ffffff',farbe:c,x:(q.Left+w/2)/W,y:(q.Top+h/2)/H,gr:w/W,hv:h/w,w:0}})}}
     if(e.teiler) continue;const aussen=e.eltern[0],o={name:e.name,deck:Math.round(e.deck*1000)/10,misch:PMISCH[e.misch],aus:e.aus,schnitt:e.schnitt};
+    if(e.wenn) nicht.add('„Mischen, wenn“ bei „'+e.name+'“');
     if(!o.misch){nicht.add('ein Mischmodus bei „'+e.name+'“');o.misch='source-over'}
-    for(const j of e.eltern.slice(1)){o.deck*=L[j].deck;o.aus||=L[j].aus}for(const j of e.eltern.slice(1)) if(psdEffekte(L[j].z,W,licht,()=>{})) nicht.add('Ebeneneffekte der Gruppe „'+L[j].name+'“');for(const j of e.eltern) if(!['pass','norm'].includes(L[j].misch)) nicht.add('der Mischmodus der Gruppe „'+L[j].name+'“');
-    if(aussen!==undefined) o.gruppe=aussen;const fx=psdEffekte(e.z,W,licht,t=>nicht.add(`${t} („${e.name}“)`));if(fx) o.fx=fx;if(e.fuellung<100){if(fx) o.fuellung=e.fuellung;else o.deck=Math.round(o.deck*e.fuellung)/100}
+    for(const j of e.eltern.slice(1)){o.deck*=L[j].deck;o.aus||=L[j].aus}for(const j of e.eltern.slice(1)) if(psdEffekte(L[j].z,W,licht,()=>{})) nicht.add('Ebeneneffekte der Gruppe „'+L[j].name+'“');for(const j of e.eltern.slice(1)) if(!['pass','norm'].includes(L[j].misch)) nicht.add('der Mischmodus der Gruppe „'+L[j].name+'“');
+    if(aussen!==undefined) o.gruppe=aussen;const fx=psdEffekte(e.z,W,licht,t=>nicht.add(`${t} („${e.name}“)`));if(fx){o.fx=fx;if(e.z.infx?.[0]) o.fxgruppe=true}if(e.fuellung<100){if(fx) o.fuellung=e.fuellung;else o.deck=Math.round(o.deck*e.fuellung)/100}
     let R=null;const form=pform(e.z),eigene=form&&!(e.maske&&e.kan.some(c=>c.id===-2&&c.len>2));
     if(eigene){Object.assign(o,{art:'vektor',form:'pfad',x:.5,y:.5,gr:1,hv:H/W,w:0,...form,rand:form.rand/W});R=[0,0,W,H]}else
     if(bild(e)){const w=e.r-e.l,h=e.b-e.t,k=id=>e.kan.find(c=>c.id===id&&c.len>2),n=foto===2?3:foto===5?4:1,E=[];for(let c=0;c<n;c++) E.push(k(c)?await kanal(k(c),w,h):null);const A=k(-1)?await kanal(k(-1),w,h):null,I=new ImageData(w,h),d=I.data,px=[0,0,0,0],rgb=[0,0,0],farbe=umrechner(T,foto,bits,fl,4);let dicht=true;
@@ -201,5 +215,5 @@ async function psdEbenen(f,grenze){
     if(M.length){const s=Math.min(z,4096/Math.max(R[2],R[3])),[c,x]=leinen(Math.round(R[2]*s),Math.round(R[3]*s));x.fillRect(0,0,c.width,c.height);for(const m of M){const [t,y]=leinen(c.width,c.height);y.globalAlpha=m.grund;y.fillRect(0,0,t.width,t.height);y.globalAlpha=1;if(m.c){const r=[(m.l-R[0])*s,(m.t-R[1])*s,(m.r-m.l)*s,(m.b-m.t)*s];y.clearRect(...r);y.imageSmoothingQuality='high';y.drawImage(m.c,...r)}x.globalCompositeOperation='destination-in';x.drawImage(t,0,0)}o.maske=await png(c)}
     postMessage({ebene:o},[o.bild,o.maske].filter(Boolean));
   }
-  const gr=L.map((e,i)=>e.teiler===1||e.teiler===2?{i,name:e.name,deck:Math.round(e.deck*1000)/10,aus:e.aus,fx:psdEffekte(e.z,W,licht,t=>nicht.add(`${t} („${e.name}“)`))}:null).filter(Boolean);return {nicht:[...nicht],gruppen:gr};
+  const gr=L.map((e,i)=>e.teiler===1||e.teiler===2?{i,name:e.name,deck:Math.round(e.deck*1000)/10,aus:e.aus,...(!['pass','norm'].includes(e.misch)&&PMISCH[e.misch]?{misch:PMISCH[e.misch]}:{}),fx:psdEffekte(e.z,W,licht,t=>nicht.add(`${t} („${e.name}“)`))}:null).filter(Boolean);return {nicht:[...nicht],gruppen:gr};
 }

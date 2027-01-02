@@ -4,7 +4,7 @@ export function ebenenLesen(f,grenze,nimm){ // nimm wird für Kopf und jede Eben
   const w=new Worker(new URL('./tif.js',import.meta.url));let kette=Promise.resolve();
   return new Promise((ja,nein)=>{w.onerror=e=>nein(new Error(e.message||'Datei nicht lesbar'));w.onmessage=({data:m})=>{if(m.fehler) nein(new Error(m.fehler));else if(m.ende) kette.then(()=>ja(m.ende),nein);else kette=kette.then(()=>nimm(m))};w.postMessage({f,ebenen:grenze})}).finally(()=>w.terminate());
 }
-const KENN={'source-over':'norm',multiply:'mul ',screen:'scrn',overlay:'over','soft-light':'sLit','hard-light':'hLit',darken:'dark',lighten:'lite','color-dodge':'div ','color-burn':'idiv',lighter:'lddg',difference:'diff',exclusion:'smud',hue:'hue ',saturation:'sat ',color:'colr',luminosity:'lum '};
+const KENN={'source-over':'norm',multiply:'mul ',screen:'scrn',overlay:'over','soft-light':'sLit','hard-light':'hLit',darken:'dark',lighten:'lite','color-dodge':'div ','color-burn':'idiv',lighter:'lddg','linear-burn':'lbrn','linear-light':'lLit','vivid-light':'vLit','pin-light':'pLit','hard-mix':'hMix','darker-color':'dkCl','lighter-color':'lgCl',subtract:'fsub',divide:'fdiv',difference:'diff',exclusion:'smud',hue:'hue ',saturation:'sat ',color:'colr',luminosity:'lum '};
 const asc=t=>Uint8Array.from(t,c=>c.charCodeAt(0)),u16=(...l)=>{const a=new Uint8Array(l.length*2),v=new DataView(a.buffer);l.forEach((x,i)=>v.setUint16(i*2,x&65535));return a},u32=(...l)=>{const a=new Uint8Array(l.length*4),v=new DataView(a.buffer);l.forEach((x,i)=>v.setUint32(i*4,x>>>0));return a};
 const fuege=l=>{const a=new Uint8Array(l.reduce((s,x)=>s+x.length,0));let p=0;for(const x of l){a.set(x,p);p+=x.length}return a};
 // PackBits je Zeile. lies: Versatz des Kanals in den RGBA-Daten. Ergebnis: Längen und gepackte Bytes
@@ -35,13 +35,13 @@ export class Schreiber{
     let m=u32(0);if(o.maske){const d=o.maske.getContext('2d').getImageData(0,0,B,H).data;K.push([-2,[u16(1),...packe(d,B,0,0,B,H,3)]]);m=fuege([u32(20,0,0,H,B),new Uint8Array([0,o.maskeAus?2:0,0,0])])}
     const block=(k,d)=>{const q=new Uint8Array(Math.ceil(d.length/4)*4);q.set(d);return fuege([asc('8BIM'+k),u32(q.length),q])},name=(o.name||'Ebene').slice(0,120),kurz=asc(name.replace(/[^\x20-\x7e]/g,'_').slice(0,60)),pas=new Uint8Array(Math.ceil((kurz.length+1)/4)*4);pas[0]=kurz.length;pas.set(kurz,1);
     const misch=KENN[o.misch||'source-over']||'norm',extra=[m,u32(0),pas,block('luni',fuege([u32(name.length),u16(...[...Array(name.length).keys()].map(i=>name.charCodeAt(i)))]))];
-    if(o.teiler) extra.push(block('lsct',o.teiler===3?u32(3):fuege([u32(o.teiler),asc('8BIMpass')])));
+    if(o.teiler) extra.push(block('lsct',o.teiler===3?u32(3):fuege([u32(o.teiler),asc('8BIM'+(o.misch?KENN[o.misch]||'norm':'pass'))])));
     if(o.form){const n=(k,t,...d)=>fuege([u32(0),asc(k+t),...d]),leer=fuege([u32(1),u16(0)]),f64=v=>{const a=new Uint8Array(8);new DataView(a.buffer).setFloat64(0,v);return a},c=[1,3,5].map(i=>parseInt(o.form.farbe.slice(i,i+2),16)),fest=v=>Math.round(v*16777216);
       extra.push(block('SoCo',fuege([u32(16),leer,u32(0),asc('null'),u32(1),n('Clr ','Objc',leer,u32(0),asc('RGBC'),u32(3),n('Rd  ','doub',f64(c[0])),n('Grn ','doub',f64(c[1])),n('Bl  ','doub',f64(c[2])))])));
-      const satz=(t,...d)=>{const a=new Uint8Array(26);a.set(fuege([u16(t),...d]));return a};extra.push(block('vmsk',fuege([u32(3,0),satz(6),satz(8),...o.form.teile.flatMap(({zu,k},i)=>[satz(zu?0:3,u16(k.length,i?0:1,1)),...k.map(q=>satz(zu?2:5,u32(...[q[1],q[0],q[3],q[2],q[5],q[4]].map(fest))))])])))}
+      const satz=(t,...d)=>{const a=new Uint8Array(26);a.set(fuege([u16(t),...d]));return a};extra.push(block('vmsk',fuege([u32(3,0),satz(6),satz(8),...o.form.teile.flatMap(({zu,k},i)=>[satz(zu?0:3,u16(k.length,i?0:1,o.form.voll?2:1)),...k.map(q=>satz(zu?2:5,u32(...[q[1],q[0],q[3],q[2],q[5],q[4]].map(fest))))])])))}
     if(o.kurven){const L=['rgb','r','g','b'].map(k=>o.kurven[k].slice(0,19)),P=p=>fuege([u16(p.length),...p.map(([x,y])=>u16(Math.round(y),Math.round(x)))]);extra.push(block('curv',fuege([new Uint8Array(1),u16(1),u32(15),...L.map(P),asc('Crv '),u16(4),u32(4),...L.map((p,i)=>fuege([u16(i),P(p)]))])))}
     for(const [k,d] of o.bloecke||[]) extra.push(block(k,d));
-    const x=fuege(extra);this.satz.push(fuege([u32(t,l,b,r),u16(K.length),...K.map(([id,d])=>fuege([u16(id),u32(d.reduce((s,a)=>s+a.length,0))])),asc('8BIM'+(o.teiler&&o.teiler!==3?'pass':misch)),new Uint8Array([Math.round((o.deck??1)*255),o.schnitt?1:0,(o.aus?2:0)|8,0]),u32(x.length),x]));
+    const x=fuege(extra);this.satz.push(fuege([u32(t,l,b,r),u16(K.length),...K.map(([id,d])=>fuege([u16(id),u32(d.reduce((s,a)=>s+a.length,0))])),asc('8BIM'+(o.teiler&&o.teiler!==3&&!o.misch?'pass':misch)),new Uint8Array([Math.round((o.deck??1)*255),o.schnitt?1:0,(o.aus?2:0)|8,0]),u32(x.length),x]));
     this.daten.push(...K.flatMap(k=>k[1]));
   }
   fertig(c,name,{klar=false,anhang=[]}={}){ // c: Gesamtbild, klar: mit Durchsichtigkeit, anhang: Blöcke für die ganze Datei (eingebettete Dateien)
