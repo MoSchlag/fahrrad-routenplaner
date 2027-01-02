@@ -65,7 +65,7 @@ Diese Datei hält fest, was besprochen und gebaut wurde. Sie ist öffentlich, de
 
 ## Photoshop-Dateien mit Ebenen (`psd.js`, `psdlesen.js`)
 - Gewünscht: PSD mit ihren Ebenen öffnen. Zu finden unter „Ebenen“, wenn eine PSD oder PSB offen ist. Es entsteht ein neues Foto im Ordner „Photoshop“: Die unterste deckende Ebene wird das Foto (sonst Weiß), der Rest liegt als Ebenen darüber. Die Datei selbst bleibt unverändert.
-- Übernommen werden Bildebenen, Masken (auch Vektormasken und die von Gruppen), Gruppen, Schnittmasken, Deckkraft, Mischmodi, Farbflächen, Kurven, Tonwertkorrektur und Umkehren. Helligkeit/Kontrast, Farbton/Sättigung und Schwarzweiß nur ungefähr. Was fehlt, sagt die App nach dem Öffnen. Texte kommen als Bild.
+- Übernommen werden Bildebenen, Masken (auch Vektormasken und die von Gruppen), Gruppen, Schnittmasken, Deckkraft, Mischmodi, Farbflächen, Kurven, Tonwertkorrektur und Umkehren. Helligkeit/Kontrast, Farbton/Sättigung und Schwarzweiß nur ungefähr. Was fehlt, sagt die App nach dem Öffnen. Texte siehe unten.
 - Verschachtelte Gruppen werden zu einer Ebene von Gruppen zusammengefasst.
 - Auf iPad und iPhone werden sehr große Dateien verkleinert (zusammen höchstens 70 Millionen Bildpunkte), sonst reicht der Speicher nicht.
 - Export „Photoshop-Datei mit Ebenen“: Einstellungen gehen als fertig gerechnetes Bild mit, nur reine Kurven bleiben einstellbar. Ohne Rahmen, Effekte und Wasserzeichen.
@@ -79,6 +79,15 @@ Diese Datei hält fest, was besprochen und gebaut wurde. Sie ist öffentlich, de
 - Aus Photoshop kommen eingebettete Bilder und PSD/PSB als bearbeitbares Smart Object mit Lage, Perspektive und freier Verkrümmung, einfarbige Formen als Pfad. Mit Smartfiltern, fertigen Verkrümmungsarten, eigener Maske oder verknüpfter Datei bleibt es ein Bild.
 - Nach Photoshop gehen Formen ohne Kontur, Schatten und Verformung als echte Formebenen, Smart Objects als Bild.
 - In die .xmp kommen Smart Objects wie eingefügte Bilder nicht mit.
+
+## Texte aus Photoshop und Ebeneneffekte (`effekte.js`, `psdlesen.js`)
+- Gewünscht: Texte aus PSD änderbar. Wie in Photoshop selbst bleibt zuerst das fertige Bild der Datei stehen (`ptext`), damit es auch ohne die Schrift stimmt. Erst „Text ändern“ macht echten Text daraus, an derselben Stelle. Fehlt die Schrift, sagt es die App.
+- Ein Text kann Läufe mit abweichender Größe, Farbe und Schrift haben (`laeufe`), sie wandern beim Tippen mit. Farbe, Schrift, Fett und Kursiv in der Leiste gelten für den ganzen Text.
+- Hat der Text eine Maske oder Verformung, kommt er beim Ändern in ein Smart Object, sonst passte beides nicht mehr.
+- Verbogener Text (Textverkrümmung) und Text auf einem Pfad werden beim Ändern gerade.
+- Effekte (`fx`): Schlagschatten, Schein außen und innen, Kontur, Farb- und Verlaufsüberlagerung, Schatten nach innen, abgeflachte Kante (nur ungefähr wie Photoshop). „Füllung der Ebene“ blendet den Inhalt aus, die Effekte bleiben. Größen sind Anteile der Bildbreite.
+- Gerechnet wird über den Schatten der Leinwand, weil Safari keine Filter auf der Leinwand kennt. Danach die Schattenfarbe immer zurücksetzen, sonst löscht das nächste Zuschneiden alles.
+- Aus Photoshop fehlen Glanz, Muster, Verläufe mit mehr als zwei Farben und Effekte auf Gruppen. Nach Photoshop gehen Effekte und Texte als eigene Bildebenen.
 
 ## Aussehen
 - Gewünscht: mittleres Grau statt fast Schwarz, das wirkte zu düster. Die Farben stehen oben in `foto.css` (`--g0` bis `--g3`). Nur die Diashow bleibt schwarz.
@@ -155,7 +164,7 @@ Pinsel-, KI- und zusammengesetzte Masken, Bereichsreparatur, Objektivprofile, Pe
    Geprüfter Weg: eine kleine PHP-Datei auf dem Webserver des NAS bewahrt den verschlüsselten Stand auf, das NAS braucht dafür eine HTTPS-Adresse mit gültigem Zertifikat. Nur im Heimnetz, ohne Freigabe ins Internet. WebDAV scheidet aus, weil es Zugriffe von fremden Webseiten (CORS) ab Werk offenbar nicht erlaubt. Safari auf dem iPad zuerst mit einer Testseite prüfen. Der direkte Abgleich bleibt zusätzlich.
 2. Lightroom-Katalog (.lrcat) direkt lesen, samt Sammlungen.
 3. Pinselmasken und Bereichsreparatur aus Lightroom.
-4. Texte aus PSD änderbar übernehmen, Smart Objects als solche nach Photoshop schreiben, Ebeneneffekte. Generatives Füllen mit erfundenem Inhalt bräuchte einen fremden Dienst und ist nicht eingebaut.
+4. Texte, Effekte und Smart Objects als solche nach Photoshop schreiben. Generatives Füllen mit erfundenem Inhalt bräuchte einen fremden Dienst und ist nicht eingebaut.
 5. Objektivprofile (Verzeichnung, Randabschattung und Farbsäume automatisch nach Objektiv).
 Vereinbarte Reihenfolge der Ausbaupakete: Ordnen (fertig), Zeigen (fertig), bessere Masken (fertig), gerade Linien (fertig).
 

@@ -8,7 +8,7 @@ const pdoppel=(b,t)=>{const i=pfinde(b,t+'doub');return i<0?null:new DataView(b.
 // Photoshops „Descriptor“: verschachtelte Angaben mit Namen
 function pbeschreibung(b,p){
   const v=new DataView(b.buffer,b.byteOffset,b.byteLength),uni=()=>{const n=v.getUint32(p);p+=4;let t='';for(let i=0;i<n;i++,p+=2) t+=String.fromCharCode(v.getUint16(p));return t.replace(/\0+$/,'')},key=()=>{const n=v.getUint32(p)||4;p+=4;const t=ptext(b,p,n);p+=n;return t},
-    eins=t=>{switch(t){case 'long':p+=4;return v.getInt32(p-4);case 'comp':p+=8;return Number(v.getBigInt64(p-8));case 'doub':p+=8;return v.getFloat64(p-8);case 'UntF':p+=12;return v.getFloat64(p-8);case 'UnFl':{p+=4;const n=v.getUint32(p);p+=4;return Array.from({length:n},()=>{p+=8;return v.getFloat64(p-8)})}case 'ObAr':p+=4;return obj();case 'bool':return !!b[p++];case 'TEXT':return uni();case 'enum':key();return key();case 'Objc':case 'GlbO':return obj();case 'VlLs':{const n=v.getUint32(p),l=[];p+=4;for(let i=0;i<n;i++){p+=4;l.push(eins(ptext(b,p-4,4)))}return l}case 'type':case 'GlbC':uni();return key();case 'tdta':case 'alis':case 'Pth ':{const n=v.getUint32(p);p+=4+n;return null}default:throw new Error('unbekannte Angabe '+t)}},
+    eins=t=>{switch(t){case 'long':p+=4;return v.getInt32(p-4);case 'comp':p+=8;return Number(v.getBigInt64(p-8));case 'doub':p+=8;return v.getFloat64(p-8);case 'UntF':p+=12;return v.getFloat64(p-8);case 'UnFl':{p+=4;const n=v.getUint32(p);p+=4;return Array.from({length:n},()=>{p+=8;return v.getFloat64(p-8)})}case 'ObAr':p+=4;return obj();case 'bool':return !!b[p++];case 'TEXT':return uni();case 'enum':key();return key();case 'Objc':case 'GlbO':return obj();case 'VlLs':{const n=v.getUint32(p),l=[];p+=4;for(let i=0;i<n;i++){p+=4;l.push(eins(ptext(b,p-4,4)))}return l}case 'type':case 'GlbC':uni();return key();case 'tdta':{const n=v.getUint32(p);p+=4+n;return b.subarray(p-n,p)}case 'alis':case 'Pth ':{const n=v.getUint32(p);p+=4+n;return null}default:throw new Error('unbekannte Angabe '+t)}},
     obj=()=>{uni();key();const n=v.getUint32(p),o={};p+=4;for(let i=0;i<n;i++){const k=key().trim();p+=4;o[k]=eins(ptext(b,p-4,4))}return o};
   const o=obj();return {o,p};
 }
@@ -31,7 +31,46 @@ function ppfad(vek){ // Vektormaske als Teilpfade in Bildanteilen; null, wenn le
   if(!vek||vek.length<34) return null;const v=new DataView(vek.buffer,vek.byteOffset,vek.byteLength);if(v.getUint32(4)&5) return null;const T=[];for(let o=8;o+26<=vek.length;o+=26){const s=v.getUint16(o),F=i=>v.getInt32(o+i)/16777216;if(s===0||s===3) T.push({zu:s===0,k:[]});else if([1,2,4,5].includes(s)&&T.length) T.at(-1).k.push([F(6),F(2),F(14),F(10),F(22),F(18)])}
   const t=T.filter(t=>t.k.length>1);return t.length?t:null;
 }
-const phex=c=>c&&'Rd' in c?'#'+[c.Rd,c.Grn,c.Bl].map(v=>Math.max(0,Math.min(255,Math.round(v))).toString(16).padStart(2,'0')).join(''):null;
+// Texte: Inhalt und Schrift stehen in einer eigenen, PostScript-ähnlichen Sprache („EngineData“)
+function pmaschine(b){
+  let p=0;const leer=c=>c<=32,stop=c=>c<=32||c===47||c===91||c===93||c===60||c===62||c===40;
+  const wert=()=>{while(p<b.length&&leer(b[p])) p++;const c=b[p];
+    if(c===60&&b[p+1]===60){p+=2;const o={};for(;;){while(p<b.length&&leer(b[p])) p++;if(p>=b.length||b[p]===62){p+=2;return o}if(b[p]!==47){p++;continue}let a=++p;while(p<b.length&&!stop(b[p])) p++;const k=ptext(b,a,p-a);o[k]=wert()}}
+    if(c===91){p++;const l=[];for(;;){while(p<b.length&&leer(b[p])) p++;if(p>=b.length||b[p]===93){p++;return l}l.push(wert())}}
+    if(c===40){p++;const z=[];while(p<b.length&&b[p]!==41){if(b[p]===92) p++;z.push(b[p++])}p++;if(z[0]===254&&z[1]===255){let t='';for(let i=2;i+1<z.length;i+=2) t+=String.fromCharCode(z[i]<<8|z[i+1]);return t}return String.fromCharCode(...z)}
+    if(c===47){const a=++p;while(p<b.length&&!stop(b[p])) p++;return ptext(b,a,p-a)}
+    const a=p;while(p<b.length&&!stop(b[p])) p++;if(p===a){p++;return null}const t=ptext(b,a,p-a);return t==='true'?true:t==='false'?false:+t};
+  return wert();
+}
+function pschrift(n){ // PostScript-Name → Familie, fett, kursiv
+  n=(n||'').replace(/\0/g,'');const [f,...r]=n.split('-'),art=r.join('-');let s=f.replace(/(PSMT|PS|MT)$/,'').replace(/([a-zäöü])([A-Z])/g,'$1 $2').replace(/([A-Z])([A-Z][a-z])/g,'$1 $2').replace(/_/g,' ').trim();return {schrift:s||'system-ui',fett:/bold|black|heavy|semi|demi/i.test(art)&&!/^light/i.test(art),kursiv:/ital|obli/i.test(art)||/^It$/.test(art)};
+}
+function psdText(z,W){
+  const d=z.TySh;if(!d) return null;try{const v=new DataView(d.buffer,d.byteOffset,d.byteLength),M=[0,1,2,3,4,5].map(i=>v.getFloat64(2+i*8)),{o}=pbeschreibung(d,56),E=pmaschine(o.EngineData),D=E.EngineDict,Q=E.ResourceDict||E.DocumentResources||{},grund=(Q.StyleSheetSet?.[Q.TheNormalStyleSheet||0]||Q.StyleSheetSet?.[0])?.StyleSheetData||{};let text=(D.Editor.Text||o.Txt||'').replace(/\r\n?|\x03/g,'\n');if(text.endsWith('\n')) text=text.slice(0,-1);if(!text.trim()) return null;
+    const mass=Math.hypot(M[2],M[3]),R=D.StyleRun.RunArray.map((r,i)=>{const s={...grund,...r.StyleSheet.StyleSheetData},c=s.FillColor?.Values,f=Q.FontSet?.[s.Font||0],p=pschrift(f?.Name);return {n:D.StyleRun.RunLengthArray[i],px:(s.FontSize||12)*mass,farbe:c?'#'+(c.length>=4?c.slice(1,4):[c.at(-1),c.at(-1),c.at(-1)]).map(x=>Math.max(0,Math.min(255,Math.round(x*255))).toString(16).padStart(2,'0')).join(''):'#000000',schrift:p.schrift,fett:p.fett||!!s.FauxBold,kursiv:p.kursiv||!!s.FauxItalic,sperr:s.Tracking||0,zeile:s.AutoLeading===false&&s.Leading?s.Leading/(s.FontSize||12):1.2,gross:s.FontCaps===2}});
+    let n=0,t='';for(const r of R){const a=text.slice(n,n+r.n);t+=r.gross?a.toUpperCase():a;n+=r.n}if(t.length===text.length) text=t;
+    const sicht=new Map();let k=0;for(const r of R){const a=[r.px.toFixed(2),r.farbe,r.schrift,r.fett,r.kursiv].join('|'),m=Math.max(0,Math.min(r.n,text.length-k));r.n=m;k+=m;sicht.set(a,(sicht.get(a)||0)+m);r.a=a}const haupt=[...sicht].sort((a,b)=>b[1]-a[1])[0][0],h=R.find(r=>r.a===haupt),P=D.ParagraphRun?.RunArray?.[0]?.ParagraphSheet?.Properties?.Justification||0,foto=D.Rendered?.Shapes?.Children?.[0]?.Cookie?.Photoshop;
+    const e={text,gr:h.px/W,w:+(Math.atan2(M[1],M[0])*180/Math.PI).toFixed(3),farbe:h.farbe,schrift:h.schrift,fett:h.fett,kursiv:h.kursiv,zeile:+h.zeile.toFixed(3),...(h.sperr?{sperr:h.sperr}:{}),...(P===0||P===3?{ausricht:'links'}:P===1||P===4?{ausricht:'rechts'}:{})};
+    if(sicht.size>1) e.laeufe=R.filter(r=>r.n).map(r=>({n:r.n,...(r.a===haupt?{}:{g:+(r.px/h.px).toFixed(4),farbe:r.farbe,schrift:r.schrift,fett:r.fett,kursiv:r.kursiv})}));
+    if(foto?.ShapeType===1&&foto.BoxBounds) e.breit=+((foto.BoxBounds[2]-foto.BoxBounds[0])*Math.hypot(M[0],M[1])/h.px).toFixed(4);return e;
+  }catch(x){console.warn('Text nicht lesbar',x);return null}
+}
+// Ebeneneffekte
+const PFXMISCH={Nrml:'source-over',Dslv:'source-over',Mltp:'multiply',Scrn:'screen',Ovrl:'overlay',SftL:'soft-light',HrdL:'hard-light',Drkn:'darken',Lghn:'lighten',CDdg:'color-dodge',CBrn:'color-burn',linearDodge:'lighter',Dfrn:'difference',Xclu:'exclusion',H:'hue',Strt:'saturation',Clr:'color',Lmns:'luminosity'};
+function psdEffekte(z,W,licht,melde){
+  const roh=z.lmfx||z.lfxs||z.lfx2;if(!roh) return null;const o=pangaben(roh,8);if(!o){if(pfinde(roh,'enabbool\x01')>=0) melde('Ebeneneffekte');return null}if(o.masterFXSwitch===false) return null;
+  const q=(k,viele)=>[o[k],...(o[viele]||[])].find(f=>f&&f.enab&&f.present!==false),fx={},m=f=>PFXMISCH[(f.Md||'Nrml').trim()]||'source-over',farbe=f=>phex(f)||'#000000',g=f=>(f||0)/W,win=f=>f.uglg&&licht!==null?licht:f.lagl??120,r=v=>+v.toFixed(6);let f;
+  if(f=q('DrSh','dropShadowMulti')) fx.schatten={farbe:farbe(f.Clr),deck:f.Opct,misch:m(f),winkel:win(f),abstand:r(g(f.Dstn)),groesse:r(g(f.blur)),dicht:f.Ckmt||0};
+  if(f=q('IrSh','innerShadowMulti')) fx.innen={farbe:farbe(f.Clr),deck:f.Opct,misch:m(f),winkel:win(f),abstand:r(g(f.Dstn)),groesse:r(g(f.blur)),dicht:f.Ckmt||0};
+  const schein=f=>({farbe:farbe(f.Clr||f.Grad?.Clrs?.[0]?.Clr),deck:f.Opct,misch:m(f),groesse:r(g(f.blur)),dicht:f.Ckmt||0});if(f=q('OrGl')) fx.schein=schein(f);if(f=q('IrGl')) fx.glut=schein(f);
+  if(f=q('FrFX','frameFXMulti')){if(f.Clr) fx.kontur={farbe:farbe(f.Clr),deck:f.Opct,misch:m(f),groesse:r(g(f.Sz)),lage:{OutF:'aussen',InsF:'innen',CtrF:'mitte'}[f.Styl]||'aussen'};else melde('Kontur mit Verlauf oder Muster')}
+  if(f=q('SoFi','solidFillMulti')) fx.farbe={farbe:farbe(f.Clr),deck:f.Opct,misch:m(f)};
+  if(f=q('GrFl','gradientFillMulti')){const c=(f.Grad?.Clrs||[]).filter(c=>phex(c.Clr)).sort((a,b)=>a.Lctn-b.Lctn);if(c.length>1){let a=phex(c[0].Clr),b=phex(c.at(-1).Clr);if(f.Rvrs) [a,b]=[b,a];fx.verlauf={farbe:b,farbe2:a,deck:f.Opct,misch:m(f),winkel:f.Angl??90,...((f.Type||'').trim()==='Rdl'?{kreis:true}:{})};if(c.length>2) melde('Verlauf mit mehr als zwei Farben')}else melde('Verlaufsüberlagerung')}
+  if(f=q('ebbl')){fx.kante={farbe:farbe(f.hglC),farbe2:farbe(f.sdwC),deck:Math.round(((f.hglO??75)+(f.sdwO??75))/2),winkel:win(f),groesse:r(g(f.blur))};melde('abgeflachte Kante, nur ungefähr')}
+  if(q('ChFX')) melde('Glanz');if(q('patternFill')) melde('Musterüberlagerung');return Object.keys(fx).length?fx:null;
+}
+const phsb=(h,s,b)=>{s/=100;b*=2.55;const k=n=>{const t=(n+h/60)%6;return b*(1-s*Math.max(0,Math.min(t,4-t,1)))};return {Rd:k(5),Grn:k(3),Bl:k(1)}};
+const phex=c=>c&&'Strt' in c?phex(phsb(c.H||0,c.Strt,c.Brgh)):c&&'Gry' in c?phex({Rd:255-c.Gry*2.55,Grn:255-c.Gry*2.55,Bl:255-c.Gry*2.55}):c&&'redFloat' in c?phex({Rd:c.redFloat*255,Grn:c.greenFloat*255,Bl:c.blueFloat*255}):c&&'Rd' in c?'#'+[c.Rd,c.Grn,c.Bl].map(v=>Math.max(0,Math.min(255,Math.round(v))).toString(16).padStart(2,'0')).join(''):null;
 function pform(z){ // Formebene mit einfarbiger Füllung oder Kontur
   const T=ppfad(z.vmsk||z.vsms);if(!T) return null;const st=z.vstk&&pangaben(z.vstk,4),inh=z.SoCo?pangaben(z.SoCo,4):z.vscg&&ptext(z.vscg,0,4)==='SoCo'?pangaben(z.vscg,8):null,f=phex(inh?.Clr);if(!f) return null;const rand=st?.strokeEnabled,rf=phex(st?.strokeStyleContent?.Clr);if(rand&&!rf) return null;
   return {teile:T,farbe:f,fuell:st?st.fillEnabled!==false:true,rand:rand?st.strokeStyleLineWidth||0:0,randfarbe:rf||'#ffffff'};
@@ -58,13 +97,13 @@ function psaetze(R,gross){ // Ebenensätze; wirft RangeError, wenn das gelesene 
     const nl=v.getUint8(p);e.name=new TextDecoder('macintosh').decode(R.subarray(p+1,p+1+nl));p+=Math.ceil((nl+1)/4)*4;
     while(p+12<=ende){const s=ptext(R,p,4);if(s!=='8BIM'&&s!=='8B64') break;const k=ptext(R,p+4,4),lang=gross&&PLANG.has(k),l=lang?Number(v.getBigUint64(p+8)):v.getUint32(p+8),a=p+(lang?16:12);e.z[k]=R.subarray(a,a+l);p=a+l+(l&1)}
     if(e.z.luni){const q=e.z.luni,c=new DataView(q.buffer,q.byteOffset,q.byteLength),m=c.getUint32(0);let t='';for(let j=0;j<m&&4+j*2+2<=q.length;j++) t+=String.fromCharCode(c.getUint16(4+j*2));e.name=t.replace(/\0+$/,'')||e.name}
-    const g=e.z.lsct||e.z.lsdk;e.teiler=g?new DataView(g.buffer,g.byteOffset,g.byteLength).getUint32(0):0;if(e.teiler===1||e.teiler===2){if(g.length>=12) e.misch=ptext(g,8,4)}if(e.z.iOpa) e.deck*=e.z.iOpa[0]/255;p=ende;L.push(e)}
+    const g=e.z.lsct||e.z.lsdk;e.teiler=g?new DataView(g.buffer,g.byteOffset,g.byteLength).getUint32(0):0;if(e.teiler===1||e.teiler===2){if(g.length>=12) e.misch=ptext(g,8,4)}e.fuellung=e.z.iOpa?Math.round(e.z.iOpa[0]/2.55):100;p=ende;L.push(e)}
   return {L,ende:p};
 }
 async function psdEbenen(f,grenze){
   const k=new DataView((await teil(f,0,26)).buffer),gross=k.getUint16(4)===2,H=k.getUint32(14),W=k.getUint32(18),bits=k.getUint16(22),art=k.getUint16(24),foto={1:1,3:2,4:5}[art],u=async(o,n=4)=>{const v=new DataView((await teil(f,o,n)).buffer);return n===8?Number(v.getBigUint64(0)):v.getUint32(0)},g=gross?8:4;
   if(foto===undefined||![8,16,32].includes(bits)) throw new Error('Ebenen gehen nur bei RGB, CMYK und Graustufen. Wandle die Datei in Photoshop in RGB um.');
-  let p=26;p+=4+await u(p);const T={},rl=await u(p),R=await teil(f,p+4,rl),rv=new DataView(R.buffer);for(let o=0;o+12<=rl;){if(rv.getUint32(o)!==0x3842494d) break;const nl=R[o+6]+1,a=o+6+nl+(nl&1),l=rv.getUint32(a);if(rv.getUint16(o+4)===1039) T[34675]=R.slice(a+4,a+4+l);o=a+4+l+(l&1)}p+=4+rl;
+  let p=26;p+=4+await u(p);let licht=null;const T={},rl=await u(p),R=await teil(f,p+4,rl),rv=new DataView(R.buffer);for(let o=0;o+12<=rl;){if(rv.getUint32(o)!==0x3842494d) break;const nl=R[o+6]+1,a=o+6+nl+(nl&1),l=rv.getUint32(a);if(rv.getUint16(o+4)===1037) licht=rv.getInt32(a+4);if(rv.getUint16(o+4)===1039) T[34675]=R.slice(a+4,a+4+l);o=a+4+l+(l&1)}p+=4+rl;
   const ganz=await u(p,g),schluss=p+g+ganz;let ort=p+g,lang=ganz?await u(ort,g):0;ort+=g;
   if(ganz&&!lang){ // 16 und 32 Bit liegen in einem eigenen Abschnitt weiter hinten
     ort+=4+await u(ort);while(ort+12<schluss){const b=await teil(f,ort,16),s=ptext(b,0,4);if(s!=='8BIM'&&s!=='8B64'){ort++;if(ort>schluss-12) break;continue}const key=ptext(b,4,4),z=gross&&PLANG.has(key),l=z?Number(new DataView(b.buffer).getBigUint64(8)):new DataView(b.buffer).getUint32(8),a=ort+(z?16:12);if(/^(Lr16|Lr32|Layr)$/.test(key)){ort=a;lang=l;break}ort=a+Math.ceil(l/4)*4}}
@@ -90,15 +129,15 @@ async function psdEbenen(f,grenze){
   for(const [i,e] of L.entries()){
     if(e.teiler) continue;const aussen=e.eltern[0],o={name:e.name,deck:Math.round(e.deck*1000)/10,misch:PMISCH[e.misch],aus:e.aus,schnitt:e.schnitt};
     if(!o.misch){nicht.add('ein Mischmodus bei „'+e.name+'“');o.misch='source-over'}
-    for(const j of e.eltern.slice(1)){o.deck*=L[j].deck;o.aus||=L[j].aus}for(const j of e.eltern) if(!['pass','norm'].includes(L[j].misch)) nicht.add('der Mischmodus der Gruppe „'+L[j].name+'“');
-    if(aussen!==undefined) o.gruppe=aussen;const fx=e.z.lfx2||e.z.lmfx;if(fx&&pfinde(fx,'enabbool\x01')>=0) nicht.add('Ebeneneffekte bei „'+e.name+'“');
+    for(const j of e.eltern.slice(1)){o.deck*=L[j].deck;o.aus||=L[j].aus}for(const j of e.eltern) if(psdEffekte(L[j].z,W,licht,()=>{})) nicht.add('Ebeneneffekte der Gruppe „'+L[j].name+'“');for(const j of e.eltern) if(!['pass','norm'].includes(L[j].misch)) nicht.add('der Mischmodus der Gruppe „'+L[j].name+'“');
+    if(aussen!==undefined) o.gruppe=aussen;const fx=psdEffekte(e.z,W,licht,t=>nicht.add(`${t} („${e.name}“)`));if(fx) o.fx=fx;if(e.fuellung<100){if(fx) o.fuellung=e.fuellung;else o.deck=Math.round(o.deck*e.fuellung)/100}
     let R=null;const form=pform(e.z),eigene=form&&!(e.maske&&e.kan.some(c=>c.id===-2&&c.len>2));
     if(eigene){Object.assign(o,{art:'vektor',form:'pfad',x:.5,y:.5,gr:1,hv:H/W,w:0,...form,rand:form.rand/W});R=[0,0,W,H]}else
     if(bild(e)){const w=e.r-e.l,h=e.b-e.t,k=id=>e.kan.find(c=>c.id===id&&c.len>2),n=foto===2?3:foto===5?4:1,E=[];for(let c=0;c<n;c++) E.push(k(c)?await kanal(k(c),w,h):null);const A=k(-1)?await kanal(k(-1),w,h):null,I=new ImageData(w,h),d=I.data,px=[0,0,0,0],rgb=[0,0,0],farbe=umrechner(T,foto,bits,fl,4);let dicht=true;
       for(let j=0,t=0;j<w*h;j++,t+=4){for(let c=0;c<n;c++){const s=E[c]?E[c][j]:0;px[c]=foto===5?voll-s:s}farbe(px,rgb);d[t]=rgb[0];d[t+1]=rgb[1];d[t+2]=rgb[2];d[t+3]=A?A[j]/voll*255:255;if(d[t+3]<255) dicht=false}
       let [c,x]=leinen(w,h);x.putImageData(I,0,0);if(z<1){const [c2,x2]=leinen(Math.max(1,Math.round(w*z)),Math.max(1,Math.round(h*z)));x2.imageSmoothingQuality='high';x2.drawImage(c,0,0,c2.width,c2.height);c=c2}
-      const M=await maske(i);if(erste&&dicht&&aussen===undefined&&!o.aus&&o.deck===100&&o.misch==='source-over'&&!M.length&&e.l<=0&&e.t<=0&&e.r>=W&&e.b>=H) o.grund=true;
-      Object.assign(o,{art:'bild',bild:await png(c),x:(e.l+w/2)/W,y:(e.t+h/2)/H,gr:w/W});R=[e.l,e.t,w,h];
+      const M=await maske(i);if(erste&&dicht&&aussen===undefined&&!o.aus&&o.deck===100&&!o.fx&&o.misch==='source-over'&&!M.length&&e.l<=0&&e.t<=0&&e.r>=W&&e.b>=H) o.grund=true;
+      Object.assign(o,{art:'bild',bild:await png(c),x:(e.l+w/2)/W,y:(e.t+h/2)/H,gr:w/W});R=[e.l,e.t,w,h];const tx=!o.grund&&psdText(e.z,W);if(tx) o.ptext=tx;
       const sm=!o.grund&&psmart(e.z),dt=sm&&drin.get(sm.id);if(dt){const k=await teil(f,dt.ab,16);if(plesbar(k)) o.smart={id:sm.id,netz:sm.netz,name:dt.name,psd:ptext(k,0,4)==='8BPS',ecken:[0,1,2,3].map(j=>[sm.t[j*2]/W,sm.t[j*2+1]/H]),datei:f.slice(dt.ab,dt.ab+dt.n)}}if(o.grund) Object.assign(o,{l:e.l*z,t:e.t*z,b:w*z,h:h*z})}
     else{const a=peinstellung(e.z);if(!a){for(const k in PNICHT) if(e.z[k]) nicht.add(`${PNICHT[k]} („${e.name}“)`);postMessage({schritt:1});continue}if(a.ungefaehr) nicht.add(`„${e.name}“ wirkt nur ungefähr gleich`);delete a.ungefaehr;Object.assign(o,a);R=[0,0,W,H]}
     erste=false;const M=[];for(const j of [...(eigene?[]:[i]),...e.eltern]) M.push(...await maske(j));

@@ -1,0 +1,71 @@
+// Textsatz und Ebeneneffekte. Größen der Effekte sind Anteile der Bildbreite, damit sie in jeder Auflösung gleich aussehen.
+const klemm=(v,a,b)=>Math.max(a,Math.min(b,v));
+// ---- Text: eine Grundschrift, dazu auf Wunsch Läufe mit Abweichungen [{n,g,farbe,schrift,fett,kursiv}]
+const familie=s=>s&&s!=='system-ui'?`"${s.replace(/["\\]/g,'')}", system-ui`:'system-ui';
+const schrift=(e,l,g)=>`${l?.kursiv??e.kursiv?'italic ':''}${l?.fett??e.fett?700:400} ${g}px ${familie(l?.schrift||e.schrift)}, sans-serif`;
+export function satz(x,e,g){ // {Z:[{w,h,s:[{t,x,w,f,farbe,g}]}],w,h}, g: Schriftgröße in Pixeln
+  const L=[];for(const l of e.laeufe||[]) for(let i=0;i<l.n;i++) L.push(l);const sp=(e.sperr||0)/1000,Z=[];let i=0;x.save();
+  const weite=(t,l,G)=>{x.font=schrift(e,l,G);return x.measureText(t).width+sp*G*t.length};
+  for(const zeile of (e.text||'').split('\n')){
+    const W=[];let a=0;while(a<zeile.length||!zeile.length&&!a){let b=a+1;while(b<zeile.length&&L[i+b]===L[i+a]&&!(e.breit&&zeile[b-1]===' '&&zeile[b]!==' ')) b++;const l=L[i+a]||L.at(-1),G=g*(l?.g||1),t=zeile.slice(a,b);W.push({t,w:weite(t,l,G),f:schrift(e,l,G),farbe:l?.farbe||e.farbe||'#fff',g:G});a=b}
+    i+=zeile.length+1;const neu=()=>({w:0,h:0,s:[]});let z=neu();
+    for(const q of W){const sicht=q.w-(q.t.endsWith(' ')?weite(' ',null,q.g):0);if(e.breit&&z.s.length&&z.w+sicht>e.breit*g*1.002){Z.push(z);z=neu()}q.x=z.w;z.s.push(q);z.w+=q.w;z.h=Math.max(z.h,q.g*(e.zeile||1.15))}Z.push(z)}
+  x.restore();const w=e.breit?e.breit*g:Math.max(...Z.map(z=>z.w));return {Z,w,h:Z.reduce((s,z)=>s+z.h,0)};
+}
+export function setze(x,e,g){ // Text um die Mitte herum zeichnen
+  const {Z,w,h}=satz(x,e,g),sp=(e.sperr||0)/1000,bunt=!!e.laeufe;let y=-h/2;x.textAlign='left';x.textBaseline=bunt?'alphabetic':'middle';
+  for(const z of Z){const l=e.ausricht==='links'?-w/2:e.ausricht==='rechts'?w/2-z.w:-z.w/2,Y=y+z.h/2+(bunt?Math.max(...z.s.map(q=>q.g))*.35:0);for(const q of z.s){x.font=q.f;x.fillStyle=q.farbe;if(!sp) x.fillText(q.t,l+q.x,Y);else{let X=l+q.x;for(const c of q.t){x.fillText(c,X,Y);X+=x.measureText(c).width+sp*q.g}}}y+=z.h}
+}
+export function aendereText(e,neu){ // Läufe beim Tippen mitführen
+  if(e.laeufe){const a=e.text,L=e.laeufe.flatMap((l,i)=>Array(l.n).fill(i));let p=0,s=0;while(p<a.length&&p<neu.length&&a[p]===neu[p]) p++;while(s<a.length-p&&s<neu.length-p&&a[a.length-1-s]===neu[neu.length-1-s]) s++;
+    const art=L[Math.max(0,p-1)]??0;L.splice(p,a.length-s-p,...Array(neu.length-s-p).fill(art));const N=[];for(const i of L.slice(0,Math.max(1,neu.length))) N.length&&N.at(-1).i===i?N.at(-1).n++:N.push({...e.laeufe[i],n:1,i});e.laeufe=N.map(({i,...l})=>l);if(!e.laeufe.length) delete e.laeufe}
+  e.text=neu;
+}
+export function gibts(name){ // ist diese Schrift auf dem Gerät vorhanden?
+  if(!name||name==='system-ui') return true;const x=document.createElement('canvas').getContext('2d'),t='mmmWWiil10Qgß',m=f=>{x.font=`60px ${f}`;return x.measureText(t).width};return ['monospace','serif','sans-serif'].some(f=>Math.abs(m(`"${name}", ${f}`)-m(f))>.01);
+}
+export function findeSchrift(n){ // Photoshop nennt Schriften ohne Leerzeichen; alle Schreibweisen probieren
+  if(!n||gibts(n)) return n;const w=n.split(' ');for(let m=1;m<1<<Math.min(5,w.length-1);m++){const t=w.reduce((s,x,i)=>s+(m>>(i-1)&1?'':' ')+x);if(gibts(t)) return t}return n;
+}
+// ---- Effekte
+export const EFFEKT={ // Name und Ausgangswerte
+  schatten:['Schlagschatten',{farbe:'#000000',deck:60,misch:'multiply',winkel:120,abstand:.008,groesse:.012,dicht:0}],
+  schein:['Schein nach außen',{farbe:'#fff2b0',deck:75,misch:'screen',groesse:.02,dicht:10}],
+  kontur:['Kontur',{farbe:'#ffffff',deck:100,misch:'source-over',groesse:.004,lage:'aussen'}],
+  farbe:['Farbüberlagerung',{farbe:'#e0482f',deck:100,misch:'source-over'}],
+  verlauf:['Verlaufsüberlagerung',{farbe:'#ffd75e',farbe2:'#c4471d',deck:100,misch:'source-over',winkel:90}],
+  innen:['Schatten nach innen',{farbe:'#000000',deck:60,misch:'multiply',winkel:120,abstand:.004,groesse:.006,dicht:0}],
+  glut:['Schein nach innen',{farbe:'#fff2b0',deck:75,misch:'screen',groesse:.012,dicht:0}],
+  kante:['Abgeflachte Kante',{farbe:'#ffffff',farbe2:'#000000',deck:65,winkel:120,groesse:.006}]};
+export const hatFx=e=>!!e.fx&&Object.values(e.fx).some(f=>f&&!f.aus)||(e.fuellung??100)<100;
+const an=(e,k)=>e.fx?.[k]&&!e.fx[k].aus?e.fx[k]:null;
+export const fxRand=e=>{let r=0;for(const k of ['schatten','schein','kontur','innen','glut','kante']){const f=an(e,k);if(f) r=Math.max(r,(f.abstand||0)+f.groesse*1.6)}return r};
+export const skaliereFx=(e,z)=>{for(const f of Object.values(e.fx||{})) if(f) for(const k of ['abstand','groesse']) if(f[k]) f[k]*=z};
+const flaeche=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c};
+// eingefärbter, weicher Umriss. Der Weg über den Schatten der Leinwand geht auch in Safari, das keine Filter kennt
+function riss(q,farbe,weich=0,dx=0,dy=0){const c=flaeche(q.width,q.height),x=c.getContext('2d'),f=q.width*2+50;x.shadowColor=farbe;x.shadowBlur=weich;x.shadowOffsetX=f+dx;x.shadowOffsetY=dy;x.drawImage(q,-f,0);x.shadowColor='transparent';x.shadowBlur=x.shadowOffsetX=x.shadowOffsetY=0;return c}
+function dicker(q,r){ // Umriss um r Pixel verbreitern
+  if(r<.3) return q;const c=flaeche(q.width,q.height),x=c.getContext('2d');x.drawImage(q,0,0);for(const k of r>4?[.35,.7,1]:[1]){const R=r*k,n=klemm(Math.ceil(R*2.2),12,64);for(let i=0;i<n;i++){const a=i/n*Math.PI*2;x.drawImage(q,Math.cos(a)*R,Math.sin(a)*R)}}return c}
+const gegen=q=>{const c=flaeche(q.width,q.height),x=c.getContext('2d');x.fillRect(0,0,c.width,c.height);x.globalCompositeOperation='destination-out';x.drawImage(q,0,0);return c};
+const schnitt=(c,q,art='destination-in')=>{const x=c.getContext('2d');x.globalCompositeOperation=art;x.drawImage(q,0,0);return c};
+const halo=(q,f,B,dx=0,dy=0)=>{const g=f.groesse*B,d=(f.dicht||0)/100;return riss(dicker(q,g*d),f.farbe,g*(1-d),dx,dy)};
+const weg=(f,B)=>{const a=(f.winkel??120)*Math.PI/180;return [-Math.cos(a)*(f.abstand??f.groesse/2)*B,Math.sin(a)*(f.abstand??f.groesse/2)*B]};
+// c: Ebene samt Maske auf eigener Fläche, innen: gleiche Fläche mit dem Zugeschnittenen. B: Bildbreite in Pixeln, R: Rechteck der Form.
+// Ergebnis: Teile unter der Ebene und die Ebene selbst mit allem, was innerhalb ihrer Form liegt
+export function wende(e,c,inhalt,B,durchscheinend,R){
+  const unten=[],fuell=(e.fuellung??100)/100,loch=durchscheinend||fuell<1;let f;
+  const u=(name,k,f)=>{if(loch) schnitt(k,c,'destination-out');unten.push({name,c:k,deck:f.deck/100,misch:f.misch})};
+  if(f=an(e,'schatten')) u('Schatten',halo(c,f,B,...weg(f,B)),f);
+  if(f=an(e,'schein')) u('Schein',halo(c,f,B),f);
+  const K=an(e,'kontur'),kr=K?K.groesse*B:0;if(K&&K.lage!=='innen') u('Kontur',riss(dicker(c,K.lage==='mitte'?kr/2:kr),K.farbe),K);
+  const oben=[],o=(k,f,deck=f.deck,misch=f.misch)=>oben.push({c:schnitt(k,c),deck:deck/100,misch}),I=()=>I.c??=gegen(c);
+  if(f=an(e,'farbe')) o(riss(c,f.farbe),f);
+  if(f=an(e,'verlauf')){const k=flaeche(c.width,c.height),x=k.getContext('2d'),a=(f.winkel??90)*Math.PI/180,C=Math.cos(a),S=-Math.sin(a),mx=R.x+R.w/2,my=R.y+R.h/2,l=(Math.abs(C)*R.w+Math.abs(S)*R.h)/2,g=f.kreis?x.createRadialGradient(mx,my,0,mx,my,Math.max(R.w,R.h)/2):x.createLinearGradient(mx-C*l,my-S*l,mx+C*l,my+S*l);g.addColorStop(0,f.farbe2);g.addColorStop(1,f.farbe);x.fillStyle=g;x.fillRect(0,0,k.width,k.height);o(k,f)}
+  if(f=an(e,'glut')) o(halo(I(),f,B),f);
+  if(f=an(e,'innen')) o(halo(I(),f,B,...weg(f,B)),f);
+  if(f=an(e,'kante')){const [dx,dy]=weg(f,B);o(riss(I(),f.farbe,f.groesse*B,dx,dy),f,f.deck,'screen');o(riss(I(),f.farbe2,f.groesse*B,-dx,-dy),f,f.deck,'multiply')}
+  if(K&&K.lage!=='aussen') o(riss(dicker(I(),K.lage==='mitte'?kr/2:kr),K.farbe),K);
+  const m=flaeche(c.width,c.height),x=m.getContext('2d');if(fuell<1||!oben.length){x.globalAlpha=fuell;x.drawImage(inhalt,0,0)}else{x.drawImage(inhalt,0,0);for(let i=0;i<7;i++){const k=flaeche(c.width,c.height);k.getContext('2d').drawImage(m,0,0);x.globalCompositeOperation='destination-over';x.drawImage(k,0,0)}}
+  for(const t of oben){x.globalCompositeOperation=t.misch||'source-over';x.globalAlpha=t.deck;x.drawImage(t.c,0,0)}x.globalAlpha=1;if(oben.length&&fuell===1) schnitt(m,c);
+  return {unten,mitte:m};
+}
