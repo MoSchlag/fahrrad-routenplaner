@@ -5,7 +5,7 @@ import {PSD} from './psd.js';
 import {BAHNEN,KRUMM,FORMEN,neueForm as neueGestalt,knoten,normiere,verzerrt,geradesNetz,geradeEcken,gueltig,hin,her,NETZE,netzAus,abbildung,umkehrung,durch} from './formen.js';
 import {istBahn,MUSTER,EFFEKT,satz,setze,aendereText,gibts,findeSchrift,hatFx,fxRand,skaliereFx} from './effekte.js';
 import {Palette,gesichtname,lichtstand} from './palette.js';
-import {finde as gesichter,kasten as gkasten,PUNKTE as GPUNKTE,VORGABE as GVORGABE} from './gesicht.js';
+import {gesichterIn,kasten as gkasten,VORGABE as GVORGABE} from './gesicht.js';
 import {FILTER,schaerfeR,hatFilter} from './filter.js';
 import {brauchtFrei,umfang,neueKurven,legeEbenen,hatHinter,ebenenmass,MISCHEN,MISCHEN_MEHR,ARTEN,EINSTELLUNG,istVoll,ebenenname,ordne,schiebe,mitglieder,raeumeSmart} from './ebenen.js';
 import {entferne} from './entfernen.js';
@@ -488,7 +488,7 @@ export class Labor{
   quer(a,b){if(!this.bereit) return {x0:a[0],y0:a[1],x1:b[0],y1:b[1]};const G=this.geo(),p=this.F.hin(...punkt(G.m,...a)),q=this.F.hin(...punkt(G.m,...b));return {x0:p[0],y0:p[1],x1:q[0],y1:q[1]}}
   // ---- Gesicht auffrischen
   async frischeAuf(){
-    const a=await this.suche('Sucht Gesichter … Beim ersten Mal dauert es etwas länger.',async(c,G)=>{const l=await gesichter(c),u=umkehr(G.m);return l.length?l.map(q=>({p:GPUNKTE.flatMap(i=>punkt(G.m,q[i].x,q[i].y).map(v=>+v.toFixed(5)))})):null},{roh:true,gr:2400,nichts:'Hier habe ich kein Gesicht gefunden. Es sollte von vorn oder leicht von der Seite zu sehen sein.'});
+    const a=await this.suche('Sucht Gesichter … Beim ersten Mal dauert es etwas länger.',(c,G)=>gesichterIn(c,G),{roh:true,gr:2400,nichts:'Hier habe ich kein Gesicht gefunden. Es sollte von vorn oder leicht von der Seite zu sehen sein.'});
     if(!a) return;const alt=this.s.gesicht;this.s.gesicht={...GVORGABE,...(alt?{falten:alt.falten,haut:alt.haut,augen:alt.augen}:{}),l:a};this.fest();this.panel();this.rufe.melde(a.length===1?'Ein Gesicht aufgefrischt.':`${a.length} Gesichter aufgefrischt. Darunter wählst du, welche.`,3500);
   }
   gesichtregler(){
@@ -572,7 +572,11 @@ export class Labor{
     if(e.art==='flaeche') r.push(this.reihe(farbe('farbe','Farbe'),...(e.verlauf&&e.verlauf!=='muster'&&!e.durchsichtig?[farbe('farbe2','Zweite Farbe')]:[]),this.waehl([['','Eine Farbe'],['gerade','Verlauf'],['kreis','Verlauf im Kreis'],['muster','Muster']],e.verlauf||'',v=>{e.verlauf=v;if(v==='muster') e.muster??={art:'punkte',farbe:e.farbe,kachel:.03};neu()},'Füllung'),...(e.verlauf==='muster'?this.musterwahl(e.muster,neu):[]),...(e.verlauf&&e.verlauf!=='muster'?[this.knopf('Ins Durchsichtige',()=>{e.durchsichtig=!e.durchsichtig;neu()},{an:!!e.durchsichtig})]:[])),...(e.verlauf==='gerade'?[this.schieber('Richtung',e.winkel??90,0,360,1,90,v=>e.winkel=v)]:[]));
     const malregler=()=>{const P=this.strich;return [this.schieber('Pinselgröße',P.r*100,.1,30,.1,4,v=>P.r=v/100),this.schieber('Weiche Kante',P.weich*100,0,100,1,50,v=>P.weich=v/100)]},malt=this.ebmal;
     if(e.art==='pinsel'){const P=this.strich;r.push(this.reihe(this.knopf('Malen',()=>{this.ebmal=malt==='pinsel'&&!P.weg?null:'pinsel';P.weg=false;this.panel()},{an:malt==='pinsel'&&!P.weg}),this.knopf('Radieren',()=>{this.ebmal=malt==='pinsel'&&P.weg?null:'pinsel';P.weg=true;this.panel()},{an:malt==='pinsel'&&P.weg}),this.farbfeld(P,'farbe','Pinselfarbe')),...(malt==='pinsel'?malregler():[]))}
-    if(e.wenn) r.push(el('p',{className:'klein',textContent:'Diese Ebene blendet sich je nach Helligkeit aus („Mischen, wenn“ aus Photoshop).'}),this.reihe(this.knopf('Überall zeigen',()=>{delete e.wenn;neu()})));
+    if(!gr){ // „Mischen, wenn“: je Zeile dunkle und helle Stellen ausblenden, weicher Übergang
+      if(!e.wenn&&!this.wennAuf) r.push(this.reihe(this.knopf('Mischen, wenn …',()=>{this.wennAuf=true;this.panel()})));
+      else{const grund=()=>Array.from({length:32},(_,i)=>i%4<2?0:255),W=e.wenn||grund(),P=o=>({d:W[o+1],h:255-W[o+2]}),A=P(0),U=P(4),weich0=(()=>{for(const o of [0,4]){if(W[o+1]>0) return Math.round(100-W[o]/W[o+1]*100);if(W[o+2]<255) return Math.round((W[o+3]-W[o+2])/(255-W[o+2])*100)}return this.wennWeich??50})();
+        const setz=(o,k,v,weich=weich0)=>{const Z=e.wenn?[...e.wenn]:grund(),alle=[[0,A],[4,U]];if(k) (o?U:A)[k]=v;for(const [o,q] of alle){Z[o+1]=Math.round(q.d);Z[o]=Math.round(q.d*(1-weich/100));Z[o+2]=Math.round(255-q.h);Z[o+3]=Math.round(255-q.h*(1-weich/100))}if(Z.every((x,i)=>x===(i%4<2?0:255))) delete e.wenn;else e.wenn=Z};let w=weich0;const s=(t,o,k)=>this.schieber(t,(o?U:A)[k]/2.55,0,100,1,0,v=>setz(o,k,v*2.55,w));
+        r.push(this.kopf('Mischen, wenn',()=>{delete e.wenn;this.wennAuf=false}),el('p',{className:'klein',textContent:'Blendet die Ebene je nach Helligkeit aus.'}),s('Dunkles der Ebene',0,'d'),s('Helles der Ebene',0,'h'),s('Wo darunter dunkel',4,'d'),s('Wo darunter hell',4,'h'),this.schieber('Weicher Übergang',weich0,0,100,1,50,v=>{w=this.wennWeich=v;setz(0,null,0,v)}))}}
     if(gr) r.push(this.reihe(this.waehl([['','Gruppe normal'],...Object.entries({...MISCHEN,...MISCHEN_MEHR}).slice(1)],e.misch||'',v=>{if(v) e.misch=v;else delete e.misch;this.fest();this.mal()},'Mischmodus der Gruppe')));
     if(gr) r.push(el('p',{className:'klein',textContent:'Ziehen im Foto verschiebt alles in dieser Gruppe gemeinsam.'}));
     else r.push(this.reihe(...(this.S?[]:[this.knopf('Hinter Personen oder Motive',()=>this.hinterMotiv(e),{an:!!(e.hinter&&this.s.motiv)||this.motivFuer===e&&!!this.motivAn})]),...(traeger&&traeger.in===e.in&&!/^(gruppe|farbe)$/.test(traeger.art)?[this.knopf('Nur auf Ebene darunter',()=>{e.schnitt=!e.schnitt;neu()},{an:!!e.schnitt})]:[])));

@@ -4,7 +4,7 @@ import {rahme,mass} from './rahmen.js';
 import {kurve} from './entwickeln.js';
 import {entpacke} from './auswahl.js';
 import {ausBild} from './lut.js';
-import {ausblenden,istMehr,mische,istUnscharf,filtere,hatFilter,filterRand} from './filter.js';
+import {filterDa,ausblenden,istMehr,mische,istUnscharf,filtere,hatFilter,filterRand} from './filter.js';
 import {linienzug,knoten,zeichnePfad,verzerrt,verzerre,hin,FORMEN} from './formen.js';
 import {istBahn,aufBahn,kachele,stufe,satz,setze,hatFx,fxRand,wende} from './effekte.js';
 // Ebenen (Text und Bilder) über das entwickelte Foto legen. B/H: Ausgabegröße in Pixeln des Zielfelds
@@ -211,11 +211,11 @@ export async function zerlege(x,s,bilder,B,H,teil,nimm,hilfe,frei){
   const gib=async(e,c,mehr)=>{let m=null;if(mehr?.maske) m=mehr.maske;else if(e.maske&&!(verzerrt(e)&&!istVoll(e))){m=leinen();const y=m.getContext('2d');y.fillRect(0,0,B,H);maskiere(y,e,bilder,B,H)}await nimm({name:e.art==='text'?e.text.replace(/\n/g,' '):e.name||(e.art==='vektor'&&FORMEN[e.form])||ARTEN[e.art],c,maske:m,maskeAus:e.maske?.aus,deck:(e.deck??100)/100,misch:e.misch,aus:e.aus,wenn:e.wenn,...mehr,...(mehr?.zusatz?{name:`${mehr.zusatz} von ${e.art==='text'?e.text.split('\n')[0]:e.name||FORMEN[e.form]||ARTEN[e.art]}`}:{})});if(m) m.width=m.height=1;if(c) c.width=c.height=1};
   // Ebene mit allen Angaben: das Bild ohne Effekte, die rechnet Photoshop selbst dazu
   const ganz=async(e,mehr)=>{const bl=await hilfe.fuer(x,e,B,H),p={...e};delete p.fx;delete p.fuellung;if(p.art!=='bild') delete p.schatten;
-    if(e.art==='vektor'&&!verzerrt(e)&&!hatFilter(e)){const c=leinen();if(e.rand||!e.fuell) inhalt(c.getContext('2d'),p,s,bilder,B,H);return gib(e,e.rand||!e.fuell?c:null,{...mehr,bloecke:bl,form:{farbe:e.farbe,voll:e.regel==='voll',teile:imFoto(e,B,H)}})}
+    if(e.art==='vektor'&&!verzerrt(e)&&!filterDa(e)){const c=leinen();if(e.rand||!e.fuell) inhalt(c.getContext('2d'),p,s,bilder,B,H);return gib(e,e.rand||!e.fuell?c:null,{...mehr,bloecke:bl,form:{farbe:e.farbe,voll:e.regel==='voll',teile:imFoto(e,B,H)}})}
     if(e.art==='flaeche'&&!hatFilter(e)) return gib(e,null,{...mehr,bloecke:bl}); // Füllebenen rechnet Photoshop selbst
-    const c=leinen(),y=c.getContext('2d');let maske;if(e.maske&&verzerrt(e)&&!hatFilter(e)&&hilfe.alsSmart(e)){ // die Maske bleibt auch bei Verformung eine eigene Maske
+    const c=leinen(),y=c.getContext('2d');let maske;if(e.maske&&verzerrt(e)&&!filterDa(e)&&hilfe.alsSmart(e)){ // die Maske bleibt auch bei Verformung eine eigene Maske
       maske=leinen();const t=maske.getContext('2d'),[b,h]=ebenenmass(x,e,bilder,B,H),z=Math.min(1,3000/Math.max(b,h)),q=neueFlaeche(Math.ceil(b*z),Math.ceil(h*z)),r=q.getContext('2d');if(e.spiegel){r.translate(q.width,0);r.scale(-1,1)}r.drawImage(masken_(e,b,h,bilder),0,0,q.width,q.height);t.save();lage(t,e,B,H);verzerre(t,q,e,b,h);t.restore();delete p.maske}
-    inhalt(y,p,s,bilder,B,H);if(hatFilter(e)) hilfe.merkeUngefiltert(c,e);gefiltert(y,e,B,H,null,bilder);await gib(e,c,{...mehr,bloecke:bl,...(maske?{maske}:{})})};
+    inhalt(y,p,s,bilder,B,H);if(filterDa(e)) hilfe.merkeUngefiltert(c,e);gefiltert(y,e,B,H,null,bilder);await gib(e,c,{...mehr,bloecke:bl,...(maske?{maske}:{})})};
   const farbe=async(e,von,mehr)=>{const w=e.werte||{},nurKurve=!hatFilter(e)&&w.kurven&&!Object.keys(EINSTELLUNG).some(k=>w[k]);if(nurKurve&&!w.matrix&&!w.selektiv&&!w.lut) return gib(e,null,{...mehr,kurven:w.kurven});if(hilfe&&!hatFilter(e)){const S=alsSchritte(w);if(S.length<2||(e.deck??100)===100&&!e.misch){for(const q of S.length?S:[{kurven:neueKurven()}]) await gib(e,null,q.kurven?{...mehr,kurven:q.kurven}:{...mehr,bloecke:hilfe.schritt(q)});return}}const c=leinen();faerbe(von,c,w,bilder);gefiltert(c.getContext('2d'),e,B,H,{voll:true,ohne:e.hinter?frei:null},bilder);await gib(e,c,mehr)};
   for(let i=0;i<E.length;i++){const e=E[i];
     if(e.art==='gruppe'){if(offen.has(e.id)) await nimm({name:ebenenname(e),teiler:1,misch:e.misch,deck:(e.deck??100)/100,aus:e.aus,bloecke:hatFx(e)&&hilfe?hilfe.gruppe(e,B):[]});if(isoliert(e)) legeEbenen(x,{...s,ebenen:[...E.filter(k=>k.in===e.id),e]},bilder,B,H,teil,frei);continue}

@@ -56,7 +56,7 @@ Diese Datei hält fest, was besprochen und gebaut wurde. Sie ist öffentlich, de
 - Wer etwas Ausgeschaltetes verstellt, schaltet es damit wieder ein (`weckt`).
 - Gesichter können eigene Werte haben (`falten`, `haut`, `augen` am Gesicht), sonst gelten die gemeinsamen.
 - Ist die Palette offen, fehlen die alten Listen unter „Ebenen“ und „Masken“, damit nichts doppelt steht.
-- „Für Lightroom sichern“ schreibt Licht, Farbe und Zuschnitt auch dann, wenn sie ausgeschaltet sind.
+- „Für Lightroom sichern“ schreibt ausgeschaltetes Licht und ausgeschalteten Zuschnitt nicht; die Werte reisen in `verwahrt` mit. Stellt jemand inzwischen in Lightroom etwas ein, gilt das. Masken, die aus Lightroom stammen, bleiben in der Datei stehen.
 
 ## Gesicht auffrischen (`gesicht.js`)
 - Gewünscht: mit einem Klick tiefe Falten mildern und die Haut verbessern, aber natürlich, „nicht wie Plastik“. Ein Knopf unter „Retusche“, danach drei Regler und jedes Gesicht einzeln abwählbar.
@@ -64,6 +64,7 @@ Diese Datei hält fest, was besprochen und gebaut wurde. Sie ist öffentlich, de
 - MediaPipe findet 478 Punkte je Gesicht auf dem Gerät. In den Einstellungen stehen nur die nötigen Punkte (rund 2 KB je Gesicht), gemessen wird auf jedem Gerät neu.
 - Gemessen an künstlicher Haut mit Falten bekannter Tiefe: „Natürlich“ nimmt schmalen Falten rund die Hälfte, „Stärker“ rund 70 %, Poren bleiben zu 100 %. Breite Falten geben weniger nach.
 - Die Korrektur sitzt im Shader bewusst an einer einzigen Stelle. In `hol` eingebaut dauerte der erste Start fast doppelt so lange.
+- In der Bibliothek geht es für alle ausgewählten Fotos auf einmal (`frischeViele`), auch wieder zurück. Schon aufgefrischte bleiben, wie sie sind.
 - Zum Testen keine Fotos bekannter Persönlichkeiten nehmen.
 
 ## Entfernen (`entfernen.js`, `fuellen.js`)
@@ -92,7 +93,7 @@ Diese Datei hält fest, was besprochen und gebaut wurde. Sie ist öffentlich, de
 - Mischmodi, die der Browser nicht kennt (`MISCHEN_MEHR`), rechnet `mische` in `filter.js`. Gruppen können einen eigenen Mischmodus haben.
 - Hat eine Ebene einen Mischmodus und innere Effekte, verrechnet Photoshop jeden Effekt einzeln mit dem Hintergrund (`innen` in `wende`), außer bei „Interne Effekte als Gruppe“ (`fxgruppe`). Mehrere Konturen stehen in `kontur.mehr`, die obere spart die unteren aus.
 - Formen mit Schneiden oder Abziehen werden zur Farbfläche mit Maske, Smart Objects mit geteiltem Verkrümmungsnetz bleiben ein Bild.
-- „Mischen, wenn“ (`wenn`, 32 Werte wie in der Datei) geht in beide Richtungen, bei RGB. Einen Regler dafür gibt es nicht.
+- „Mischen, wenn“ (`wenn`, 32 Werte wie in der Datei) geht in beide Richtungen, bei RGB. Regler unter „Mischen, wenn …“ für Grau; Werte je Farbkanal aus Photoshop bleiben erhalten. Ausgeschaltete Filter gehen als ausgeschaltete Smartfilter hin und zurück.
 - Muster aus Photoshop beginnen am Bezugspunkt der Ebene (`fxrp`), nicht an ihrer Ecke.
 - Durchsichtiger Hintergrund wird weiß. `klar` in den Einstellungen sagt, dass dieses Weiß nicht zum Bild gehört: Einstellungsebenen und Mischmodi wirken dann nur auf die Ebenen, und beim Speichern für Photoshop fehlt die Fotoebene.
 

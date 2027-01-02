@@ -1,6 +1,7 @@
 import {lies,schreibe,neu,ZAHLEN,WIRKUNG} from './xmp.js';
 import {TIF,RAW,istFoto,infos,vorschau,bitmap,ungedreht,rohdaten,exifBlock} from './datei.js';
 import {wirksam,Werkbank,geometrie,umkehr} from './entwickeln.js';
+import {gesichterIn,VORGABE} from './gesicht.js';
 import {legeEbenen,hatHinter,brauchtFrei,zerlege,bilderVon} from './ebenen.js';
 import {Schreiber,ebenenLesen} from './psd.js';
 import {Angaben} from './psdangaben.js';
@@ -217,6 +218,7 @@ function sammel(){$('#sammel').hidden=ansicht.an?!auswahl.size:!waehlen;$('#samm
 $('#sammel').onclick=e=>{const s=e.target.dataset.s,f=[...auswahl].map(k=>fotos.get(k)).filter(Boolean);
   if(s==='hdr'&&f.length===1){const g=alleReihen().find(g=>g.includes(f[0]));g?serie.frage('hdr',g):melde('Zu diesem Foto gibt es keine Belichtungsreihe. Wähle mehrere verschieden helle Fotos derselben Stelle aus.',6000)}
   else if(s==='pano'||s==='hdr') serie.frage(s,f);
+  if(s==='gesicht') gesichterDialog(f);
   if(s==='objektiv') dialog('Objektive korrigieren',d=>d.append(el('p',{textContent:'Gleicht Verzeichnung, dunkle Ränder und Farbsäume aus, jedes Foto passend zu seinem Objektiv. Gedacht für RAW-Fotos, denn JPEG haben viele Kameras schon selbst korrigiert.'}),stapel(...[['Nur RAW-Fotos',x=>x.raw],['Alle ausgewählten',()=>true]].map(([t,nur],i)=>[t,async()=>{try{let n=0;const ohneO=new Set();for(const x of f.filter(nur)){if(x.settings.objektiv) continue;const r=await findeObjektiv(x.info||{});if(!r.o){ohneO.add(x.info?.objektiv||'unbekannt');continue}x.settings.objektiv=objektivWerte(r.o,x.info,r.crop);geaendert(x);n++}zeige();melde(`${n===1?'Ein Foto':n+' Fotos'} korrigiert.${ohneO.size?` Nicht in der Liste: ${[...ohneO].slice(0,3).join(', ')}.`:''}`,7000)}catch(e){fehler('Die Objektivdaten lassen sich nicht laden. Beim ersten Mal braucht es Internet.',e)}},...(i?[]:['go'])]))));
   if(s==='alle'){for(const x of liste) auswahl.add(x.key);zeige()}
   if(s==='einfuegen'){if(!ablage) return melde('Öffne zuerst ein Foto und tippe dort auf „Einstellungen kopieren“.');for(const x of f) fuegeEin(x);zeige();melde(`In ${f.length} Fotos eingefügt.`)}
@@ -547,6 +549,20 @@ async function neuAblegen(name,blob,ordner,look,leise,einst){
   if(entfernt.delete(key)) merkeEntfernt();const f=neuesFoto(name,blob.size);f.lokal=key;f.pfad=ordner+'/'+name;f.alt=true;await lese(f);if(look){f.settings=mitStil(f.settings,ordner==='HDR'?{...STILE['HDR-Look'],Exposure2012:0,Highlights2012:-22,Shadows2012:12,Whites2012:12,Blacks2012:-16,Clarity2012:16,Dehaze:5,Vibrance:16}:STILE['HDR-Look']); // der Tonumfang ist beim HDR schon ausgeglichen
 geaendert(f)}if(einst){Object.assign(f.settings,einst);geaendert(f)}await merke(f);if(offen||leise){ordnerliste();return f}
   ordnerliste();for(const q of ['#fordner','#fsammlung','#fstatus','#ffarbe','#suche']) $(q).value='';$('#fsammlung').alt='';$('#fsterne').value='0';if(waehlen) setzeWaehlen(false);zeige();hinweis();if(ansicht.an){ansicht.setze(f);ansicht.stelle('lupe')}else oeffne(f)}
+// ---- Gesichter in mehreren Fotos auffrischen
+function gesichterDialog(l){
+  const mit=l.filter(f=>f.settings.gesicht).length;dialog('Gesichter auffrischen',d=>d.append(el('p',{textContent:`Die App sucht in ${l.length===1?'dem ausgewählten Foto':`den ${l.length} ausgewählten Fotos`} nach Gesichtern, mildert Falten und beruhigt die Haut. Das gilt für alle Personen. Einzelne schaltest du im Foto unter „Ebenen“ aus.`}),stapel(['Auffrischen',()=>frischeViele(l).catch(e=>fehler('Das klappt gerade nicht.',e)),'go'],...(mit?[[`Bei ${mit===1?'einem Foto':mit+' Fotos'} wieder entfernen`,()=>{for(const f of l) if(f.settings.gesicht){f.settings.gesicht=null;geaendert(f)}zeige();melde('Entfernt.')}]]:[]))));
+}
+async function frischeViele(l){
+  if(frischeViele.an) return;frischeViele.an=true;let n=0,leer=0,schon=0,kaputt=0;
+  try{for(const [i,f] of l.entries()){if(f.settings.gesicht){schon++;continue}if(!da(f)){kaputt++;continue}melde(`Sucht Gesichter … Foto ${i+1} von ${l.length}`,600000);
+      let P;try{const D=await datei(f),info=await infos(D);let q=null;if(f.raw) try{q=await rohdaten(D,true)}catch(e){console.warn(e)}if(!q){const v=await vorschau(D,info);if(!v) throw new Error('keine Bilddaten');q=await bitmap(v)}
+        klein??=new Werkbank();klein.lade(q);q.close?.();const W=klein.w,H=klein.h,G=geometrie(null,W,H,f.drehung),z=Math.min(1,2400/Math.max(W,H)),c=el('canvas',{width:Math.round(G.w*z),height:Math.round(G.h*z)}),N=neu();N.Exposure2012=Math.max(0,klein.auto().Exposure2012);N.Shadows2012=20;klein.zeichne(N,{breite:c.width,hoehe:c.height,dreh:f.drehung});c.getContext('2d',{willReadFrequently:true}).drawImage(klein.c,0,0);
+        P=await gesichterIn(c,G);c.width=c.height=1}catch(e){if(!navigator.onLine&&!n&&!leer) throw e;console.warn(f.name,e);kaputt++;continue}
+      if(!P) leer++;else if(!f.settings.gesicht){f.settings.gesicht={...VORGABE,l:P};geaendert(f);n++}await new Promise(r=>setTimeout(r))}
+    zeige();melde([`${n===1?'Ein Foto':n+' Fotos'} aufgefrischt.`,leer?`${leer} ohne Gesicht.`:'',schon?`${schon} waren es schon.`:'',kaputt?`${kaputt} ließen sich nicht lesen.`:''].filter(Boolean).join(' '),8000);
+  }finally{frischeViele.an=false}
+}
 // ---- Virtuelle Kopien: eigener Eintrag mit eigener Bearbeitung, die Datei bleibt die des Originals
 async function kopieAnlegen(f,marke,mehr={}){
   const o=f.kopieVon?fotos.get(f.kopieVon):f;if(!o) return null;const key=`${o.key}|v${marke||neueId()}`;if(fotos.has(key)) return null;let n=1;const name=i=>ohne(o.name)+` (Kopie ${i})`+(o.name.match(/\.[^.]+$/)||[''])[0],da_=new Set([...fotos.values()].filter(x=>x.kopieVon===o.key).map(x=>x.name));while(da_.has(name(n))) n++;

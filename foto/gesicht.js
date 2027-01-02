@@ -53,3 +53,5 @@ export function messe(I,f,K){
 }
 // Regler anwenden: RGBA-Verstärkung in Blendenstufen für die Grafikkarte
 export function verrechne(m,s){const a=s.falten/100,b=s.haut/100,c=s.augen/100,o=new Float32Array(m.w*m.h*4);for(let i=0;i<m.w*m.h;i++){const g=Math.min(1.4,m.falten[i]*a+m.haut[i]*b+m.augen[i]*c),r=m.rot[i]*b,l=m.blau[i]*b;o[i*4]=g+r*.79;o[i*4+1]=g-r*.21;o[i*4+2]=g+l-r*.21;o[i*4+3]=1}return o}
+// Gesichter auf einem aufrechten Bild, fertig für die Einstellungen; G: geometrie() dazu. null, wenn keins da ist
+export async function gesichterIn(c,G){const l=await finde(c),m=G.m;return l.length?l.map(q=>({p:PUNKTE.flatMap(i=>{const {x,y}=q[i];return [m[0]*x+m[3]*y+m[6],m[1]*x+m[4]*y+m[7]].map(v=>+v.toFixed(5))})})):null}

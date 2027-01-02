@@ -70,7 +70,9 @@ export function lies(text){
   }
   // eigene Angaben dieser App (gehen vor)
   let eigen=null; try{eigen=JSON.parse(hole(FW,'Arbeit')||'null')}catch{}
-  if(eigen){s.flecken=eigen.flecken||[];s.entfernt=eigen.entfernt||[];s.ebenen=eigen.ebenen||[];s.form=eigen.form||null;s.objektiv=eigen.objektiv||null;s.motiv=eigen.motiv||null;s.rahmen=eigen.rahmen||null;for(const k of ['alter','gesicht','ruht',...WIRKUNG]) s[k]=eigen[k]||null;hat=true}
+  if(eigen){s.flecken=eigen.flecken||[];s.entfernt=eigen.entfernt||[];s.ebenen=eigen.ebenen||[];s.form=eigen.form||null;s.objektiv=eigen.objektiv||null;s.motiv=eigen.motiv||null;s.rahmen=eigen.rahmen||null;for(const k of ['alter','gesicht','ruht',...WIRKUNG]) s[k]=eigen[k]||null;hat=true;
+    // wurde inzwischen in Lightroom etwas eingestellt, gilt das
+    const V=eigen.verwahrt,R=s.ruht;if(V&&R){const n=neu(),q={...R},licht=LICHT().some(k=>JSON.stringify(s[k])!==JSON.stringify(n[k]));if(R.licht){if(licht) delete q.licht;else for(const k of LICHT()) if(k in V) s[k]=V[k]}if(R.crop){if(s.crop) delete q.crop;else s.crop=V.crop||null}s.ruht=Object.keys(q).length?q:null}}
   if(eigen?.masken) s.masken=eigen.masken; else masken(knoten,s,fehlt);
   if(s.masken.length) hat=true;
   if(!eigen){retusche(knoten,s,fehlt);if(s.flecken.length) hat=true}
@@ -136,8 +138,11 @@ function retusche(knoten,s,fehlt){
 const LEER=`<x:xmpmeta xmlns:x="adobe:ns:meta/" x:xmptk="Fotowerkstatt"><rdf:RDF xmlns:rdf="${RDF}"><rdf:Description rdf:about="" xmlns:crs="${CRS}" xmlns:xmp="${XMP}" xmlns:dc="${DC}" xmlns:tiff="${TIFF}"/></rdf:RDF></x:xmpmeta>`;
 const vz=(v,k)=>k==='Exposure2012'?(v>0?'+':'')+v.toFixed(2):(v>0&&!/Split|Hue$|Radius|Gray/.test(k)?'+':'')+String(+v.toFixed(2));
 // Schreibt in eine vorhandene XMP-Datei hinein. Alles, was die App nicht kennt, bleibt dort unverändert stehen.
+// Ausgeschaltetes Licht und ausgeschalteter Zuschnitt dürfen in Lightroom nicht wirken. Die Werte gehen in den eigenen Angaben mit
+const LICHT=()=>['kurven','ConvertToGrayscale','Temperature','Tint',...Object.keys(ZAHLEN)];
+function verwahre(s){const R=s.ruht||{};if(!R.licht&&!R.crop) return {s};const n=neu(),o={...s},w={};if(R.licht) for(const k of LICHT()){if(JSON.stringify(s[k])!==JSON.stringify(n[k])) w[k]=s[k];o[k]=n[k]}if(R.crop){w.crop=s.crop;o.crop=null}return {s:o,w}}
 export function schreibe(alt,foto,ausgang){
-  const doc=(alt&&dokument(alt))||dokument(LEER), ds=beschreibungen(doc), d=ds[0], s=foto.settings;
+  const doc=(alt&&dokument(alt))||dokument(LEER), ds=beschreibungen(doc), d=ds[0], v=verwahre(foto.settings),s=v.s;
   const weg=(ns,n)=>{for(const x of ds){x.removeAttributeNS(ns,n);const k=kind(x,ns,n);if(k) k.remove()}};
   const setze=(ns,n,v)=>{weg(ns,n);if(v!==null&&v!==undefined) d.setAttributeNS(ns,PREFIX[ns]+':'+n,String(v))};
   const liste=(ns,n,art,ws)=>{weg(ns,n);if(!ws.length) return;
@@ -165,7 +170,7 @@ export function schreibe(alt,foto,ausgang){
   if(foto.drehung) setze(TIFF,'Orientation',foto.drehung);
   // unveränderte Reparaturstellen aus Lightroom stehen dort schon
   const alteStellen={flecken:[]};retusche((ns,n)=>{for(const x of ds){const k=kind(x,ns,n);if(k) return k}},alteStellen,[]);const gleichF=JSON.stringify(alteStellen.flecken)===JSON.stringify(s.flecken);
-  const eigen={masken:s.masken,flecken:s.flecken,ebenen:s.ebenen.filter(e=>e.art!=='bild'),...(s.entfernt?.length?{entfernt:s.entfernt}:{}),...Object.fromEntries(['form','objektiv','motiv','rahmen','alter','gesicht','ruht',...WIRKUNG].filter(k=>s[k]).map(k=>[k,s[k]]))};
+  const eigen={...(v.w?{verwahrt:v.w}:{}),masken:s.masken,flecken:s.flecken,ebenen:s.ebenen.filter(e=>e.art!=='bild'),...(s.entfernt?.length?{entfernt:s.entfernt}:{}),...Object.fromEntries(['form','objektiv','motiv','rahmen','alter','gesicht','ruht',...WIRKUNG].filter(k=>s[k]).map(k=>[k,s[k]]))};
   // unveränderte Lightroom-Masken nicht doppelt ablegen, sonst gingen spätere Änderungen in Lightroom verloren
   const lr={masken:[]};masken((ns,n)=>{for(const x of ds){const k=kind(x,ns,n);if(k) return k}},lr,[]);
   const gleich=JSON.stringify(lr.masken)===JSON.stringify(s.masken);if(gleich) delete eigen.masken;
