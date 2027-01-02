@@ -47,6 +47,14 @@ Diese Datei hält fest, was besprochen und gebaut wurde. Sie ist öffentlich, de
 
 - Porträt-Pinsel „Haut weicher“, „Zähne heller“, „Augen klarer“ sind gewöhnliche Pinselmasken mit vorbelegten Reglern. Dafür gibt es in Masken auch „Struktur“ (in Lightroom `LocalTexture`).
 
+## Ebenen-Palette (`palette.js`)
+- Gewünscht nach dem Vorbild von Photoshop: rechts unten sehen, was gemacht wurde, mit Auge zum Ein- und Ausschalten, und in einer Gruppe das Gesicht wählen, das bearbeitet werden soll. Immer sichtbar, Kopfzeile klappt zu, Ziehen ändert die Höhe (je Gerät gemerkt).
+- Oben die echten Ebenen mit Gruppen, Effekten und Filtern, darunter Gesicht, Masken, Retusche, Licht und Farbe, ganz unten das Foto.
+- Ausgeschaltetes bleibt in den Einstellungen und wird nur nicht gerechnet: einzeln `aus`, ganze Gruppen in `ruht`. Entscheiden tut allein `wirksam` in `entwickeln.js`. Wer an Licht und Farbe schiebt, schaltet es damit wieder ein.
+- Gesichter können eigene Werte haben (`falten`, `haut`, `augen` am Gesicht), sonst gelten die gemeinsamen.
+- Ist die Palette offen, fehlen die alten Listen unter „Ebenen“ und „Masken“, damit nichts doppelt steht.
+- „Für Lightroom sichern“ schreibt Licht und Farbe auch dann, wenn sie ausgeschaltet sind.
+
 ## Gesicht auffrischen (`gesicht.js`)
 - Gewünscht: mit einem Klick tiefe Falten mildern und die Haut verbessern, aber natürlich, „nicht wie Plastik“. Ein Knopf unter „Retusche“, danach drei Regler und jedes Gesicht einzeln abwählbar.
 - Nur Helligkeit und Farbe ändern sich, nie Form oder Größe. Poren (alles feiner als etwa 0,3 % der Gesichtsbreite) bleiben unberührt. Dabei bleiben, daran hängt die Natürlichkeit.

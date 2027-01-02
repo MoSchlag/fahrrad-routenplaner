@@ -2,7 +2,7 @@
 export const FILTER={weich:['Weichzeichnen',0,8,.02],scharf:['Scharfzeichnen',0,300,1],laenge:['Bewegungsunschärfe',0,15,.05],mosaik:['Mosaik',0,15,.05],rausch:['Rauschen',0,100,1],kasten:['Gleichmäßig weich',0,8,.02],dreh:['Drehunschärfe',0,60,.5],hochpass:['Hochpass',0,5,.01],praeg:['Prägung',0,2,.01]};
 const REIHE=['weich','kasten','laenge','dreh','mosaik','scharf','hochpass','praeg','rausch'];
 export const istUnscharf=f=>!!f&&['weich','kasten','laenge','dreh'].some(k=>f[k]>0);
-export const hatFilter=e=>!!e.filter&&REIHE.some(k=>e.filter[k]>0);
+export const hatFilter=e=>!!e.filter&&!e.filter.aus&&REIHE.some(k=>e.filter[k]>0);
 export const filterRand=e=>hatFilter(e)?(e.filter.weich||0)*2.6+(e.filter.laenge||0)/2+(e.filter.mosaik||0)+(e.filter.kasten||0)*1.1+(e.filter.dreh>0?.25:0):0;
 const VS=`#version 300 es
 in vec2 p;out vec2 v;void main(){v=p;gl_Position=vec4(p*2.-1.,0,1);}`,FS=`#version 300 es

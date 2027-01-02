@@ -128,3 +128,16 @@ body.lr{--g0:#3e3e40;--g1:#4b4b4e;--g2:#5b5b5f;--g3:#747479;--t:#f5f5f5;--t2:#d3
 ::placeholder{color:#c6c6cb;opacity:1}
 #regler .reihen button{white-space:normal;text-align:left;height:auto}
 label.haken{display:block}label.haken[hidden]{display:none}label.haken input{display:inline-block;width:auto;margin:0 6px 0 0;vertical-align:-1px}
+/* Ebenen-Palette rechts unten */
+#palette{flex:none;display:flex;flex-direction:column;min-height:0;border-top:2px solid var(--g0);background:var(--g1)}#palette.offen{flex:0 0 46%;min-height:0}.pfuss svg{display:block}
+.pkopf{border:0!important;touch-action:none;cursor:ns-resize;border-radius:0;background:#57575b;text-align:left;font-weight:600;font-size:13.5px;min-height:34px!important;padding:4px 10px;flex:none}.pkopf span{display:inline-block;width:16px;color:var(--t2)}
+.pliste{overflow-y:auto;flex:1;min-height:0;-webkit-overflow-scrolling:touch;background:#454548;scrollbar-width:thin;scrollbar-color:#8c8c90 transparent}
+.pzeile{display:flex;align-items:stretch;border-bottom:1px solid #39393b;min-height:34px}.pzeile.an{background:#6d6d72}.pzeile.aus .pname{opacity:.45}
+#labor .pzeile button{background:none;border:0;border-radius:0;min-height:34px;padding:0;color:var(--t)}#labor .pzeile button:hover{background:#ffffff14}
+.pauge{width:38px;flex:none;display:grid;place-items:center;border-right:1px solid #39393b!important}#labor .pzeile .pauge{border-right:1px solid #39393b}#labor button.pauge[aria-pressed=false]::before{content:"";width:13px;height:13px;border:1.5px solid #8a8a8f;border-radius:3px}
+.ppfeil{width:24px;flex:none;margin-left:calc(var(--tief,0)*16px);display:grid;place-items:center;font-size:13px;color:var(--t2)}
+#labor .pzeile .pname{flex:1;min-width:0;display:flex;align-items:center;gap:8px;text-align:left;font-size:13px;padding:3px 8px 3px 2px}.pname>span:not(.pbild){overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}.pname small{color:var(--t2);font-size:11px;white-space:nowrap;max-width:45%;overflow:hidden;text-overflow:ellipsis}
+.pbild{width:36px;height:27px;flex:none;background:repeating-conic-gradient(#8b8b8f 0 25%,#a3a3a7 0 50%) 0 0/10px 10px;border:1px solid #2f2f31}.pz{background:#5f5f64;display:grid;place-items:center;font-size:17px;line-height:1}
+.pfuss{display:flex;gap:4px;padding:5px 8px;flex:none;border-top:1px solid var(--g0)}#labor .pfuss button{min-height:34px;padding:3px 11px;font-size:13px}.pfuss button:last-child{margin-left:auto}
+@media(max-width:820px){#palette.offen{flex:0 0 55%}.pzeile{min-height:38px}}
+aside:has(#palette.offen) #histogramm,.lr #labor aside:has(#palette.offen) #histogramm{height:52px}

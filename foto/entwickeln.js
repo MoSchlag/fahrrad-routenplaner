@@ -152,6 +152,11 @@ function parameter(s){
 }
 const farbton=(h,s,l)=>{const k=n=>{const q=(n+h/60)%6;return Math.max(0,Math.min(1,Math.abs(q-3)-1))};const r=[k(0),k(4),k(2)],y=r[0]*.2126+r[1]*.7152+r[2]*.0722;return r.map(x=>(x-y)*s/100*.22+l/100*.15)};
 
+// Was in der Ebenen-Palette ausgeschaltet ist, bleibt gespeichert, wirkt aber nicht. s.ruht: ganze Gruppen {licht,gesicht,masken,retusche}
+export function wirksam(s){
+  const r=s.ruht||{},W=s.entfernt||[],F=s.flecken||[];if(!s.ruht&&!W.some(e=>e.aus)&&!F.some(f=>f.aus)) return s;const o={...s,entfernt:r.retusche?[]:W.filter(e=>!e.aus),flecken:r.retusche?[]:F.filter(f=>!f.aus)};
+  if(r.gesicht) o.gesicht=null;if(r.masken) o.masken=[];if(r.licht){const n=neu();for(const k of ['kurven','ConvertToGrayscale','Temperature','Tint',...Object.keys(ZAHLEN)]) o[k]=n[k]}return o;
+}
 export class Werkbank{
   constructor(){
     this.c=document.createElement('canvas');
@@ -261,7 +266,7 @@ export class Werkbank{
     const fest=JSON.stringify([(s.entfernt||[]).map(e=>e.id),s.flecken]),st=l.length?JSON.stringify([A.falten,A.haut,A.augen,fest,l]):'';
     if(st!==this.gesstand||!this.t.uGes){this.gesstand=st;const M=l.map(f=>{const k=fest+f.p.join();let m=this.gemessen.get(k);if(!m){const K=kasten(f),z=Math.min(1,N/Math.max(K.w*this.w,K.h*this.h)),w=Math.max(8,Math.round(K.w*this.w*z)),h=Math.max(8,Math.round(K.h*this.h*z));this.misst=true;
           try{this.zeichne({...neu(),entfernt:s.entfernt||[],flecken:s.flecken||[]},{breite:w,hoehe:h,sicht:{x:K.x,y:K.y,w:K.w,h:K.h}});const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(this.c,0,0);m={K,...messe(x.getImageData(0,0,w,h),f,K)}}finally{this.misst=false}this.gemessen.set(k,m);while(this.gemessen.size>12) this.gemessen.delete(this.gemessen.keys().next().value)}return m});
-      const n=Math.max(1,...M.map(m=>Math.max(m.w,m.h)));this.tex('uGes',8,g.TEXTURE_2D_ARRAY);g.texImage3D(g.TEXTURE_2D_ARRAY,0,g.RGBA16F,n,n,Math.max(1,M.length),0,g.RGBA,g.FLOAT,null);M.forEach((m,i)=>g.texSubImage3D(g.TEXTURE_2D_ARRAY,0,0,0,i,m.w,m.h,1,g.RGBA,g.FLOAT,verrechne(m,A)));this.gesorte=M.map(m=>[m.K.x,m.K.y,m.K.w,m.K.h,m.w/n,m.h/n])}
+      const n=Math.max(1,...M.map(m=>Math.max(m.w,m.h)));this.tex('uGes',8,g.TEXTURE_2D_ARRAY);g.texImage3D(g.TEXTURE_2D_ARRAY,0,g.RGBA16F,n,n,Math.max(1,M.length),0,g.RGBA,g.FLOAT,null);M.forEach((m,i)=>g.texSubImage3D(g.TEXTURE_2D_ARRAY,0,0,0,i,m.w,m.h,1,g.RGBA,g.FLOAT,verrechne(m,{falten:l[i].falten??A.falten,haut:l[i].haut??A.haut,augen:l[i].augen??A.augen})));this.gesorte=M.map(m=>[m.K.x,m.K.y,m.K.w,m.K.h,m.w/n,m.h/n])}
     g.useProgram(this.p);g.uniform1i(this.u('uGN'),l.length);if(l.length){g.uniform4fv(this.u('uGK'),this.gesorte.flatMap(o=>o.slice(0,4)));g.uniform2fv(this.u('uGT'),this.gesorte.flatMap(o=>o.slice(4)))}
   }
   setzeWeg(s){ // entfernte Dinge
@@ -285,6 +290,7 @@ export class Werkbank{
   }
   // sicht: gezeigter Ausschnitt der Ausgabefläche {x,y,w,h}
   zeichne(s,{breite,hoehe,sicht={x:0,y:0,w:1,h:1},dreh=1,zeig=-1,warn=false,geo,frei=0}={}){
+    s=wirksam(s);
     const g=this.g,f=(n,v)=>g.uniform1f(this.u(n),v),G=geo||geometrie(s.crop,this.w,this.h,dreh);
     g.useProgram(this.p);this.setzeGesicht(s);if(this.c.width!==breite||this.c.height!==hoehe){this.c.width=breite;this.c.height=hoehe}
     g.viewport(0,0,breite,hoehe);g.useProgram(this.p);this.setzeWeg(s);this.setzeMasken(s);this.setzeMotiv(s);g.uniform1i(this.u('uFrei'),frei);{const A=s.alter;g.uniform1f(this.u('uAlt'),A?A.wert/100:0);if(A){g.uniform2f(this.u('uE1'),...A.l);g.uniform2f(this.u('uE2'),...A.r);g.uniform2f(this.u('uNase'),...A.n);g.uniform1i(this.u('uAltMaske'),!!s.motiv)}}this.setzeFlecken(s);this.setzeKurve(s);
