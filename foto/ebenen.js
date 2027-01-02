@@ -4,7 +4,7 @@ import {rahme,mass} from './rahmen.js';
 import {kurve} from './entwickeln.js';
 import {entpacke} from './auswahl.js';
 import {knoten,zeichnePfad,verzerrt,verzerre,hin,FORMEN} from './formen.js';
-import {satz,setze,hatFx,fxRand,wende} from './effekte.js';
+import {stufe,satz,setze,hatFx,fxRand,wende} from './effekte.js';
 // Ebenen (Text und Bilder) über das entwickelte Foto legen. B/H: Ausgabegröße in Pixeln des Zielfelds
 export const MISCHEN={'source-over':'Normal',multiply:'Multiplizieren',screen:'Negativ multiplizieren',overlay:'Ineinanderkopieren','soft-light':'Weiches Licht','hard-light':'Hartes Licht',darken:'Abdunkeln',lighten:'Aufhellen','color-dodge':'Farbig abwedeln','color-burn':'Farbig nachbelichten',luminosity:'Luminanz',color:'Farbe',hue:'Farbton',saturation:'Sättigung',difference:'Differenz',exclusion:'Ausschluss',lighter:'Linear abwedeln'};
 // eingefügtes Bild mit Rand; die letzten fertigen bleiben liegen, damit Verschieben flüssig ist
@@ -71,7 +71,7 @@ function innen(x,e,s,bilder,B,H){ // Inhalt um die Mitte herum, ohne Lage und Ve
   else if(e.art==='vektor'){const w=e.gr*B,h=w*e.hv;zeichnePfad(x,knoten(e),w,h);if(e.schatten){x.shadowColor='rgba(0,0,0,.55)';x.shadowBlur=B*.015;x.shadowOffsetY=B*.005}x.lineJoin=x.lineCap=e.form==='rechteck'&&!e.rund?'miter':'round';if(x.lineCap!=='round') x.lineCap='butt';
     if(e.fuell){x.fillStyle=e.farbe;x.fill('evenodd');x.shadowColor='transparent'}if(e.rand){x.strokeStyle=e.randfarbe;x.lineWidth=e.rand*B;x.stroke()}}
   else if(e.art==='flaeche'){const a=(e.winkel??90)*Math.PI/180,c=Math.cos(a),s=Math.sin(a),l=(Math.abs(c)*B+Math.abs(s)*H)/2;let f=e.farbe;
-    if(e.verlauf){f=e.verlauf==='kreis'?x.createRadialGradient(0,0,0,0,0,Math.hypot(B,H)/2):x.createLinearGradient(-c*l,-s*l,c*l,s*l);const klar=e.farbe+'00';f.addColorStop(0,e.farbe);f.addColorStop(1,e.durchsichtig?klar:e.farbe2)}
+    if(e.verlauf){f=e.verlauf==='kreis'?x.createRadialGradient(0,0,0,0,0,Math.hypot(B,H)/2):x.createLinearGradient(-c*l,-s*l,c*l,s*l);stufe(f,e.stufen||[[0,e.farbe],[1,e.durchsichtig?e.farbe:e.farbe2,e.durchsichtig?0:1]])}
     x.fillStyle=f;x.fillRect(-B/2,-H/2,B,H)}
   else if(e.art==='pinsel'){x.translate(-B/2,-H/2);for(const z of e.striche||[]) strich(x,z,B,H,z.weg?'destination-out':'source-over',z.farbe||'#fff')}
   else if(e.art==='bild'){const w=e.gr*B,b=e.smart?smartbild(e,s,bilder,w):bilder.get(e.id);if(b){const h=w*(e.hv||b.height/b.width);x.imageSmoothingQuality='high';if(e.rahmen){const m=mass(e.rahmen,w,h),g=gerahmt(b,e,w);x.drawImage(g,-m.W*m.k/2,-m.H*m.k/2,m.W*m.k,m.H*m.k)}else{x.scale(e.spiegel?-1:1,1);x.drawImage(b,-w/2,-h/2,w,h)}}}
@@ -89,13 +89,13 @@ function maskiere(x,e,bilder,B,H){x.save();x.globalCompositeOperation='destinati
 
 // Einstellungsebene: rechnet die Farben einer Leinwand auf der Grafikkarte um
 const FFS=`#version 300 es
-precision highp float;in vec2 v;out vec4 o;uniform sampler2D t,k;uniform bool mitK;uniform float a[6];
+precision highp float;in vec2 v;out vec4 o;uniform sampler2D t,k;uniform bool mitK,mitM;uniform mat3 M;uniform vec3 MK;uniform float a[6];
 void main(){vec4 q=texture(t,v);if(q.a<=0.){o=vec4(0);return;}vec3 c=q.rgb/q.a;
  c*=vec3(1.+a[3]*.22,1.-a[4]*.16,1.-a[3]*.22);c=a[0]>0.?1.-pow(max(1.-c,0.),vec3(1.+a[0]*1.3)):c*(1.+a[0]*.8);c=clamp(c,0.,1.);
  if(a[1]>0.){vec3 s=c*c*(3.-2.*c);c=mix(c,mix(s,s*s*(3.-2.*s),.4),a[1]);}else c=mix(c,vec3(.5),-a[1]*.7);
  float w=a[5]*3.14159265;if(w!=0.){float C=cos(w),S=sin(w);vec3 k=vec3(.57735);c=c*C+cross(k,c)*S+k*dot(k,c)*(1.-C);}
  float y=dot(c,vec3(.2126,.7152,.0722));c=clamp(y+(c-y)*(a[2]>0.?1.+a[2]*1.2:1.+a[2]),0.,1.);
- if(mitK){vec3 q=(c*255.+.5)/256.;c=vec3(texture(k,vec2(q.r,.5)).r,texture(k,vec2(q.g,.5)).g,texture(k,vec2(q.b,.5)).b);}o=vec4(c*q.a,q.a);}`;
+ if(mitM)c=clamp(c*M+MK,0.,1.);if(mitK){vec3 q=(c*255.+.5)/256.;c=vec3(texture(k,vec2(q.r,.5)).r,texture(k,vec2(q.g,.5)).g,texture(k,vec2(q.b,.5)).b);}o=vec4(c*q.a,q.a);}`;
 let filter;
 export const neueKurven=()=>Object.fromEntries(['rgb','r','g','b'].map(k=>[k,[[0,0],[255,255]]]));
 const gerade=K=>Object.values(K).every(p=>p.every(q=>q[0]===q[1])&&p[0][0]===0&&p.at(-1)[0]===255);
@@ -104,12 +104,12 @@ function bauFilter(){
   for(const [t,s] of [[g.VERTEX_SHADER,`#version 300 es\nin vec2 p;out vec2 v;void main(){v=vec2(p.x,1.-p.y);gl_Position=vec4(p*2.-1.,0,1);}`],[g.FRAGMENT_SHADER,FFS]]){const x=g.createShader(t);g.shaderSource(x,s);g.compileShader(x);if(!g.getShaderParameter(x,g.COMPILE_STATUS)&&!g.isContextLost()) throw new Error(g.getShaderInfoLog(x));g.attachShader(p,x)}
   g.bindAttribLocation(p,0,'p');g.linkProgram(p);g.useProgram(p);g.bindBuffer(g.ARRAY_BUFFER,g.createBuffer());g.bufferData(g.ARRAY_BUFFER,new Float32Array([0,0,1,0,0,1,1,1]),g.STATIC_DRAW);g.enableVertexAttribArray(0);g.vertexAttribPointer(0,2,g.FLOAT,false,0,0);
   const tex=()=>{g.bindTexture(g.TEXTURE_2D,g.createTexture());for(const [k,v] of [[g.TEXTURE_WRAP_S,g.CLAMP_TO_EDGE],[g.TEXTURE_WRAP_T,g.CLAMP_TO_EDGE],[g.TEXTURE_MIN_FILTER,g.NEAREST],[g.TEXTURE_MAG_FILTER,g.NEAREST]]) g.texParameteri(g.TEXTURE_2D,k,v)};g.activeTexture(g.TEXTURE1);tex();g.uniform1i(g.getUniformLocation(p,'k'),1);g.activeTexture(g.TEXTURE0);tex();
-  return {c,g,mitK:g.getUniformLocation(p,'mitK'),a:g.getUniformLocation(p,'a')};
+  return {c,g,mitM:g.getUniformLocation(p,'mitM'),M:g.getUniformLocation(p,'M'),MK:g.getUniformLocation(p,'MK'),mitK:g.getUniformLocation(p,'mitK'),a:g.getUniformLocation(p,'a')};
 }
 function faerbe(von,zu,w){ // von und zu: gleich große Leinwände, in Kacheln wegen der Grenzen auf dem iPad
   if(!filter||filter.g.isContextLost()) filter=bauFilter();const {c,g}=filter,K=2048,y=zu.getContext('2d'),t=neueFlaeche(Math.min(K,von.width),Math.min(K,von.height)),x=t.getContext('2d');
   if(c.width!==t.width||c.height!==t.height){c.width=t.width;c.height=t.height}g.viewport(0,0,c.width,c.height);g.uniform1fv(filter.a,Object.keys(EINSTELLUNG).map(k=>(w?.[k]||0)/100));
-  const K4=w?.kurven&&!gerade(w.kurven)?w.kurven:null;g.uniform1i(filter.mitK,!!K4);g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);
+  const K4=w?.kurven&&!gerade(w.kurven)?w.kurven:null;g.uniform1i(filter.mitK,!!K4);const m=w?.matrix;g.uniform1i(filter.mitM,!!m);if(m){g.uniformMatrix3fv(filter.M,false,m.slice(0,9));g.uniform3fv(filter.MK,m.slice(9))}g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);
   if(K4){const M=kurve(K4.rgb),F=['r','g','b'].map(k=>kurve(K4[k])),d=new Uint8Array(1024),kl=v=>Math.max(0,Math.min(255,v));for(let i=0;i<256;i++){F.forEach((f,k)=>d[i*4+k]=Math.round(kl(M(kl(f(i/255))/255))));d[i*4+3]=255}g.activeTexture(g.TEXTURE1);g.texImage2D(g.TEXTURE_2D,0,g.RGBA,256,1,0,g.RGBA,g.UNSIGNED_BYTE,d);g.activeTexture(g.TEXTURE0)}
   g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);y.save();y.setTransform(1,0,0,1,0,0);y.globalCompositeOperation='copy';y.globalAlpha=1;if(von.width>K||von.height>K){y.clearRect(0,0,zu.width,zu.height);y.globalCompositeOperation='source-over'}
   for(let b=0;b<von.height;b+=K)for(let a=0;a<von.width;a+=K){x.globalCompositeOperation='copy';x.drawImage(von,-a,-b);g.texImage2D(g.TEXTURE_2D,0,g.RGBA,g.RGBA,g.UNSIGNED_BYTE,t);g.drawArrays(g.TRIANGLE_STRIP,0,4);y.drawImage(c,a,b)}
@@ -128,11 +128,11 @@ export function umfang(x,e,bilder,B,H){ // gezeichneter Bereich einer Ebene in F
   for(let n=0;n<=8;n++)for(let m=0;m<=8;m++){const q=f(n/8,m/8),X=(q[0]-.5)*b,Y=(q[1]-.5)*h,px=e.x*B+X*Math.cos(w)-Y*Math.sin(w),py=e.y*H+X*Math.sin(w)+Y*Math.cos(w);l=Math.min(l,px);r=Math.max(r,px);o=Math.min(o,py);u=Math.max(u,py)}return {l:l-d,o:o-d,r:r+d,u:u+d};
 }
 const fxlager=new Map();
-function fxTeile(x,e,oben,s,bilder,B,H){
-  const t=x.getTransform(),U=umfang(x,e,bilder,B,H),p=Math.ceil(fxRand(e)*B)+3,l=Math.floor(Math.max(-p,U.l+t.e-p)),o=Math.floor(Math.max(-p,U.o+t.f-p)),w=Math.ceil(Math.min(x.canvas.width+p,U.r+t.e+p))-l,h=Math.ceil(Math.min(x.canvas.height+p,U.u+t.f+p))-o;if(w<2||h<2) return null;
-  const L=[e,...oben],k=JSON.stringify([L,B,H,l-t.e,o-t.f,w,h,L.some(k=>k.smart)?s.smart:0,bilderVon(L,s.smart).map(i=>bilder.has(i)?1:0).join('')]);let T=fxlager.get(k);
+function fxTeile(x,e,oben,s,bilder,B,H,mit){ // mit: Mitglieder, wenn e eine Gruppe ist
+  const t=x.getTransform(),U=mit?mit.map(k=>umfang(x,k,bilder,B,H)).reduce((a,b)=>({l:Math.min(a.l,b.l),o:Math.min(a.o,b.o),r:Math.max(a.r,b.r),u:Math.max(a.u,b.u)})):umfang(x,e,bilder,B,H),p=Math.ceil(fxRand(e)*B)+3,l=Math.floor(Math.max(-p,U.l+t.e-p)),o=Math.floor(Math.max(-p,U.o+t.f-p)),w=Math.ceil(Math.min(x.canvas.width+p,U.r+t.e+p))-l,h=Math.ceil(Math.min(x.canvas.height+p,U.u+t.f+p))-o;if(w<2||h<2) return null;
+  const L=[e,...(mit||oben)],k=JSON.stringify([L,B,H,l-t.e,o-t.f,w,h,L.some(k=>k.smart)?s.smart:0,bilderVon(L,s.smart).map(i=>bilder.has(i)?1:0).join('')]);let T=fxlager.get(k);
   if(!T){const male=L=>{const c=neueFlaeche(w,h),y=c.getContext('2d');y.translate(t.e-l,t.f-o);tiefe++;try{legeEbenen(y,{ebenen:L,smart:s.smart},bilder,B,H)}finally{tiefe--}return c},b={...e,deck:100};for(const k of ['fx','fuellung','misch','in','aus','hinter','schnitt']) delete b[k];
-    const c=male([b]),i=oben.length?male([b,...oben.map(({in:_,...q})=>q)]):c;T=wende(e,c,i,B,(e.deck??100)<100,{x:U.l+t.e-l,y:U.o+t.f-o,w:U.r-U.l,h:U.u-U.o});
+    const c=mit?male(mit.map(({in:_,hinter:_h,...q})=>q)):male([b]),i=oben.length?male([b,...oben.map(({in:_,...q})=>q)]):c;T=wende(e,c,i,B,(e.deck??100)<100,{x:U.l+t.e-l,y:U.o+t.f-o,w:U.r-U.l,h:U.u-U.o});
     if(w*h*(2+T.unten.length)<1.6e7){fxlager.set(k,T);while(fxlager.size>5) fxlager.delete(fxlager.keys().next().value)}}
   return {...T,l,o};
 }
@@ -144,6 +144,8 @@ export function legeEbenen(x,s,bilder,B,H,teil){
   for(let i=0;i<E.length;i++){
     const e=E[i];if(e.art==='gruppe') continue;
     // Schnittmasken: alle direkt darüberliegenden Ebenen mit „schnitt“ gehören zu dieser
+    const g=e.in&&gruppe.get(e.in);if(g&&hatFx(g)){const mit=[];let j=i;while(E[j]?.in===e.in) mit.push(E[j++]);i=j-1;const da=mit.filter((k,n)=>!teil||(teil==='hinten')===!!(mit.slice(0,n+1).findLast(q=>!q.schnitt)?.hinter&&s.motiv));if(g.aus||!da.some(k=>!k.aus)) continue;
+      const T=fxTeile(x,g,[],s,bilder,B,H,da);if(T){for(const u of T.unten) legeTeil(x,u.c,T.l,T.o,u.deck*(g.deck??100)/100,u.misch);legeTeil(x,T.mitte,T.l,T.o,(g.deck??100)/100)}continue}
     const oben=[];let j=i+1;while(e.art!=='farbe'&&E[j]?.schnitt&&E[j].art!=='gruppe'&&E[j].in===e.in) oben.push(E[j++]);i=j-1;if(!an(e)) continue;const o=oben.filter(k=>!k.aus);
     if(e.art==='farbe'){const y=zwischen(x,0);faerbe(x.canvas,y.canvas,e.werte);if(hatMaske(e)) maskiere(y,e,bilder,B,H);lege(x,y.canvas,deck(e),e.misch);continue}
     if(hatFx(e)){const T=fxTeile(x,e,o,s,bilder,B,H);if(T){for(const u of T.unten) legeTeil(x,u.c,T.l,T.o,u.deck*deck(e),u.misch);legeTeil(x,T.mitte,T.l,T.o,deck(e),e.misch)}continue}
@@ -157,6 +159,17 @@ export function legeEbenen(x,s,bilder,B,H,teil){
   if(!tiefe) for(const c of vorrat) if(c&&c.width*c.height>9e6) c.width=c.height=1;if(filter&&x.canvas.width*x.canvas.height>9e6) filter.c.width=filter.c.height=1;
 }
 
+// Einstellung in Schritte zerlegen, die Photoshop genau so kennt: Kurven und Kanalmixer (Farbton und Sättigung sind lineare Mischungen)
+export function alsSchritte(w={}){
+  const a=Object.keys(EINSTELLUNG).map(k=>(w[k]||0)/100),kl=v=>Math.max(0,Math.min(1,v)),S=[],gain=[1+a[3]*.22,1-a[4]*.16,1-a[3]*.22];
+  const ton=(x,i)=>{x*=gain[i];x=kl(a[0]>0?1-Math.max(1-x,0)**(1+a[0]*1.3):x*(1+a[0]*.8));if(a[1]>0){const s=x*x*(3-2*x),t=s*s*(3-2*s);return x+(s+(t-s)*.4-x)*a[1]}return x+(.5-x)*(-a[1]*.7)};
+  const nach=w.kurven&&!gerade(w.kurven)?w.kurven:null,f=nach&&['rgb','r','g','b'].map(k=>kurve(nach[k])),vor=a[0]||a[1]||a[3]||a[4],mix=a[2]||a[5]||w.matrix,linie=()=>[[0,0],[255,255]],P=g=>{const l=[];for(let i=0;i<=16;i++){const x=Math.min(255,i*16);l.push([x,Math.round(kl(g(x/255))*255)])}return l};
+  const kurz=(g3)=>{const l=[0,1,2].map(i=>P(x=>g3(x,i)));return {rgb:linie(),r:l[0],g:l[1],b:l[2]}};
+  if(vor&&nach&&!mix) return [{kurven:kurz((x,i)=>kl(f[0](kl(f[i+1](ton(x,i))/255))/255))}];
+  if(vor) S.push({kurven:kurz(ton)});
+  if(mix){const C=Math.cos(a[5]*Math.PI),N=Math.sin(a[5]*Math.PI),k=1/Math.sqrt(3),e=(1-C)/3,R=[C+e,e-k*N,e+k*N,e+k*N,C+e,e-k*N,e-k*N,e+k*N,C+e],L=[.2126,.7152,.0722],s=a[2]>0?1+a[2]*1.2:1+a[2],T=[0,1,2].flatMap(i=>[0,1,2].map(j=>(i===j?s:0)+(1-s)*L[j])),mal=(A,B)=>[0,1,2].flatMap(i=>[0,1,2].map(j=>A[i*3]*B[j]+A[i*3+1]*B[3+j]+A[i*3+2]*B[6+j]));let M=mal(T,R),K=[0,0,0];if(w.matrix){M=mal(w.matrix,M);K=w.matrix.slice(9)}S.push({matrix:[...M,...K]})}
+  if(nach) S.push({kurven:nach});return S;
+}
 // Ebenen einzeln für eine Photoshop-Datei ausgeben und dabei auf x zum Gesamtbild zusammenlegen. nimm({name,c,…}) von unten nach oben.
 // Einstellungen ohne Gegenstück in Photoshop gehen als fertig gerechnetes Bild mit, reine Kurven als echte Kurvenebene.
 // hilfe (psdangaben.js) hält Texte, Effekte und Smart Objects bearbeitbar; ohne sie wird alles eingerechnet.
@@ -165,20 +178,20 @@ export async function zerlege(x,s,bilder,B,H,teil,nimm,hilfe){
   const gib=async(e,c,mehr)=>{let m=null;if(mehr?.maske) m=mehr.maske;else if(e.maske&&!(verzerrt(e)&&!istVoll(e))){m=leinen();const y=m.getContext('2d');y.fillRect(0,0,B,H);maskiere(y,e,bilder,B,H)}await nimm({name:e.art==='text'?e.text.replace(/\n/g,' '):e.name||(e.art==='vektor'&&FORMEN[e.form])||ARTEN[e.art],c,maske:m,maskeAus:e.maske?.aus,deck:(e.deck??100)/100,misch:e.misch,aus:e.aus,...mehr,...(mehr?.zusatz?{name:`${mehr.zusatz} von ${e.art==='text'?e.text.split('\n')[0]:e.name||FORMEN[e.form]||ARTEN[e.art]}`}:{})});if(m) m.width=m.height=1;if(c) c.width=c.height=1};
   // Ebene mit allen Angaben: das Bild ohne Effekte, die rechnet Photoshop selbst dazu
   const ganz=async(e,mehr)=>{const bl=await hilfe.fuer(x,e,B,H),p={...e};delete p.fx;delete p.fuellung;if(p.art!=='bild') delete p.schatten;
-    if(e.art==='vektor'&&e.fuell&&!e.rand&&!verzerrt(e)) return gib(e,null,{...mehr,bloecke:bl,form:{farbe:e.farbe,teile:imFoto(e,B,H)}});
+    if(e.art==='vektor'&&!verzerrt(e)){const c=leinen();if(e.rand||!e.fuell) inhalt(c.getContext('2d'),p,s,bilder,B,H);return gib(e,e.rand||!e.fuell?c:null,{...mehr,bloecke:bl,form:{farbe:e.farbe,teile:imFoto(e,B,H)}})}
     const c=leinen(),y=c.getContext('2d');let maske;if(e.maske&&verzerrt(e)&&hilfe.alsSmart(e)){ // die Maske bleibt auch bei Verformung eine eigene Maske
       maske=leinen();const t=maske.getContext('2d'),[b,h]=ebenenmass(x,e,bilder,B,H),z=Math.min(1,3000/Math.max(b,h)),q=neueFlaeche(Math.ceil(b*z),Math.ceil(h*z)),r=q.getContext('2d');if(e.spiegel){r.translate(q.width,0);r.scale(-1,1)}r.drawImage(masken_(e,b,h,bilder),0,0,q.width,q.height);t.save();lage(t,e,B,H);verzerre(t,q,e,b,h);t.restore();delete p.maske}
     inhalt(y,p,s,bilder,B,H);await gib(e,c,{...mehr,bloecke:bl,...(maske?{maske}:{})})};
-  const farbe=async(e,von,mehr)=>{const w=e.werte||{},nurKurve=w.kurven&&!Object.keys(EINSTELLUNG).some(k=>w[k]);if(nurKurve) return gib(e,null,{...mehr,kurven:w.kurven});const c=leinen();faerbe(von,c,w);await gib(e,c,mehr)};
+  const farbe=async(e,von,mehr)=>{const w=e.werte||{},nurKurve=w.kurven&&!Object.keys(EINSTELLUNG).some(k=>w[k]);if(nurKurve&&!w.matrix) return gib(e,null,{...mehr,kurven:w.kurven});if(hilfe){const S=alsSchritte(w);if(S.length<2||(e.deck??100)===100&&!e.misch){for(const q of S.length?S:[{kurven:neueKurven()}]) await gib(e,null,q.kurven?{...mehr,kurven:q.kurven}:{...mehr,bloecke:hilfe.mixer(q.matrix)});return}}const c=leinen();faerbe(von,c,w);await gib(e,c,mehr)};
   for(let i=0;i<E.length;i++){const e=E[i];
-    if(e.art==='gruppe'){if(offen.has(e.id)) await nimm({name:ebenenname(e),teiler:1,deck:(e.deck??100)/100,aus:e.aus});continue}
+    if(e.art==='gruppe'){if(offen.has(e.id)) await nimm({name:ebenenname(e),teiler:1,deck:(e.deck??100)/100,aus:e.aus,bloecke:hatFx(e)&&hilfe?hilfe.gruppe(e,B):[]});if(hatFx(e)) legeEbenen(x,{...s,ebenen:[...E.filter(k=>k.in===e.id),e]},bilder,B,H,teil);continue}
     const oben=[];let j=i+1;while(e.art!=='farbe'&&E[j]?.schnitt&&E[j].art!=='gruppe'&&E[j].in===e.in) oben.push(E[j++]);i=j-1;if(!dran(e)) continue;
     if(e.in&&!offen.has(e.in)){offen.add(e.in);await nimm({name:'</Layer group>',teiler:3})}
     if(e.art!=='farbe'&&hatFx(e)&&!hilfe){const T=fxTeile(x,e,oben.filter(k=>!k.aus),s,bilder,B,H),b={...e};delete b.maske;if(T){const voll=q=>{const c=leinen();c.getContext('2d').drawImage(q,T.l,T.o);return c};for(const u of T.unten) await gib(b,voll(u.c),{zusatz:u.name,deck:u.deck*(e.deck??100)/100,misch:u.misch});await gib(b,voll(T.mitte))}legeEbenen(x,{...s,ebenen:[...G,e,...oben]},bilder,B,H,teil);continue}
     if(e.art==='farbe') await farbe(e,x.canvas);else if(hilfe) await ganz(e);else if(e.art==='vektor'&&e.fuell&&!e.rand&&!e.schatten&&!verzerrt(e)) await gib(e,null,{form:{farbe:e.farbe,teile:imFoto(e,B,H)}});else{const c=leinen();inhalt(c.getContext('2d'),e,s,bilder,B,H);await gib(e,c)}
     for(const [n,k] of oben.entries()){if(k.art!=='farbe'&&hilfe){await ganz(k,{schnitt:true});continue}if(k.art!=='farbe'){const c=leinen(),f=hatFx(k);if(f) legeEbenen(c.getContext('2d'),{ebenen:[{...k,schnitt:false,deck:100,misch:null,in:null,aus:false}],smart:s.smart},bilder,B,H);else inhalt(c.getContext('2d'),k,s,bilder,B,H);await gib(f?{...k,maske:null}:k,c,{schnitt:true});continue}
       const u=leinen(),b={...e,deck:100,aus:false};delete b.in;delete b.misch;delete b.fx;delete b.fuellung;legeEbenen(u.getContext('2d'),{smart:s.smart,ebenen:[b,...oben.slice(0,n).map(({in:_,...q})=>q)]},bilder,B,H);deckend(u,leinen().getContext('2d'));await farbe(k,u,{schnitt:true});u.width=u.height=1}
-    legeEbenen(x,{...s,ebenen:[...G,e,...oben]},bilder,B,H,teil);
+    if(!(e.in&&hatFx(G.find(g=>g.id===e.in)||{}))) legeEbenen(x,{...s,ebenen:[...G,e,...oben]},bilder,B,H,teil);
   }
 }
 // Knoten einer Form in Bildanteilen, für echte Formebenen in Photoshop

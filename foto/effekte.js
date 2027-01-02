@@ -32,6 +32,8 @@ export function gibts(name){ // ist diese Schrift auf dem Gerät vorhanden?
 export function findeSchrift(n){ // Photoshop nennt Schriften ohne Leerzeichen; alle Schreibweisen probieren
   if(!n||gibts(n)) return n;const w=n.split(' ');for(let m=1;m<1<<Math.min(5,w.length-1);m++){const t=w.reduce((s,x,i)=>s+(m>>(i-1)&1?'':' ')+x);if(gibts(t)) return t}return n;
 }
+// Farbstufen [[Stelle 0..1, Farbe, Deckung 0..1]] in einen Verlauf setzen
+export const stufe=(g,l)=>{for(const [p,f,a=1] of l) g.addColorStop(klemm(p,0,1),f+Math.round(klemm(a,0,1)*255).toString(16).padStart(2,'0'))};
 // ---- Effekte
 export const EFFEKT={ // Name und Ausgangswerte
   schatten:['Schlagschatten',{farbe:'#000000',deck:60,misch:'multiply',winkel:120,abstand:.008,groesse:.012,dicht:0}],
@@ -65,7 +67,7 @@ export function wende(e,c,inhalt,B,durchscheinend,R){
   const K=an(e,'kontur'),kr=K?K.groesse*B:0;if(K&&K.lage!=='innen') u('Kontur',riss(dicker(c,K.lage==='mitte'?kr/2:kr),K.farbe),K);
   const oben=[],o=(k,f,deck=f.deck,misch=f.misch)=>oben.push({c:schnitt(k,c),deck:deck/100,misch}),I=()=>I.c??=gegen(c);
   if(f=an(e,'farbe')) o(riss(c,f.farbe),f);
-  if(f=an(e,'verlauf')){const k=flaeche(c.width,c.height),x=k.getContext('2d'),a=(f.winkel??90)*Math.PI/180,C=Math.cos(a),S=-Math.sin(a),mx=R.x+R.w/2,my=R.y+R.h/2,l=(Math.abs(C)*R.w+Math.abs(S)*R.h)/2,g=f.kreis?x.createRadialGradient(mx,my,0,mx,my,Math.max(R.w,R.h)/2):x.createLinearGradient(mx-C*l,my-S*l,mx+C*l,my+S*l);g.addColorStop(0,f.farbe2);g.addColorStop(1,f.farbe);x.fillStyle=g;x.fillRect(0,0,k.width,k.height);o(k,f)}
+  if(f=an(e,'verlauf')){const k=flaeche(c.width,c.height),x=k.getContext('2d'),a=(f.winkel??90)*Math.PI/180,C=Math.cos(a),S=-Math.sin(a),mx=R.x+R.w/2,my=R.y+R.h/2,l=(Math.abs(C)*R.w+Math.abs(S)*R.h)/2,g=f.kreis?x.createRadialGradient(mx,my,0,mx,my,Math.max(R.w,R.h)/2):x.createLinearGradient(mx-C*l,my-S*l,mx+C*l,my+S*l);stufe(g,f.stufen||[[0,f.farbe2],[1,f.farbe]]);x.fillStyle=g;x.fillRect(0,0,k.width,k.height);o(k,f)}
   if(f=an(e,'glut')) o(halo(I(),f,B),f);
   if(f=an(e,'innen')) o(halo(I(),f,B,...weg(f,B)),f);
   if(f=an(e,'kante')){const [dx,dy]=weg(f,B);o(riss(I(),f.farbe,f.groesse*B,dx,dy),f,f.deck,'screen');o(riss(I(),f.farbe2,f.groesse*B,-dx,-dy),f,f.deck,'multiply')}

@@ -13,11 +13,12 @@ function psName(e,l){
   return SCHRIFT[s]?.[(f?1:0)+(k?2:0)]||eng(s)+(f||k?'-'+(f?'Bold':'')+(k?'Italic':''):'');
 }
 // Blöcke aus der Hilfsdatei holen
-function bloecke(a){
+function bloecke(a,nr=0){
   const b=new Uint8Array(a),v=new DataView(a),t=(o,n)=>String.fromCharCode(...b.subarray(o,o+n)),lauf=(p,ende)=>{const l=[];while(p+12<=ende&&t(p,4)==='8BIM'){const n=v.getUint32(p+8);l.push([t(p+4,4),b.slice(p+12,p+12+n)]);p+=12+n+(n&1)}return l};
-  let p=26;p+=4+v.getUint32(p);p+=4+v.getUint32(p);const ende=p+4+v.getUint32(p),info=p+8;let q=info+2+16;q+=2+v.getUint16(q)*6+12;const ex=q+4+v.getUint32(q);q+=4;q+=4+v.getUint32(q);q+=4+v.getUint32(q);q+=Math.ceil((b[q]+1)/4)*4;const ebene=lauf(q,ex);
+  let p=26;p+=4+v.getUint32(p);p+=4+v.getUint32(p);const ende=p+4+v.getUint32(p),info=p+8;let q=info+2+16;q+=2+v.getUint16(q)*6+12;for(;nr;nr--){q+=4+v.getUint32(q)+16;q+=2+v.getUint16(q)*6+12}const ex=q+4+v.getUint32(q);q+=4;q+=4+v.getUint32(q);q+=4+v.getUint32(q);q+=Math.ceil((b[q]+1)/4)*4;const ebene=lauf(q,ex);
   let g=info+v.getUint32(p+4);g+=4+v.getUint32(g);while(g<ende&&t(g,4)!=='8BIM') g++;return {ebene,global:lauf(g,ende)};
 }
+const stops=l=>({colorStops:l.map(([p,f])=>({color:rgb(f),location:p,midpoint:.5})),opacityStops:l.map(([p,,a=1])=>({opacity:a,location:p,midpoint:.5}))});
 function effekte(e,B){
   const F=Object.fromEntries(Object.entries(e.fx||{}).filter(([,f])=>f&&!f.aus)),da={enabled:true,present:true,showInDialog:true},m=f=>MISCH[f.misch]||f.misch||'normal',o=f=>f.deck/100,w={},kurve={name:'Linear',curve:[{x:0,y:0},{x:255,y:255}]};
   // der einfache Schatten von Texten und Formen ist in Photoshop ein Schlagschatten
@@ -27,7 +28,7 @@ function effekte(e,B){
   const sn=f=>({...da,blendMode:m(f),color:rgb(f.farbe),opacity:o(f),noise:0,technique:'softer',choke:px(f.dicht||0),size:px(f.groesse*B),antialiased:false,contour:kurve,range:50,jitter:0});if(F.schein) w.outerGlow=sn(F.schein);if(F.glut) w.innerGlow={...sn(F.glut),source:'edge'};
   if(F.kontur) w.stroke=[{...da,position:{aussen:'outside',innen:'inside',mitte:'center'}[F.kontur.lage]||'outside',fillType:'color',blendMode:m(F.kontur),opacity:o(F.kontur),size:px(Math.max(1,F.kontur.groesse*B)),color:rgb(F.kontur.farbe),overprint:false}];
   if(F.farbe) w.solidFill=[{...da,blendMode:m(F.farbe),opacity:o(F.farbe),color:rgb(F.farbe.farbe)}];
-  if(F.verlauf){const f=F.verlauf,c=(x,l)=>({color:rgb(x),location:l,midpoint:.5});w.gradientOverlay=[{...da,blendMode:m(f),opacity:o(f),align:true,scale:100,dither:false,reverse:false,type:f.kreis?'radial':'linear',angle:Math.round(f.winkel??90),offset:{x:0,y:0},gradient:{name:'Verlauf',type:'solid',smoothness:1,colorStops:[c(f.farbe2,0),c(f.farbe,1)],opacityStops:[{opacity:1,location:0,midpoint:.5},{opacity:1,location:1,midpoint:.5}]}}]}
+  if(F.verlauf){const f=F.verlauf;w.gradientOverlay=[{...da,blendMode:m(f),opacity:o(f),align:true,scale:100,dither:false,reverse:false,type:f.kreis?'radial':'linear',angle:Math.round(f.winkel??90),offset:{x:0,y:0},gradient:{name:'Verlauf',type:'solid',smoothness:1,...stops(f.stufen||[[0,f.farbe2],[1,f.farbe]])}}]}
   if(F.kante){const f=F.kante;w.bevel={...da,style:'inner bevel',technique:'smooth',direction:'up',strength:100,size:px(f.groesse*B),soften:px(0),angle:Math.round(f.winkel??120),altitude:30,useGlobalLight:false,highlightBlendMode:'screen',highlightColor:rgb(f.farbe),highlightOpacity:o(f),shadowBlendMode:'multiply',shadowColor:rgb(f.farbe2),shadowOpacity:o(f),contour:kurve,antialiasGloss:false,useShape:false,useTexture:false}}
   return Object.keys(w).length?{disabled:false,scale:1,...w}:null;
 }
@@ -48,10 +49,11 @@ export class Angaben{
   // holeDatei(id): ursprüngliche Bytes eines eingefügten Bilds
   static async neu(s,bilder,holeDatei){const {writePsd}=await import('./vendor/agpsd/agpsd.js');return Object.assign(new Angaben(),{writePsd,s,bilder,holeDatei,dateien:new Map(),tiefe:0})}
   hilfsdatei(ebene,mehr={}){return bloecke(this.writePsd({width:1,height:1,children:[{name:'x',...ebene}],...mehr},{invalidateTextLayers:false,generateThumbnail:false}))}
-  kann(e){return e.art==='text'||e.art==='bild'||e.art==='vektor'||istVoll(e)}
-  alsSmart(e){return e.art==='bild'&&!e.rahmen&&(!!e.smart||verzerrt(e))&&this.tiefe<4}
-  async inhalt(e){ // eingebettete Datei: das Originalbild, sonst eine eigene Photoshop-Datei mit den Ebenen des Smart Objects
-    const k=e.smart||'b'+e.id;if(this.dateien.has(k)) return this.dateien.get(k);const S=e.smart?this.s.smart?.[e.smart]:null,nur=S?S.ebenen.length===1&&S.ebenen[0]:e;let d=null,W,H,name=(S?.name||e.name||'Inhalt').replace(/[\\/:]/g,' ');
+  gruppe(e,B){return bloecke(this.writePsd({width:1,height:1,children:[{name:'x',opened:true,children:[],effects:effekte(e,B)}]},{generateThumbnail:false}),1).ebene.filter(([k])=>k==='lfxs'||k==='lfx2')}
+  mixer(M){const z=v=>Math.max(-200,Math.min(200,Math.round(v*100))),k=i=>({red:z(M[i*3]),green:z(M[i*3+1]),blue:z(M[i*3+2]),constant:z(M[9+i])});return this.hilfsdatei({adjustment:{type:'channel mixer',monochrome:false,red:k(0),green:k(1),blue:k(2)}}).ebene.filter(([k])=>k==='mixr')}
+  alsSmart(e){return (e.art==='bild'&&!e.rahmen&&(!!e.smart||verzerrt(e))||/^(text|vektor)$/.test(e.art)&&verzerrt(e))&&this.tiefe<4}
+  async inhalt(e,x,bb,hh){ // eingebettete Datei: das Originalbild, sonst eine eigene Photoshop-Datei mit den Ebenen des Smart Objects
+    const eigen=/^(text|vektor)$/.test(e.art),k=eigen?'t'+JSON.stringify([e.text,e.form,e.teile,e.gr,e.farbe,e.netz,e.x,e.y]):e.smart||'b'+e.id;if(this.dateien.has(k)) return this.dateien.get(k);let S=e.smart?this.s.smart?.[e.smart]:null;if(eigen){const [b,h]=ebenenmass(x,e,this.bilder,bb,hh),q={...e,x:.5,y:.5,w:0,gr:e.gr*bb/b,deck:100};for(const k of ['netz','ecken','fx','fuellung','maske','misch','in','schnitt','hinter','aus']) delete q[k];if(q.rand) q.rand*=bb/b;S={name:e.art==='text'?e.text.split('\n')[0].slice(0,40):e.name||'Form',W:Math.round(b),H:Math.round(h),ebenen:[q]}}const nur=S?S.ebenen.length===1&&S.ebenen[0]:e;let d=null,W,H,name=(S?.name||e.name||'Inhalt').replace(/[\\/:]/g,' ');
     const glatt=!S||nur&&nur.art==='bild'&&nur.id&&nur.x===.5&&nur.y===.5&&nur.gr===1&&!nur.w&&(nur.deck??100)===100&&!nur.misch&&!nur.maske&&!nur.rahmen&&!nur.spiegel&&!nur.fx&&!nur.aus&&!verzerrt(nur),b=glatt&&this.bilder.get(nur.id);
     if(b){W=b.width;H=b.height;const a=await this.holeDatei(nur.id);d=a&&new Uint8Array(a);const art=d&&(d[0]===0x89&&d[1]===0x50?'.png':d[0]===0xff&&d[1]===0xd8?'.jpg':'');if(!art){const c=document.createElement('canvas');c.width=W;c.height=H;c.getContext('2d').drawImage(b,0,0);d=await png(c);c.width=1;name=name.replace(/\.\w{2,5}$/,'')+'.png'}else name=name.replace(/\.\w{2,5}$/,'')+art}
     else if(S){const z=Math.min(1,4096/Math.max(S.W,S.H));W=Math.max(1,Math.round(S.W*z));H=Math.max(1,Math.round(S.H*z));const c=document.createElement('canvas');c.width=W;c.height=H;const P=new Schreiber(W,H),A=Object.assign(new Angaben(),this,{dateien:new Map(),tiefe:this.tiefe+1});name=name.replace(/\.\w{2,5}$/,'')+'.psb';await zerlege(c.getContext('2d'),{ebenen:S.ebenen,smart:this.s.smart},this.bilder,W,H,null,o=>P.dazu(o),A);d=new Uint8Array(await P.fertig(c,name,{klar:true,anhang:A.anhang()}).arrayBuffer());c.width=c.height=1}
@@ -60,10 +62,12 @@ export class Angaben{
   // alle Zusatzblöcke einer Ebene; B,H: Größe der Datei in Pixeln
   async fuer(x,e,B,H){
     const q={},fx=effekte(e,B);if(fx) q.effects=fx;const text_=e.art==='text'&&!verzerrt(e)&&e.text.trim()?text(x,e,B,H):e.ptext?.anker&&!verzerrt(e)&&!e.spiegel&&!e.rahmen&&!e.maske?textAusBild(x,e,B,H):null;if(text_) q.text=text_;
-    else if(this.alsSmart(e)){const D=await this.inhalt(e);if(D){const [b,h]=ebenenmass(x,e,this.bilder,B,H),w=(e.w||0)*Math.PI/180,M=e.ecken&&abbildung(e.ecken),P=(u,v)=>{if(e.spiegel) u=1-u;const [a,c]=M?durch(M,u,v):[u,v],X=(a-.5)*b,Y=(c-.5)*h;return [e.x*B+X*Math.cos(w)-Y*Math.sin(w),e.y*H+X*Math.sin(w)+Y*Math.cos(w)]};
+    else if(this.alsSmart(e)){const D=await this.inhalt(e,x,B,H);if(D){const [b,h]=ebenenmass(x,e,this.bilder,B,H),w=(e.w||0)*Math.PI/180,M=e.ecken&&abbildung(e.ecken),P=(u,v)=>{if(e.spiegel) u=1-u;const [a,c]=M?durch(M,u,v):[u,v],X=(a-.5)*b,Y=(c-.5)*h;return [e.x*B+X*Math.cos(w)-Y*Math.sin(w),e.y*H+X*Math.sin(w)+Y*Math.cos(w)]};
       const N=e.netz&&[...Array(16).keys()].map(i=>{const [u,v]=e.netz[e.spiegel?(i&12)+3-(i&3):i];return {x:(e.spiegel?1-u:u)*D.W,y:v*D.H}}),bounds={top:px(0),left:px(0),bottom:px(D.H),right:px(D.W)};
       q.placedLayer={id:D.id,placed:crypto.randomUUID(),type:'raster',transform:[P(0,0),P(1,0),P(1,1),P(0,1)].flat(),width:D.W,height:D.H,warp:{style:N?'custom':'none',value:0,perspective:0,perspectiveOther:0,rotate:'horizontal',bounds,uOrder:4,vOrder:4,...(N?{customEnvelopeWarp:{meshPoints:N}}:{})}}}}
-    const l=Object.keys(q).length?this.hilfsdatei(q).ebene.filter(([k])=>/^(TySh|lfx2|PlLd|SoLd)$/.test(k)):[];if((e.fuellung??100)<100) l.push(['iOpa',new Uint8Array([Math.round(e.fuellung*2.55),0,0,0])]);return l;
+    if(e.art==='vektor'&&!verzerrt(e)&&(e.rand||!e.fuell)) q.vectorStroke={strokeEnabled:!!e.rand,fillEnabled:!!e.fuell,lineWidth:px((e.rand||0)*B),lineDashOffset:px(0),miterLimit:100,lineCapType:'round',lineJoinType:e.form==='rechteck'&&!e.rund?'miter':'round',lineAlignment:'center',scaleLock:false,strokeAdjust:false,lineDashSet:[],blendMode:'normal',opacity:1,content:{type:'color',color:rgb(e.randfarbe||'#ffffff')},resolution:72};
+    if(e.art==='flaeche'){const r=(-(e.winkel??90)%360+540)%360-180,l=e.stufen||[[0,e.farbe],[1,e.durchsichtig?e.farbe:e.farbe2,e.durchsichtig?0:1]];q.vectorFill=e.verlauf?{type:'solid',name:'Verlauf',smoothness:1,...stops(l),style:e.verlauf==='kreis'?'radial':'linear',angle:e.verlauf==='kreis'?0:r,scale:100,align:false,dither:false,reverse:false}:{type:'color',color:rgb(e.farbe)}}
+    const l=Object.keys(q).length?this.hilfsdatei(q).ebene.filter(([k])=>/^(TySh|lfx2|PlLd|SoLd|vstk|vscg|SoCo|GdFl)$/.test(k)):[];if((e.fuellung??100)<100) l.push(['iOpa',new Uint8Array([Math.round(e.fuellung*2.55),0,0,0])]);return l;
   }
   anhang(){return this.dateien.size?this.hilfsdatei(null,{linkedFiles:[...this.dateien.values()].map(d=>({id:d.id,name:d.name,type:/\.png$/.test(d.name)?'png ':/\.jpg$/.test(d.name)?'JPEG':'8BPB',data:d.d}))}).global.filter(([k])=>k==='lnk2'):[]}
 }

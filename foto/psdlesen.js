@@ -65,9 +65,14 @@ function psdEffekte(z,W,licht,melde){
   const schein=f=>({farbe:farbe(f.Clr||f.Grad?.Clrs?.[0]?.Clr),deck:f.Opct,misch:m(f),groesse:r(g(f.blur)),dicht:f.Ckmt||0});if(f=q('OrGl')) fx.schein=schein(f);if(f=q('IrGl')) fx.glut=schein(f);
   if(f=q('FrFX','frameFXMulti')){if(f.Clr) fx.kontur={farbe:farbe(f.Clr),deck:f.Opct,misch:m(f),groesse:r(g(f.Sz)),lage:{OutF:'aussen',InsF:'innen',CtrF:'mitte'}[f.Styl]||'aussen'};else melde('Kontur mit Verlauf oder Muster')}
   if(f=q('SoFi','solidFillMulti')) fx.farbe={farbe:farbe(f.Clr),deck:f.Opct,misch:m(f)};
-  if(f=q('GrFl','gradientFillMulti')){const c=(f.Grad?.Clrs||[]).filter(c=>phex(c.Clr)).sort((a,b)=>a.Lctn-b.Lctn);if(c.length>1){let a=phex(c[0].Clr),b=phex(c.at(-1).Clr);if(f.Rvrs) [a,b]=[b,a];fx.verlauf={farbe:b,farbe2:a,deck:f.Opct,misch:m(f),winkel:f.Angl??90,...((f.Type||'').trim()==='Rdl'?{kreis:true}:{})};if(c.length>2) melde('Verlauf mit mehr als zwei Farben')}else melde('Verlaufsüberlagerung')}
+  if(f=q('GrFl','gradientFillMulti')){const S=pstufen(f);if(S){fx.verlauf={farbe:S.at(-1)[1],farbe2:S[0][1],...(S.length>2||S.some(s=>s[2]<1)?{stufen:S}:{}),deck:f.Opct,misch:m(f),winkel:f.Angl??90,...((f.Type||'').trim()==='Rdl'?{kreis:true}:{})};}else melde('Verlaufsüberlagerung')}
   if(f=q('ebbl')){fx.kante={farbe:farbe(f.hglC),farbe2:farbe(f.sdwC),deck:Math.round(((f.hglO??75)+(f.sdwO??75))/2),winkel:win(f),groesse:r(g(f.blur))};melde('abgeflachte Kante, nur ungefähr')}
   if(q('ChFX')) melde('Glanz');if(q('patternFill')) melde('Musterüberlagerung');return Object.keys(fx).length?fx:null;
+}
+function pstufen(f){ // Farb- und Deckungsstufen eines Verlaufs zusammenführen: [[Stelle, Farbe, Deckung]]
+  const C=(f.Grad?.Clrs||[]).map(c=>[c.Lctn/4096,phex(c.Clr)]).filter(c=>c[1]).sort((a,b)=>a[0]-b[0]);if(!C.length) return null;const A=(f.Grad.Trns||[]).map(t=>[t.Lctn/4096,(t.Opct??100)/100]).sort((a,b)=>a[0]-b[0]);if(!A.length) A.push([0,1]);
+  const an=(l,p,m)=>{if(p<=l[0][0]) return l[0][1];for(let i=1;i<l.length;i++) if(p<=l[i][0]) return m(l[i-1][1],l[i][1],(p-l[i-1][0])/Math.max(1e-6,l[i][0]-l[i-1][0]));return l.at(-1)[1]},hex=(a,b,t)=>'#'+[1,3,5].map(i=>Math.round(parseInt(a.slice(i,i+2),16)*(1-t)+parseInt(b.slice(i,i+2),16)*t).toString(16).padStart(2,'0')).join('');
+  let l=[...new Set([0,1,...C.map(c=>c[0]),...A.map(a=>a[0])])].sort((a,b)=>a-b).map(p=>[+p.toFixed(4),an(C,p,hex),+an(A,p,(a,b,t)=>a+(b-a)*t).toFixed(3)]);if(f.Rvrs) l=l.map(([p,c,a])=>[+(1-p).toFixed(4),c,a]).reverse();return l;
 }
 const phsb=(h,s,b)=>{s/=100;b*=2.55;const k=n=>{const t=(n+h/60)%6;return b*(1-s*Math.max(0,Math.min(t,4-t,1)))};return {Rd:k(5),Grn:k(3),Bl:k(1)}};
 const phex=c=>c&&'Strt' in c?phex(phsb(c.H||0,c.Strt,c.Brgh)):c&&'Gry' in c?phex({Rd:255-c.Gry*2.55,Grn:255-c.Gry*2.55,Bl:255-c.Gry*2.55}):c&&'redFloat' in c?phex({Rd:c.redFloat*255,Grn:c.greenFloat*255,Bl:c.blueFloat*255}):c&&'Rd' in c?'#'+[c.Rd,c.Grn,c.Bl].map(v=>Math.max(0,Math.min(255,Math.round(v))).toString(16).padStart(2,'0')).join(''):null;
@@ -79,6 +84,16 @@ function pform(z){ // Formebene mit einfarbiger Füllung oder Kontur
 function peinstellung(z){
   const dv=k=>new DataView(z[k].buffer,z[k].byteOffset,z[k].byteLength),kl=(v,a=-100,b=100)=>Math.max(a,Math.min(b,Math.round(v))),gerade=()=>[[0,0],[255,255]],namen=['rgb','r','g','b'],leer=()=>({rgb:gerade(),r:gerade(),g:gerade(),b:gerade()});
   if(z.SoCo){const c=['Rd  ','Grn ','Bl  '].map(k=>pdoppel(z.SoCo,k));if(c.includes(null)) return null;return {art:'flaeche',farbe:'#'+c.map(v=>kl(v,0,255).toString(16).padStart(2,'0')).join(''),farbe2:'#ffffff',verlauf:''}}
+  if(z.GdFl){const o=pangaben(z.GdFl,4),S=o&&pstufen(o);if(!S) return null;const t=(o.Type||'').trim();return {art:'flaeche',farbe:S[0][1],farbe2:S.at(-1)[1],verlauf:t==='Rdl'?'kreis':'gerade',winkel:((-(o.Angl??90))%360+360)%360,...(S.length>2||S.some(s=>s[2]<1)?{stufen:S}:{}),...(t!=='Lnr'&&t!=='Rdl'||(o.Scl??100)!==100?{ungefaehr:true}:{})}}
+  const punkte=(f,n=16)=>Array.from({length:n+1},(_,i)=>{const x=Math.min(255,Math.round(i*256/n));return [x,kl(f(x/255)*255,0,255)]}),GRAU=[.3,.59,.11],grau=[...GRAU,...GRAU,...GRAU,0,0,0];
+  if(z.mixr){const v=dv('mixr'),mono=v.getUint16(2),K=i=>[0,1,2,4].map(j=>v.getInt16(4+i*10+j*2)/100),Z=mono?[K(0),K(0),K(0)]:[K(0),K(1),K(2)];return {art:'farbe',werte:{matrix:[...Z.flatMap(k=>k.slice(0,3)),...Z.map(k=>k[3])]}}}
+  if(z.expA){const v=dv('expA'),e=2**v.getFloat32(2),o=v.getFloat32(6),g=v.getFloat32(10)||1;return {art:'farbe',werte:{kurven:{...leer(),rgb:punkte(x=>Math.max(0,x**2.2*e+o)**(1/g/2.2))}}}}
+  if(z.grdm){const b=z.grdm,v=dv('grdm'),ver=v.getUint16(0),um=b[2];let p=4+(ver===3?4:0);p+=4+v.getUint32(p)*2;const n=v.getUint16(p);p+=2;const l=[];for(let i=0;i<n;i++,p+=20){if(v.getUint16(p+8)!==0) return null;l.push([v.getUint32(p)/4096,[0,1,2].map(j=>v.getUint16(p+10+j*2)/65535)])}if(!l.length) return null;const f=c=>x=>{if(um) x=1-x;if(x<=l[0][0]) return l[0][1][c];for(let i=1;i<n;i++) if(x<=l[i][0]) return l[i-1][1][c]+(l[i][1][c]-l[i-1][1][c])*(x-l[i-1][0])/Math.max(1e-6,l[i][0]-l[i-1][0]);return l[n-1][1][c]};return {art:'farbe',werte:{matrix:grau,kurven:{rgb:gerade(),r:punkte(f(0)),g:punkte(f(1)),b:punkte(f(2))}}}}
+  if(z.thrs){const t=Math.max(2,Math.min(254,dv('thrs').getUint16(0)));return {art:'farbe',werte:{matrix:grau,kurven:{...leer(),rgb:[[0,0],[t-1,0],[t,255],[255,255]]}}}}
+  if(z.post){const n=Math.max(2,dv('post').getUint16(0)),l=[];if(n>16) return null;for(let i=0;i<n;i++){const y=Math.round(i/(n-1)*255);l.push([Math.round(i*256/n),y],[Math.round((i+1)*256/n)-1,y])}return {art:'farbe',werte:{kurven:{...leer(),rgb:l}}}}
+  if(z.blnc){const v=dv('blnc'),G=[0,1,2].map(i=>[0,1,2].map(j=>v.getInt16(i*6+j*2)/100)),f=c=>x=>x+.3*(G[0][c]*(1-x)**2*Math.min(1,x*6)+G[1][c]*4*x*(1-x)*.5+G[2][c]*x*x*Math.min(1,(1-x)*6));return {art:'farbe',ungefaehr:true,werte:{kurven:{rgb:gerade(),r:punkte(f(0)),g:punkte(f(1)),b:punkte(f(2))}}}}
+  if(z.phfl){const v=dv('phfl');if(v.getUint16(0)!==2||v.getUint16(2)!==0) return null;const c=[0,1,2].map(j=>v.getUint16(4+j*2)/65535),d=v.getUint32(12)/100,m=c.map(x=>1-d+d*x),y=m[0]*.3+m[1]*.59+m[2]*.11,h=z.phfl[16]?1/y:1;return {art:'farbe',ungefaehr:true,werte:{matrix:[m[0]*h,0,0,0,m[1]*h,0,0,0,m[2]*h,0,0,0]}}}
+  if(z.vibA){const o=pangaben(z.vibA,4);if(!o) return null;return {art:'farbe',ungefaehr:true,werte:{saett:kl((o.Strt||0)+(o.vibrance||0)*.5)}}}
   if(z.curv){const v=dv('curv'),karte=v.getUint8(0),ver=v.getUint16(1),bits=v.getUint32(3);if(ver!==1&&ver!==4) return null;const K=leer();let o=7;const wo=ver===1?[...Array(32).keys()].filter(i=>bits>>>i&1):[...Array(Math.min(bits,32)).keys()];
     for(const i of wo){let p=[];if(karte){for(let x=0;x<=255;x+=15) p.push([x,v.getUint8(o+x)]);o+=256}else{const n=v.getUint16(o);o+=2;if(n>19) return null;for(let j=0;j<n;j++,o+=4) p.push([v.getUint16(o+2),v.getUint16(o)])}if(namen[i]&&p.length>1) K[namen[i]]=p}return {art:'farbe',werte:{kurven:K}}}
   if(z.levl){const v=dv('levl'),K=leer();namen.forEach((n,i)=>{const [a,b,c,d,g]=[0,1,2,3,4].map(j=>v.getUint16(2+i*10+j*2)),p=new Map();p.set(0,c);for(const t of g===100?[0,1]:[0,.06,.2,.45,.72,1]) p.set(Math.round(a+(b-a)*t),Math.round(c+(d-c)*t**(100/Math.max(10,g))));p.set(255,d);K[n]=[...p].sort((x,y)=>x[0]-y[0])});return {art:'farbe',werte:{kurven:K}}}
@@ -88,7 +103,7 @@ function peinstellung(z){
   if(z.blwh) return {art:'farbe',ungefaehr:true,werte:{saett:-100}};
   return null;
 }
-const PNICHT={GdFl:'Verlaufsfüllung',PtFl:'Musterfüllung',blnc:'Farbbalance',expA:'Belichtung',vibA:'Dynamik',mixr:'Kanalmixer',clrL:'Farb-Lookup',phfl:'Fotofilter',post:'Tontrennung',thrs:'Schwellenwert',selc:'Selektive Farbkorrektur',grdm:'Verlaufsumsetzung'};
+const PNICHT={GdFl:'Verlaufsfüllung',PtFl:'Musterfüllung',mixr:'Kanalmixer',clrL:'Farb-Lookup',phfl:'Fotofilter',post:'Tontrennung',selc:'Selektive Farbkorrektur',grdm:'Verlaufsumsetzung'};
 function psaetze(R,gross){ // Ebenensätze; wirft RangeError, wenn das gelesene Stück zu kurz ist
   const v=new DataView(R.buffer,R.byteOffset,R.byteLength),n=Math.abs(v.getInt16(0));let p=2;const L=[];
   for(let i=0;i<n;i++){const e={t:v.getInt32(p),l:v.getInt32(p+4),b:v.getInt32(p+8),r:v.getInt32(p+12),kan:[],z:{}};const nk=v.getUint16(p+16);p+=18;for(let k=0;k<nk;k++){e.kan.push({id:v.getInt16(p),len:gross?Number(v.getBigUint64(p+2)):v.getUint32(p+2)});p+=gross?10:6}
@@ -129,7 +144,7 @@ async function psdEbenen(f,grenze){
   for(const [i,e] of L.entries()){
     if(e.teiler) continue;const aussen=e.eltern[0],o={name:e.name,deck:Math.round(e.deck*1000)/10,misch:PMISCH[e.misch],aus:e.aus,schnitt:e.schnitt};
     if(!o.misch){nicht.add('ein Mischmodus bei „'+e.name+'“');o.misch='source-over'}
-    for(const j of e.eltern.slice(1)){o.deck*=L[j].deck;o.aus||=L[j].aus}for(const j of e.eltern) if(psdEffekte(L[j].z,W,licht,()=>{})) nicht.add('Ebeneneffekte der Gruppe „'+L[j].name+'“');for(const j of e.eltern) if(!['pass','norm'].includes(L[j].misch)) nicht.add('der Mischmodus der Gruppe „'+L[j].name+'“');
+    for(const j of e.eltern.slice(1)){o.deck*=L[j].deck;o.aus||=L[j].aus}for(const j of e.eltern.slice(1)) if(psdEffekte(L[j].z,W,licht,()=>{})) nicht.add('Ebeneneffekte der Gruppe „'+L[j].name+'“');for(const j of e.eltern) if(!['pass','norm'].includes(L[j].misch)) nicht.add('der Mischmodus der Gruppe „'+L[j].name+'“');
     if(aussen!==undefined) o.gruppe=aussen;const fx=psdEffekte(e.z,W,licht,t=>nicht.add(`${t} („${e.name}“)`));if(fx) o.fx=fx;if(e.fuellung<100){if(fx) o.fuellung=e.fuellung;else o.deck=Math.round(o.deck*e.fuellung)/100}
     let R=null;const form=pform(e.z),eigene=form&&!(e.maske&&e.kan.some(c=>c.id===-2&&c.len>2));
     if(eigene){Object.assign(o,{art:'vektor',form:'pfad',x:.5,y:.5,gr:1,hv:H/W,w:0,...form,rand:form.rand/W});R=[0,0,W,H]}else
@@ -144,5 +159,5 @@ async function psdEbenen(f,grenze){
     if(M.length){const s=Math.min(z,4096/Math.max(R[2],R[3])),[c,x]=leinen(Math.round(R[2]*s),Math.round(R[3]*s));x.fillRect(0,0,c.width,c.height);for(const m of M){const [t,y]=leinen(c.width,c.height);y.globalAlpha=m.grund;y.fillRect(0,0,t.width,t.height);y.globalAlpha=1;if(m.c){const r=[(m.l-R[0])*s,(m.t-R[1])*s,(m.r-m.l)*s,(m.b-m.t)*s];y.clearRect(...r);y.imageSmoothingQuality='high';y.drawImage(m.c,...r)}x.globalCompositeOperation='destination-in';x.drawImage(t,0,0)}o.maske=await png(c)}
     postMessage({ebene:o},[o.bild,o.maske].filter(Boolean));
   }
-  return {nicht:[...nicht],gruppen:L.map((e,i)=>e.teiler===1||e.teiler===2?{i,name:e.name,deck:Math.round(e.deck*1000)/10,aus:e.aus}:null).filter(Boolean)};
+  const gr=L.map((e,i)=>e.teiler===1||e.teiler===2?{i,name:e.name,deck:Math.round(e.deck*1000)/10,aus:e.aus,fx:psdEffekte(e.z,W,licht,t=>nicht.add(`${t} („${e.name}“)`))}:null).filter(Boolean);return {nicht:[...nicht],gruppen:gr};
 }
