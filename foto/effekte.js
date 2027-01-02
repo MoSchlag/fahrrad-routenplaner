@@ -7,14 +7,19 @@ export function satz(x,e,g){ // {Z:[{w,h,s:[{t,x,w,f,farbe,g}]}],w,h}, g: Schrif
   const L=[];for(const l of e.laeufe||[]) for(let i=0;i<l.n;i++) L.push(l);const sp=(e.sperr||0)/1000,Z=[];let i=0;x.save();
   const weite=(t,l,G)=>{x.font=schrift(e,l,G);return x.measureText(t).width+sp*G*t.length};
   for(const zeile of (e.text||'').split('\n')){
-    const W=[];let a=0;while(a<zeile.length||!zeile.length&&!a){let b=a+1;while(b<zeile.length&&L[i+b]===L[i+a]&&!(e.breit&&zeile[b-1]===' '&&zeile[b]!==' ')) b++;const l=L[i+a]||L.at(-1),G=g*(l?.g||1),t=zeile.slice(a,b);W.push({t,w:weite(t,l,G),f:schrift(e,l,G),farbe:l?.farbe||e.farbe||'#fff',g:G});a=b}
+    const W=[];let a=0;while(a<zeile.length||!zeile.length&&!a){let b=a+1;while(b<zeile.length&&L[i+b]===L[i+a]&&!(e.breit&&zeile[b-1]===' '&&zeile[b]!==' ')) b++;const l=L[i+a]||L.at(-1),G=g*(l?.g||1),t=zeile.slice(a,b);W.push({t,w:weite(t,l,G),f:schrift(e,l,G),farbe:l?.farbe||e.farbe||'#fff',g:G,z:G*(l?.z||e.zeile||1.15)});a=b}
     i+=zeile.length+1;const neu=()=>({w:0,h:0,s:[]});let z=neu();
-    for(const q of W){const sicht=q.w-(q.t.endsWith(' ')?weite(' ',null,q.g):0);if(e.breit&&z.s.length&&z.w+sicht>e.breit*g*1.002){Z.push(z);z=neu()}q.x=z.w;z.s.push(q);z.w+=q.w;z.h=Math.max(z.h,q.g*(e.zeile||1.15))}Z.push(z)}
+    for(const q of W){const sicht=q.w-(q.t.endsWith(' ')?weite(' ',null,q.g):0);if(e.breit&&z.s.length&&z.w+sicht>e.breit*g*1.002){Z.push(z);z=neu()}q.x=z.w;z.s.push(q);z.w+=q.w;z.h=Math.max(z.h,q.z)}Z.push(z);const erste=Z.findIndex(q=>q.hart===undefined);for(let k=erste;k<Z.length;k++) Z[k].hart=k===erste}
   x.restore();const w=e.breit?e.breit*g:Math.max(...Z.map(z=>z.w));return {Z,w,h:Z.reduce((s,z)=>s+z.h,0)};
 }
+export function grundlinien(x,e,g,{Z,h}=satz(x,e,g)){ // Grundlinie jeder Zeile, von der Mitte des Texts aus
+  x.save();x.font=schrift(e,null,g);x.textBaseline='middle';const m=x.measureText('H').actualBoundingBoxAscent;x.textBaseline='alphabetic';const v=x.measureText('H').actualBoundingBoxAscent-m;x.restore();let y=-h/2;
+  if(e.laeufe){y+=Z[0].h/2+Math.max(...Z[0].s.map(q=>q.g))*.35;return Z.map((z,i)=>({y:y+=i?z.h:0,hart:z.hart}))} // gemischte Größen: Abstand von Grundlinie zu Grundlinie wie in Photoshop
+  return Z.map(z=>{const Y=y+z.h/2+v;y+=z.h;return {y:Y,hart:z.hart}});
+}
 export function setze(x,e,g){ // Text um die Mitte herum zeichnen
-  const {Z,w,h}=satz(x,e,g),sp=(e.sperr||0)/1000,bunt=!!e.laeufe;let y=-h/2;x.textAlign='left';x.textBaseline=bunt?'alphabetic':'middle';
-  for(const z of Z){const l=e.ausricht==='links'?-w/2:e.ausricht==='rechts'?w/2-z.w:-z.w/2,Y=y+z.h/2+(bunt?Math.max(...z.s.map(q=>q.g))*.35:0);for(const q of z.s){x.font=q.f;x.fillStyle=q.farbe;if(!sp) x.fillText(q.t,l+q.x,Y);else{let X=l+q.x;for(const c of q.t){x.fillText(c,X,Y);X+=x.measureText(c).width+sp*q.g}}}y+=z.h}
+  const S=satz(x,e,g),{Z,w,h}=S,G=e.laeufe&&grundlinien(x,e,g,S),sp=(e.sperr||0)/1000,bunt=!!e.laeufe;let y=-h/2;x.textAlign='left';x.textBaseline=bunt?'alphabetic':'middle';
+  for(const [i,z] of Z.entries()){const l=e.ausricht==='links'?-w/2:e.ausricht==='rechts'?w/2-z.w:-z.w/2,Y=bunt?G[i].y:y+z.h/2;for(const q of z.s){x.font=q.f;x.fillStyle=q.farbe;if(!sp) x.fillText(q.t,l+q.x,Y);else{let X=l+q.x;for(const c of q.t){x.fillText(c,X,Y);X+=x.measureText(c).width+sp*q.g}}}y+=z.h}
 }
 export function aendereText(e,neu){ // Läufe beim Tippen mitführen
   if(e.laeufe){const a=e.text,L=e.laeufe.flatMap((l,i)=>Array(l.n).fill(i));let p=0,s=0;while(p<a.length&&p<neu.length&&a[p]===neu[p]) p++;while(s<a.length-p&&s<neu.length-p&&a[a.length-1-s]===neu[neu.length-1-s]) s++;

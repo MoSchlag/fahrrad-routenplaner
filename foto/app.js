@@ -3,6 +3,7 @@ import {TIF,RAW,istFoto,infos,vorschau,bitmap,ungedreht,rohdaten,exifBlock} from
 import {Werkbank,geometrie,umkehr} from './entwickeln.js';
 import {legeEbenen,hatHinter,zerlege,bilderVon} from './ebenen.js';
 import {Schreiber,ebenenLesen} from './psd.js';
+import {Angaben} from './psdangaben.js';
 import {normiere} from './formen.js';
 import {fertige,gesamtfaktor,hatSchluss,brauchtMotiv} from './allerlei.js';
 import {Labor,$,el,kopie} from './werkzeuge.js';
@@ -318,7 +319,7 @@ function exportDialog(l){
   const ohneDatei=l.filter(f=>!da(f)).length;l=l.filter(da);if(!l.length) return melde('Bitte zuerst den Ordner mit den Originalen verbinden.');
   dialog(l.length>1?`${l.length} Fotos exportieren`:'Foto exportieren',d=>{
     const g=el('select',{},...[[0,'Volle Größe'],[4096,'Groß, 4096 Pixel'],[2048,'Mittel, 2048 Pixel'],[1200,'Klein zum Verschicken, 1200 Pixel']].map(([v,t])=>el('option',{value:v,textContent:t}))),q=el('select',{},...[['.92','JPEG, sehr gut'],['.98','JPEG, höchste Qualität'],['.8','JPEG, kleine Datei'],['png','PNG, verlustfrei'],['psd','Photoshop-Datei mit Ebenen']].map(([v,t])=>el('option',{value:v,textContent:t})));
-    const ph=el('p',{className:'klein',hidden:true,textContent:'Foto und Ebenen kommen einzeln in die Datei, mit Masken, Gruppen und Mischmodi. Texte, Effekte und Einstellungen werden dabei zu Bildern, reine Gradationskurven bleiben einstellbar. Rahmen, Effekte aus „Allerlei“ und Wasserzeichen sind nicht dabei.'});q.onchange=()=>ph.hidden=q.value!=='psd';
+    const ph=el('p',{className:'klein',hidden:true,textContent:'Foto und Ebenen kommen einzeln in die Datei, mit Masken, Gruppen und Mischmodi. Texte, Effekte, einfache Formen, Smart Objects und reine Gradationskurven bleiben dort bearbeitbar, andere Einstellungen werden zu Bildern. Rahmen, Effekte aus „Allerlei“ und Wasserzeichen sind nicht dabei.'});q.onchange=()=>ph.hidden=q.value!=='psd';
     const ws=el('select',{},el('option',{value:'',textContent:'Ohne'}),...(wzDa()?[el('option',{value:'an',textContent:'Mit '+(wz.bild?'Logo':`„${wz.text}“`)})]:[]),el('option',{value:'neu',textContent:wzDa()?'Ändern …':'Einrichten …'}));ws.value=wz.an&&wzDa()?'an':'';ws.onchange=()=>{if(ws.value==='neu') return wasserzeichen(()=>exportDialog(l),l[0]);wz.an=ws.value==='an';sp.setze('sonst','wasserzeichen',wz).catch(()=>{})};
     d.append(el('label',{},'Größe',g),el('label',{},'Format',q),ph,el('label',{},'Wasserzeichen',ws));if(ohneDatei) d.append(el('p',{className:'warn',textContent:`${ohneDatei} Fotos fehlen, weil ihr Original nicht verbunden ist.`}));d.append(stapel(['Exportieren',()=>laufExport(l,+g.value,q.value,ws.value==='an'),'go']));
   });
@@ -340,8 +341,8 @@ async function ausentwickelt(f,max,leer,inPsd){
   // in Kacheln rechnen, das schont den Speicher auf dem iPad
   const K=2048,male=(frei,ziel=x)=>{for(let b=0;b<H;b+=K)for(let a=0;a<B;a+=K){const k=Math.min(K,B-a),h=Math.min(K,H-b);w.zeichne(S,{breite:k,hoehe:h,dreh:f.drehung,frei,sicht:{x:a/B,y:b/H,w:k/B,h:h/H}});ziel.drawImage(w.c,a,b)}};
   male(0);
-  if(inPsd){const P=new Schreiber(B,H),nimm=o=>P.dazu(o);await nimm({name:'Foto',c});if(hatHinter(S)){await zerlege(x,S,ebenen,B,H,'hinten',nimm);const m=el('canvas',{width:B,height:H});male(1,m.getContext('2d'));await nimm({name:'Motiv',c:m});x.drawImage(m,0,0);m.width=m.height=1}
-    w.lade(el('canvas',{width:2,height:2}));await zerlege(x,S,ebenen,B,H,'vorn',nimm);return P.fertig(c,ohne(f.name)+'-Ebenen.psd')}
+  if(inPsd){const P=new Schreiber(B,H),nimm=o=>P.dazu(o),A=await Angaben.neu(S,ebenen,id=>sp.hole('ebenen',id)).catch(e=>{console.warn(e);melde('Ohne Internet beim ersten Mal: Texte, Effekte und Smart Objects gehen als Bilder mit.',6000);return null});await nimm({name:'Foto',c});if(hatHinter(S)){await zerlege(x,S,ebenen,B,H,'hinten',nimm,A);const m=el('canvas',{width:B,height:H});male(1,m.getContext('2d'));await nimm({name:'Motiv',c:m});x.drawImage(m,0,0);m.width=m.height=1}
+    w.lade(el('canvas',{width:2,height:2}));await zerlege(x,S,ebenen,B,H,'vorn',nimm,A);return P.fertig(c,ohne(f.name)+'-Ebenen.psd',{anhang:A?.anhang()})}
   if(hatHinter(S)){legeEbenen(x,S,ebenen,B,H,'hinten');male(1)}
   let motiv;if(brauchtMotiv(S)){motiv=el('canvas',{width:B,height:H});male(1,motiv.getContext('2d'))}
   w.lade(el('canvas',{width:2,height:2}));legeEbenen(x,S,ebenen,B,H,'vorn');return {c:fertige(c,S,{leer,bilder:ebenen,motiv}),i};

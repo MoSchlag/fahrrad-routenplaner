@@ -40,13 +40,14 @@ export class Schreiber{
       extra.push(block('SoCo',fuege([u32(16),leer,u32(0),asc('null'),u32(1),n('Clr ','Objc',leer,u32(0),asc('RGBC'),u32(3),n('Rd  ','doub',f64(c[0])),n('Grn ','doub',f64(c[1])),n('Bl  ','doub',f64(c[2])))])));
       const satz=(t,...d)=>{const a=new Uint8Array(26);a.set(fuege([u16(t),...d]));return a};extra.push(block('vmsk',fuege([u32(3,0),satz(6),satz(8),...o.form.teile.flatMap(({zu,k},i)=>[satz(zu?0:3,u16(k.length,i?0:1,1)),...k.map(q=>satz(zu?2:5,u32(...[q[1],q[0],q[3],q[2],q[5],q[4]].map(fest))))])])))}
     if(o.kurven){const L=['rgb','r','g','b'].map(k=>o.kurven[k].slice(0,19)),P=p=>fuege([u16(p.length),...p.map(([x,y])=>u16(Math.round(y),Math.round(x)))]);extra.push(block('curv',fuege([new Uint8Array(1),u16(1),u32(15),...L.map(P),asc('Crv '),u16(4),u32(4),...L.map((p,i)=>fuege([u16(i),P(p)]))])))}
+    for(const [k,d] of o.bloecke||[]) extra.push(block(k,d));
     const x=fuege(extra);this.satz.push(fuege([u32(t,l,b,r),u16(K.length),...K.map(([id,d])=>fuege([u16(id),u32(d.reduce((s,a)=>s+a.length,0))])),asc('8BIM'+(o.teiler&&o.teiler!==3?'pass':misch)),new Uint8Array([Math.round((o.deck??1)*255),o.schnitt?1:0,(o.aus?2:0)|8,0]),u32(x.length),x]));
     this.daten.push(...K.flatMap(k=>k[1]));
   }
-  fertig(c,name){ // c: Gesamtbild
-    const {B,H}=this,g=c.getContext('2d').getImageData(0,0,B,H).data,G=[0,1,2].map(k=>packe(g,B,0,0,B,H,k)),saetze=fuege([u16(this.satz.length),...this.satz]),n=saetze.length+this.daten.reduce((s,d)=>s+d.length,0),pad=(4-n%4)%4,icc=profil(),quelle=/* Farbprofil, 300 dpi, „Gesamtbild ist echt“ */ fuege([asc('8BIM'),u16(1039,0),u32(icc.length),icc,new Uint8Array(icc.length&1),asc('8BIM'),u16(1005,0),u32(16,300<<16),u16(1,1),u32(300<<16),u16(1,1),asc('8BIM'),u16(1057,0),u32(21,1),new Uint8Array([1]),u32(1),u16(70),u32(1),u16(70),u32(1),new Uint8Array(1)]);
-    if(n>1.9e9) throw new Error('Die Datei würde zu groß. Bitte eine kleinere Größe wählen.');
-    const teil=[asc('8BPS'),u16(1),new Uint8Array(6),u16(3),u32(H,B),u16(8,3),u32(0),u32(quelle.length),quelle,u32(n+pad+8,n+pad),saetze,...this.daten,new Uint8Array(pad),u32(0),u16(1),...G.map(x=>x[0]),...G.map(x=>x[1])];
+  fertig(c,name,{klar=false,anhang=[]}={}){ // c: Gesamtbild, klar: mit Durchsichtigkeit, anhang: Blöcke für die ganze Datei (eingebettete Dateien)
+    const {B,H}=this,g=c.getContext('2d').getImageData(0,0,B,H).data,G=(klar?[0,1,2,3]:[0,1,2]).map(k=>packe(g,B,0,0,B,H,k)),saetze=fuege([u16(klar?-this.satz.length:this.satz.length),...this.satz]),n=saetze.length+this.daten.reduce((s,d)=>s+d.length,0),pad=(4-n%4)%4,hinten=anhang.flatMap(([k,d])=>[asc('8BIM'+k),u32(d.length),d,new Uint8Array((4-d.length%4)%4)]),hl=hinten.reduce((s,d)=>s+d.length,0),icc=profil(),quelle=/* Farbprofil, 300 dpi, „Gesamtbild ist echt“ */ fuege([asc('8BIM'),u16(1039,0),u32(icc.length),icc,new Uint8Array(icc.length&1),asc('8BIM'),u16(1005,0),u32(16,300<<16),u16(1,1),u32(300<<16),u16(1,1),asc('8BIM'),u16(1057,0),u32(21,1),new Uint8Array([1]),u32(1),u16(70),u32(1),u16(70),u32(1),new Uint8Array(1)]);
+    if(n+hl>1.9e9) throw new Error('Die Datei würde zu groß. Bitte eine kleinere Größe wählen.');
+    const teil=[asc('8BPS'),u16(1),new Uint8Array(6),u16(G.length),u32(H,B),u16(8,3),u32(0),u32(quelle.length),quelle,u32(n+pad+8+hl,n+pad),saetze,...this.daten,new Uint8Array(pad),u32(0),...hinten,u16(1),...G.map(x=>x[0]),...G.map(x=>x[1])];
     return new File(teil,name,{type:'image/vnd.adobe.photoshop'});
   }
 }

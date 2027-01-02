@@ -77,7 +77,7 @@ Diese Datei hält fest, was besprochen und gebaut wurde. Sie ist öffentlich, de
 - Verformen: vier Ecken mit Perspektive (`ecken`) und ein Netz aus 4×4 Punkten (`netz`), beides zusammen möglich und jederzeit zurücknehmbar. Die Maske einer Ebene verzerrt sich mit. Geht nicht zusammen mit einem Papierrand.
 - Smart Object: eigene Ebenenliste in `settings.smart`, auf die beliebig viele Ebenen zeigen (`smart`). „Verdoppeln“ teilt den Inhalt, „Eigenständig machen“ trennt ihn. Unbenutzte Inhalte räumt `fest()` weg. Im Inhalt arbeitet dasselbe Ebenenfeld (`this.E`).
 - Aus Photoshop kommen eingebettete Bilder und PSD/PSB als bearbeitbares Smart Object mit Lage, Perspektive und freier Verkrümmung, einfarbige Formen als Pfad. Mit Smartfiltern, fertigen Verkrümmungsarten, eigener Maske oder verknüpfter Datei bleibt es ein Bild.
-- Nach Photoshop gehen Formen ohne Kontur, Schatten und Verformung als echte Formebenen, Smart Objects als Bild.
+- Nach Photoshop gehen Formen ohne Kontur und Verformung als echte Formebenen.
 - In die .xmp kommen Smart Objects wie eingefügte Bilder nicht mit.
 
 ## Texte aus Photoshop und Ebeneneffekte (`effekte.js`, `psdlesen.js`)
@@ -87,7 +87,15 @@ Diese Datei hält fest, was besprochen und gebaut wurde. Sie ist öffentlich, de
 - Verbogener Text (Textverkrümmung) und Text auf einem Pfad werden beim Ändern gerade.
 - Effekte (`fx`): Schlagschatten, Schein außen und innen, Kontur, Farb- und Verlaufsüberlagerung, Schatten nach innen, abgeflachte Kante (nur ungefähr wie Photoshop). „Füllung der Ebene“ blendet den Inhalt aus, die Effekte bleiben. Größen sind Anteile der Bildbreite.
 - Gerechnet wird über den Schatten der Leinwand, weil Safari keine Filter auf der Leinwand kennt. Danach die Schattenfarbe immer zurücksetzen, sonst löscht das nächste Zuschneiden alles.
-- Aus Photoshop fehlen Glanz, Muster, Verläufe mit mehr als zwei Farben und Effekte auf Gruppen. Nach Photoshop gehen Effekte und Texte als eigene Bildebenen.
+- Aus Photoshop fehlen Glanz, Muster, Verläufe mit mehr als zwei Farben und Effekte auf Gruppen.
+
+## Bearbeitbar nach Photoshop (`psdangaben.js`, `psd.js`)
+- Gewünscht: Texte, Effekte und Smart Objects bleiben in Photoshop bearbeitbar.
+- Das Format dieser Angaben schreibt ag-psd (`vendor/agpsd`, erst beim Export geladen) in eine winzige Hilfsdatei, die Blöcke kommen von dort in die eigene Datei. So bleiben die großen Bilddaten beim sparsamen eigenen Schreiber. Fehlt die Bibliothek (erster Export ohne Internet), gehen Effekte eingerechnet als Bilder mit.
+- Jede Ebene enthält ihr Bild ohne Effekte, die Effekte rechnet Photoshop dazu. Das Gesamtbild ist das der App.
+- Smart Objects: Ein einzelnes unverändertes Bild wird im Original eingebettet, alles andere als eigene PSB mit Ebenen. Verzerrte Bilder gehen auch als Smart Object hinaus, damit die Verformung rückgängig zu machen ist.
+- Verformte Texte und Formen gehen als Bild. Die Standardschrift der App heißt in Photoshop Helvetica Neue.
+- Geprüft mit psd-tools, ag-psd und dem eigenen Leser, noch nicht im echten Photoshop.
 
 ## Aussehen
 - Gewünscht: mittleres Grau statt fast Schwarz, das wirkte zu düster. Die Farben stehen oben in `foto.css` (`--g0` bis `--g3`). Nur die Diashow bleibt schwarz.
@@ -164,7 +172,7 @@ Pinsel-, KI- und zusammengesetzte Masken, Bereichsreparatur, Objektivprofile, Pe
    Geprüfter Weg: eine kleine PHP-Datei auf dem Webserver des NAS bewahrt den verschlüsselten Stand auf, das NAS braucht dafür eine HTTPS-Adresse mit gültigem Zertifikat. Nur im Heimnetz, ohne Freigabe ins Internet. WebDAV scheidet aus, weil es Zugriffe von fremden Webseiten (CORS) ab Werk offenbar nicht erlaubt. Safari auf dem iPad zuerst mit einer Testseite prüfen. Der direkte Abgleich bleibt zusätzlich.
 2. Lightroom-Katalog (.lrcat) direkt lesen, samt Sammlungen.
 3. Pinselmasken und Bereichsreparatur aus Lightroom.
-4. Texte, Effekte und Smart Objects als solche nach Photoshop schreiben. Generatives Füllen mit erfundenem Inhalt bräuchte einen fremden Dienst und ist nicht eingebaut.
+4. Übrige Einstellungen als echte Einstellungsebenen nach Photoshop schreiben. Generatives Füllen mit erfundenem Inhalt bräuchte einen fremden Dienst und ist nicht eingebaut.
 5. Objektivprofile (Verzeichnung, Randabschattung und Farbsäume automatisch nach Objektiv).
 Vereinbarte Reihenfolge der Ausbaupakete: Ordnen (fertig), Zeigen (fertig), bessere Masken (fertig), gerade Linien (fertig).
 

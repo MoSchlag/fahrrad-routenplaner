@@ -1,0 +1,69 @@
+// Angaben für Photoshop, mit denen Texte, Effekte und Smart Objects dort bearbeitbar bleiben.
+// Die Blöcke schreibt ag-psd in eine winzige Hilfsdatei, hier werden sie herausgenommen und an die echten Ebenen gehängt (psd.js).
+import {zerlege,ebenenmass,istVoll} from './ebenen.js';
+import {Schreiber} from './psd.js';
+import {satz,grundlinien} from './effekte.js';
+import {verzerrt,abbildung,durch} from './formen.js';
+const MISCH={'source-over':'normal','soft-light':'soft light','hard-light':'hard light','color-dodge':'color dodge','color-burn':'color burn',lighter:'linear dodge'};
+const rgb=f=>({r:parseInt(f.slice(1,3),16),g:parseInt(f.slice(3,5),16),b:parseInt(f.slice(5,7),16)}),px=v=>({units:'Pixels',value:Math.max(0,+v.toFixed(2))});
+// PostScript-Namen der mitgelieferten Schriften: [normal, fett, kursiv, fett kursiv]
+const SCHRIFT={'system-ui':['HelveticaNeue','HelveticaNeue-Bold','HelveticaNeue-Italic','HelveticaNeue-BoldItalic'],'Helvetica Neue':['HelveticaNeue','HelveticaNeue-Bold','HelveticaNeue-Italic','HelveticaNeue-BoldItalic'],Georgia:['Georgia','Georgia-Bold','Georgia-Italic','Georgia-BoldItalic'],Futura:['Futura-Medium','Futura-Bold','Futura-MediumItalic','Futura-Bold'],'Snell Roundhand':['SnellRoundhand','SnellRoundhand-Bold','SnellRoundhand','SnellRoundhand-Bold'],'American Typewriter':['AmericanTypewriter','AmericanTypewriter-Bold','AmericanTypewriter','AmericanTypewriter-Bold'],Arial:['ArialMT','Arial-BoldMT','Arial-ItalicMT','Arial-BoldItalicMT'],'Times New Roman':['TimesNewRomanPSMT','TimesNewRomanPS-BoldMT','TimesNewRomanPS-ItalicMT','TimesNewRomanPS-BoldItalicMT']};
+function psName(e,l){
+  const s=l?.schrift||e.schrift||'system-ui',f=!!(l?.fett??e.fett),k=!!(l?.kursiv??e.kursiv),p=l?.ps||e.ps,eng=t=>t.replace(/ /g,'');if(p&&eng(p[1])===eng(s)&&!!p[2]===f&&!!p[3]===k) return p[0];
+  return SCHRIFT[s]?.[(f?1:0)+(k?2:0)]||eng(s)+(f||k?'-'+(f?'Bold':'')+(k?'Italic':''):'');
+}
+// Blöcke aus der Hilfsdatei holen
+function bloecke(a){
+  const b=new Uint8Array(a),v=new DataView(a),t=(o,n)=>String.fromCharCode(...b.subarray(o,o+n)),lauf=(p,ende)=>{const l=[];while(p+12<=ende&&t(p,4)==='8BIM'){const n=v.getUint32(p+8);l.push([t(p+4,4),b.slice(p+12,p+12+n)]);p+=12+n+(n&1)}return l};
+  let p=26;p+=4+v.getUint32(p);p+=4+v.getUint32(p);const ende=p+4+v.getUint32(p),info=p+8;let q=info+2+16;q+=2+v.getUint16(q)*6+12;const ex=q+4+v.getUint32(q);q+=4;q+=4+v.getUint32(q);q+=4+v.getUint32(q);q+=Math.ceil((b[q]+1)/4)*4;const ebene=lauf(q,ex);
+  let g=info+v.getUint32(p+4);g+=4+v.getUint32(g);while(g<ende&&t(g,4)!=='8BIM') g++;return {ebene,global:lauf(g,ende)};
+}
+function effekte(e,B){
+  const F=Object.fromEntries(Object.entries(e.fx||{}).filter(([,f])=>f&&!f.aus)),da={enabled:true,present:true,showInDialog:true},m=f=>MISCH[f.misch]||f.misch||'normal',o=f=>f.deck/100,w={},kurve={name:'Linear',curve:[{x:0,y:0},{x:255,y:255}]};
+  // der einfache Schatten von Texten und Formen ist in Photoshop ein Schlagschatten
+  if(e.schatten&&!F.schatten){const g=e.art==='text'?e.gr:0;F.schatten={farbe:'#000000',deck:e.art==='text'?60:55,misch:'source-over',winkel:90,abstand:g?g*.03:.005,groesse:g?g*.15:.015,dicht:0}}
+  const sch=f=>({...da,blendMode:m(f),color:rgb(f.farbe),opacity:o(f),useGlobalLight:false,angle:Math.round(f.winkel??120),distance:px((f.abstand||0)*B),choke:px(f.dicht||0),size:px(f.groesse*B),noise:0,antialiased:false,contour:kurve});
+  if(F.schatten) w.dropShadow=[{...sch(F.schatten),layerConceals:true}];if(F.innen) w.innerShadow=[sch(F.innen)];
+  const sn=f=>({...da,blendMode:m(f),color:rgb(f.farbe),opacity:o(f),noise:0,technique:'softer',choke:px(f.dicht||0),size:px(f.groesse*B),antialiased:false,contour:kurve,range:50,jitter:0});if(F.schein) w.outerGlow=sn(F.schein);if(F.glut) w.innerGlow={...sn(F.glut),source:'edge'};
+  if(F.kontur) w.stroke=[{...da,position:{aussen:'outside',innen:'inside',mitte:'center'}[F.kontur.lage]||'outside',fillType:'color',blendMode:m(F.kontur),opacity:o(F.kontur),size:px(Math.max(1,F.kontur.groesse*B)),color:rgb(F.kontur.farbe),overprint:false}];
+  if(F.farbe) w.solidFill=[{...da,blendMode:m(F.farbe),opacity:o(F.farbe),color:rgb(F.farbe.farbe)}];
+  if(F.verlauf){const f=F.verlauf,c=(x,l)=>({color:rgb(x),location:l,midpoint:.5});w.gradientOverlay=[{...da,blendMode:m(f),opacity:o(f),align:true,scale:100,dither:false,reverse:false,type:f.kreis?'radial':'linear',angle:Math.round(f.winkel??90),offset:{x:0,y:0},gradient:{name:'Verlauf',type:'solid',smoothness:1,colorStops:[c(f.farbe2,0),c(f.farbe,1)],opacityStops:[{opacity:1,location:0,midpoint:.5},{opacity:1,location:1,midpoint:.5}]}}]}
+  if(F.kante){const f=F.kante;w.bevel={...da,style:'inner bevel',technique:'smooth',direction:'up',strength:100,size:px(f.groesse*B),soften:px(0),angle:Math.round(f.winkel??120),altitude:30,useGlobalLight:false,highlightBlendMode:'screen',highlightColor:rgb(f.farbe),highlightOpacity:o(f),shadowBlendMode:'multiply',shadowColor:rgb(f.farbe2),shadowOpacity:o(f),contour:kurve,antialiasGloss:false,useShape:false,useTexture:false}}
+  return Object.keys(w).length?{disabled:false,scale:1,...w}:null;
+}
+function text(x,e,B,H){
+  const g=e.gr*B,S=satz(x,e,g),L=grundlinien(x,e,g,S),w=(e.w||0)*Math.PI/180,C=Math.cos(w),N=Math.sin(w),T=e.text.split('\n'),laeufe=e.laeufe||[{n:e.text.length}],runs=[],hart=L.filter(l=>l.hart);
+  // Läufe an Absätzen teilen: der Zeilenabstand gehört in Photoshop zu den Buchstaben der Zeile
+  let i=0,a=0,rest=laeufe[0]?.n??0;T.forEach((t,z)=>{let n=t.length+1;const ab=z?hart[z].y-L[L.indexOf(hart[z])-1].y:S.Z[0].h;while(n>0){if(!rest){if(i<laeufe.length-1){i++;rest=laeufe[i].n}else rest=1e9}const m=Math.min(n,rest),l=laeufe[i]||{};runs.push({length:m,style:{font:{name:psName(e,l)},fontSize:+(g*(l.g||1)).toFixed(3),autoLeading:false,leading:+(e.breit?g*(l.g||1)*(l.z||e.zeile||1.15):ab).toFixed(3),tracking:Math.round(e.sperr||0),fillColor:rgb(l.farbe||e.farbe||'#ffffff'),fauxBold:false,fauxItalic:false}});n-=m;rest-=m}a++});
+  runs.at(-1).length=Math.max(1,runs.at(-1).length-1);
+  const X=e.breit?-S.w/2:e.ausricht==='links'?-S.w/2:e.ausricht==='rechts'?S.w/2:0,Y=e.breit?-S.h/2:L[0].y,ob=-S.h/2-Y,box={left:-S.w/2-X,top:ob,right:S.w/2-X,bottom:ob+S.h},b4=q=>Object.fromEntries(Object.entries(q).map(([k,v])=>[k,{units:'Points',value:v}]));
+  return {text:e.text,transform:[C,N,-N,C,e.x*B+X*C-Y*N,e.y*H+X*N+Y*C],antiAlias:'smooth',orientation:'horizontal',gridding:'none',style:{...runs[0].style},styleRuns:runs,paragraphStyle:{justification:e.ausricht==='links'?'left':e.ausricht==='rechts'?'right':'center'},...(e.breit?{shapeType:'box',boxBounds:[0,0,S.w,S.h]}:{shapeType:'point',pointBase:[0,0]}),bounds:b4(box),boundingBox:b4(box),...box};
+}
+function textAusBild(x,e,B,H){ // noch ungeänderter Text aus Photoshop: gleiche Angaben, mitsamt Verschieben, Drehen und Vergrößern seither
+  const {g0,anker:A,...T}=e.ptext,f=e.gr/g0,w=(e.w||0)*Math.PI/180,t=text(x,{...T,x:0,y:0,gr:T.gr*f,w:(T.w||0)+(e.w||0)},B,H),dx=(A[0]-A[2])*B*f,dy=(A[1]-A[3])*H0(A,B,H)*f;t.transform[4]=e.x*B+dx*Math.cos(w)-dy*Math.sin(w);t.transform[5]=e.y*H+dx*Math.sin(w)+dy*Math.cos(w);return t;
+}
+const H0=(A,B,H)=>A[4]?A[4]*B:H;
+const png=async(c)=>new Uint8Array(await(await new Promise(r=>c.toBlob(r,'image/png'))).arrayBuffer());
+export class Angaben{
+  // holeDatei(id): ursprüngliche Bytes eines eingefügten Bilds
+  static async neu(s,bilder,holeDatei){const {writePsd}=await import('./vendor/agpsd/agpsd.js');return Object.assign(new Angaben(),{writePsd,s,bilder,holeDatei,dateien:new Map(),tiefe:0})}
+  hilfsdatei(ebene,mehr={}){return bloecke(this.writePsd({width:1,height:1,children:[{name:'x',...ebene}],...mehr},{invalidateTextLayers:false,generateThumbnail:false}))}
+  kann(e){return e.art==='text'||e.art==='bild'||e.art==='vektor'||istVoll(e)}
+  alsSmart(e){return e.art==='bild'&&!e.rahmen&&(!!e.smart||verzerrt(e))&&this.tiefe<4}
+  async inhalt(e){ // eingebettete Datei: das Originalbild, sonst eine eigene Photoshop-Datei mit den Ebenen des Smart Objects
+    const k=e.smart||'b'+e.id;if(this.dateien.has(k)) return this.dateien.get(k);const S=e.smart?this.s.smart?.[e.smart]:null,nur=S?S.ebenen.length===1&&S.ebenen[0]:e;let d=null,W,H,name=(S?.name||e.name||'Inhalt').replace(/[\\/:]/g,' ');
+    const glatt=!S||nur&&nur.art==='bild'&&nur.id&&nur.x===.5&&nur.y===.5&&nur.gr===1&&!nur.w&&(nur.deck??100)===100&&!nur.misch&&!nur.maske&&!nur.rahmen&&!nur.spiegel&&!nur.fx&&!nur.aus&&!verzerrt(nur),b=glatt&&this.bilder.get(nur.id);
+    if(b){W=b.width;H=b.height;const a=await this.holeDatei(nur.id);d=a&&new Uint8Array(a);const art=d&&(d[0]===0x89&&d[1]===0x50?'.png':d[0]===0xff&&d[1]===0xd8?'.jpg':'');if(!art){const c=document.createElement('canvas');c.width=W;c.height=H;c.getContext('2d').drawImage(b,0,0);d=await png(c);c.width=1;name=name.replace(/\.\w{2,5}$/,'')+'.png'}else name=name.replace(/\.\w{2,5}$/,'')+art}
+    else if(S){const z=Math.min(1,4096/Math.max(S.W,S.H));W=Math.max(1,Math.round(S.W*z));H=Math.max(1,Math.round(S.H*z));const c=document.createElement('canvas');c.width=W;c.height=H;const P=new Schreiber(W,H),A=Object.assign(new Angaben(),this,{dateien:new Map(),tiefe:this.tiefe+1});name=name.replace(/\.\w{2,5}$/,'')+'.psb';await zerlege(c.getContext('2d'),{ebenen:S.ebenen,smart:this.s.smart},this.bilder,W,H,null,o=>P.dazu(o),A);d=new Uint8Array(await P.fertig(c,name,{klar:true,anhang:A.anhang()}).arrayBuffer());c.width=c.height=1}
+    else return null;const r={id:crypto.randomUUID(),name,W,H,d};this.dateien.set(k,r);return r;
+  }
+  // alle Zusatzblöcke einer Ebene; B,H: Größe der Datei in Pixeln
+  async fuer(x,e,B,H){
+    const q={},fx=effekte(e,B);if(fx) q.effects=fx;const text_=e.art==='text'&&!verzerrt(e)&&e.text.trim()?text(x,e,B,H):e.ptext?.anker&&!verzerrt(e)&&!e.spiegel&&!e.rahmen&&!e.maske?textAusBild(x,e,B,H):null;if(text_) q.text=text_;
+    else if(this.alsSmart(e)){const D=await this.inhalt(e);if(D){const [b,h]=ebenenmass(x,e,this.bilder,B,H),w=(e.w||0)*Math.PI/180,M=e.ecken&&abbildung(e.ecken),P=(u,v)=>{if(e.spiegel) u=1-u;const [a,c]=M?durch(M,u,v):[u,v],X=(a-.5)*b,Y=(c-.5)*h;return [e.x*B+X*Math.cos(w)-Y*Math.sin(w),e.y*H+X*Math.sin(w)+Y*Math.cos(w)]};
+      const N=e.netz&&[...Array(16).keys()].map(i=>{const [u,v]=e.netz[e.spiegel?(i&12)+3-(i&3):i];return {x:(e.spiegel?1-u:u)*D.W,y:v*D.H}}),bounds={top:px(0),left:px(0),bottom:px(D.H),right:px(D.W)};
+      q.placedLayer={id:D.id,placed:crypto.randomUUID(),type:'raster',transform:[P(0,0),P(1,0),P(1,1),P(0,1)].flat(),width:D.W,height:D.H,warp:{style:N?'custom':'none',value:0,perspective:0,perspectiveOther:0,rotate:'horizontal',bounds,uOrder:4,vOrder:4,...(N?{customEnvelopeWarp:{meshPoints:N}}:{})}}}}
+    const l=Object.keys(q).length?this.hilfsdatei(q).ebene.filter(([k])=>/^(TySh|lfx2|PlLd|SoLd)$/.test(k)):[];if((e.fuellung??100)<100) l.push(['iOpa',new Uint8Array([Math.round(e.fuellung*2.55),0,0,0])]);return l;
+  }
+  anhang(){return this.dateien.size?this.hilfsdatei(null,{linkedFiles:[...this.dateien.values()].map(d=>({id:d.id,name:d.name,type:/\.png$/.test(d.name)?'png ':/\.jpg$/.test(d.name)?'JPEG':'8BPB',data:d.d}))}).global.filter(([k])=>k==='lnk2'):[]}
+}

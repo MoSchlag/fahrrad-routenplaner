@@ -1,0 +1,1 @@
+ag-psd 34.4.6 (npm), MIT, von Agamnentzar. Nur `writePsd`, mit esbuild zu einer Datei zusammengefasst (`export {writePsd} from 'ag-psd'`, --bundle --minify --format=esm --target=safari16), darin auch pako und base64-js (beide MIT). Schreibt beim Photoshop-Export die Angaben zu Texten, Effekten und Smart Objects; wird erst dann geladen.
