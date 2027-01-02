@@ -1,12 +1,12 @@
 // Gesicht auffrischen: tiefe Falten mildern, Haut beruhigen, Schatten unter den Augen aufhellen.
 // Verändert nur Helligkeit und Farbe, nie die Form. Feine Poren bleiben, sonst sieht Haut wie Plastik aus.
-// settings.gesicht = {falten,haut,augen (0..100), l:[{p:[x,y …] Punkte aus PUNKTE im unbearbeiteten Foto 0..1, aus}]}
+// settings.gesicht = {falten,haut,augen,hals (0..100), l:[{p:[x,y …] Punkte aus PUNKTE im unbearbeiteten Foto 0..1, aus}]}
 const OVAL=[10,338,297,332,284,251,389,356,454,323,361,288,397,365,379,378,400,377,152,148,176,149,150,136,172,58,132,93,234,127,162,21,54,103,67,109],
   AUGE=[[33,7,163,144,145,153,154,155,133,173,157,158,159,160,161,246],[263,249,390,373,374,380,381,382,362,398,384,385,386,387,388,466]],
   BRAUE=[[70,63,105,66,107,55,65,52,53,46],[300,293,334,296,336,285,295,282,283,276]],LIPPEN=[61,146,91,181,84,17,314,405,321,375,291,409,270,269,267,0,37,39,40,185],
   NASE=[64,98,97,2,326,327,294,4],UNTEN=[[25,110,24,23,22,26,112,245,128,121,120,119,118,117,111,143],[255,339,254,253,252,256,341,465,357,350,349,348,347,346,340,372]],WANGE=[50,205,117,280,425,346];
 export const PUNKTE=[...new Set([OVAL,...AUGE,...BRAUE,LIPPEN,NASE,...UNTEN,WANGE].flat())];
-export const VORGABE={falten:60,haut:35,augen:35};
+export const VORGABE={falten:60,haut:35,augen:35,hals:80};
 const wo=new Map(PUNKTE.map((n,i)=>[n,i]));
 const ORT=new URL('./vendor/mediapipe/',import.meta.url).href;let p0;
 const finder=()=>p0??=(async()=>{const m=await import('./vendor/mediapipe/vision.js'),f=await m.FilesetResolver.forVisionTasks(ORT.slice(0,-1));return m.FaceLandmarker.createFromOptions(f,{baseOptions:{modelAssetPath:ORT+'face_landmarker.task',delegate:'CPU'},runningMode:'IMAGE',numFaces:8,minFaceDetectionConfidence:.5})})().catch(e=>{p0=null;throw e});
@@ -23,6 +23,9 @@ export async function finde(c){
 }
 // Ausschnitt um ein Gesicht im Foto, 0..1
 export function kasten(f){let l=9,r=-9,o=9,u=-9;for(let i=0;i<f.p.length;i+=2){l=Math.min(l,f.p[i]);r=Math.max(r,f.p[i]);o=Math.min(o,f.p[i+1]);u=Math.max(u,f.p[i+1])}const a=(r-l)*.14,b=(u-o)*.16;return {x:l-a,y:o-b,w:r-l+a*2,h:u-o+b*2}}
+// derselbe Ausschnitt, nach unten um den Hals verlängert
+export function messkasten(f){const K=kasten(f),p=i=>[f.p[wo.get(i)*2],f.p[wo.get(i)*2+1]],[a,b]=[p(10),p(152)],x=(b[0]-a[0])*HALS,y=(b[1]-a[1])*HALS;return {x:K.x+Math.min(0,x),y:K.y+Math.min(0,y),w:K.w+Math.abs(x),h:K.h+Math.abs(y)}}
+const HALS=.55,KIEFER=[58,172,136,150,149,176,148,152,377,400,378,379,365,397,288];
 function weich(a,w,h,s){ // drei Kastenmittel, fast wie eine Glockenkurve
   const r=Math.max(1,Math.round(s*.98));let q=a;for(let n=0;n<3;n++) for(const quer of [1,0]){const o=new Float32Array(q.length),A=quer?h:w,B=quer?w:h,sp=quer?1:w;for(let i=0;i<A;i++){const st=quer?i*w:i;let m=0;for(let j=-r;j<=r;j++) m+=q[st+Math.max(0,Math.min(B-1,j))*sp];for(let j=0;j<B;j++){o[st+j*sp]=m/(2*r+1);m+=q[st+Math.min(B-1,j+r+1)*sp]-q[st+Math.max(0,j-r)*sp]}}q=o}return q;
 }
@@ -37,21 +40,34 @@ export function messe(I,f,K){
   // wie sieht die Haut dieses Menschen aus? An den Wangen nachsehen
   const pr=[[],[],[]],q=Math.max(1,Math.round(G*.045));for(const i of WANGE){const [a,b]=P(i).map(Math.round);for(let y=-q;y<=q;y++)for(let x=-q;x<=q;x++){const X=a+x,Z=b+y;if(X>=0&&Z>=0&&X<w&&Z<h){const k=Z*w+X;pr[0].push(Y[k]);pr[1].push(R[k]);pr[2].push(B[k])}}}
   const mitte=pr.map(l=>l.sort((a,b)=>a-b)[l.length>>1]||0),ry=weich(Y,w,h,G*.006),rr=weich(R,w,h,G*.012),rb=weich(B,w,h,G*.012);let S=new Float32Array(n);
-  for(let i=0;i<n;i++) S[i]=Math.min(1,innen[i]*1.15)*(1-sperre[i])*(1-braue[i])*(1-nase[i])*(1-stufe(.55,1.15,Math.hypot((rr[i]-mitte[1])*1.1,(rb[i]-mitte[2])*.55)))*stufe(-3.1,-2.1,ry[i]-mitte[0]);
+  // Farbkraft im Verhältnis zur Wange: weißer Stoff und heller Hintergrund liegen nahe 0, Haut um 1
+  // Schwarzweißfotos haben keine Farbkraft, dort zählt nur die Helligkeit
+  const mm=mitte[1]**2+mitte[2]**2,kraft=mm<.02?()=>1:i=>(rr[i]*mitte[1]+rb[i]*mitte[2])/mm;
+  for(let i=0;i<n;i++) S[i]=Math.min(1,innen[i]*1.15)*(1-sperre[i])*(1-braue[i])*(1-nase[i])*(1-stufe(.55,1.15,Math.hypot((rr[i]-mitte[1])*1.1,(rb[i]-mitte[2])*.55)))*stufe(-3.1,-2.1,ry[i]-mitte[0])*stufe(.25,.5,kraft(i));
   // tiefe Falten sind dunkel und rötlich und fielen sonst als „keine Haut“ heraus: schmale Lücken mitten in der Haut schließen
-  const rund=weich(S,w,h,G*.02);for(let i=0;i<n;i++) S[i]=Math.max(S[i],stufe(.42,.68,rund[i])*Math.min(1,innen[i]*1.15)*(1-sperre[i])*(1-braue[i])*(1-nase[i]));
+  const rund=weich(S,w,h,G*.02);for(let i=0;i<n;i++) S[i]=Math.max(S[i],stufe(.42,.68,rund[i])*stufe(.2,.4,kraft(i))*Math.min(1,innen[i]*1.15)*(1-sperre[i])*(1-braue[i])*(1-nase[i]));
   S=weich(S,w,h,G*.006);
-  const mittel=(a,s)=>{const o=new Float32Array(n);for(let i=0;i<n;i++) o[i]=a[i]*S[i];const z=weich(o,w,h,s),g=weich(S,w,h,s);for(let i=0;i<n;i++) z[i]=g[i]>.02?z[i]/g[i]:a[i];return z};
-  const y0=mittel(Y,Math.max(.8,G*.0032)),y1=mittel(Y,G*.019),y2=mittel(Y,G*.05),r1=mittel(R,G*.009),r2=mittel(R,G*.065),b1=mittel(B,G*.009),b2=mittel(B,G*.065),unter=fl(UNTEN,0,G*.016);
-  const o={w,h,falten:new Float32Array(n),haut:new Float32Array(n),rot:new Float32Array(n),blau:new Float32Array(n),augen:new Float32Array(n)};
-  for(let i=0;i<n;i++){const s=S[i];if(s<.004) continue;const a=y0[i]-y1[i],c=y1[i]-y2[i],fein=Y[i]-y0[i];
-    // je tiefer die Furche, desto stärker; flache Unebenheiten gehören zur Haut
-    const t=stufe(.03,.16,-a);let g=Math.max(0,-a)*t*1.25+Math.max(0,-fein)*t*.6-Math.max(0,a)*stufe(.05,.25,a)*.4+Math.max(0,-c)*stufe(.05,.25,-c)*.75;o.falten[i]=Math.min(1.35,g)*s;
-    o.haut[i]=Math.max(-.35,Math.min(.35,-a*.6*(1-t)-c*.35))*s;o.rot[i]=Math.max(-.3,Math.min(.3,(r2[i]-r1[i])*.8))*s;o.blau[i]=Math.max(-.3,Math.min(.3,(b2[i]-b1[i])*.8))*s;
-    const dunkel=mitte[0]-y2[i];o.augen[i]=Math.min(.55,Math.max(0,dunkel-.1)*.75)*unter[i]*s}
+  // Hals: unter dem Kiefer, nur was die Hautfarbe dieses Menschen hat. Eigene Messung, sonst würde der Schatten unter dem Kinn aufgehellt
+  const ab=[P(152)[0]-P(10)[0],P(152)[1]-P(10)[1]].map(v=>v*HALS),kin=KIEFER.map(P),hm=fl([[...kin,...kin.slice(-4).reverse().map(p=>[p[0]+ab[0],p[1]+ab[1]]),...kin.slice(0,4).reverse().map(p=>[p[0]+ab[0],p[1]+ab[1]])]],0,G*.03),kinn=fl([umriss],G*.012,G*.01);let H=new Float32Array(n);
+  for(let i=0;i<n;i++) H[i]=Math.max(0,hm[i]*1.1-.1)*(1-Math.min(1,kinn[i]*1.3))*(1-stufe(.45,.95,Math.hypot((rr[i]-mitte[1])*1.1,(rb[i]-mitte[2])*.55)))*stufe(-3.4,-2.4,ry[i]-mitte[0])*(1-stufe(.9,1.5,ry[i]-mitte[0]))*stufe(.5,.8,kraft(i));
+  const hr=weich(H,w,h,G*.02);for(let i=0;i<n;i++) H[i]=Math.max(H[i],stufe(.5,.75,hr[i])*stufe(.45,.7,kraft(i))*Math.max(0,hm[i]*1.1-.1)*(1-Math.min(1,kinn[i]*1.3)));H=weich(H,w,h,G*.008);
+  const unter=fl(UNTEN,0,G*.016),feld=()=>new Float32Array(n),o={w,h};
+  const rechne=(S,hals)=>{
+    const q={falten:feld(),haut:feld(),rot:feld(),blau:feld()};if(!S.some(v=>v>.1)) return q;
+    const mittel=(a,s)=>{const o=feld();for(let i=0;i<n;i++) o[i]=a[i]*S[i];const z=weich(o,w,h,s),g=weich(S,w,h,s);for(let i=0;i<n;i++) z[i]=g[i]>.02?z[i]/g[i]:a[i];return z};
+    const y0=mittel(Y,Math.max(.8,G*.0032)),y1=mittel(Y,G*.019),y2=mittel(Y,G*.05),r1=mittel(R,G*.009),r2=mittel(R,G*.065),b1=mittel(B,G*.009),b2=mittel(B,G*.065);
+    // am Rand zu Haar, Augen und Nase ist Dunkles meist Schatten und keine Falte
+    const innig=weich(S,w,h,G*.03);
+    for(let i=0;i<n;i++){const s=stufe(.3,.9,S[i])*(.35+.65*stufe(.55,.85,innig[i])),tief=stufe(.7,.95,innig[i]);if(s<.004) continue;const a=y0[i]-y1[i],c=y1[i]-y2[i],fein=Y[i]-y0[i];
+      // je tiefer die Furche, desto stärker; flache Unebenheiten gehören zur Haut
+      const t=stufe(.03,.16,-a);let g=Math.max(0,-a)*t*1.25+Math.max(0,-fein)*t*.6-Math.max(0,a)*stufe(.05,.25,a)*.4+Math.max(0,-c)*stufe(.05,.25,-c)*(hals?.25:.25+.5*tief);q.falten[i]=Math.min(hals?.9:1.35,g)*s;
+      q.haut[i]=Math.max(-.35,Math.min(.35,-a*.6*(1-t)-c*(hals?.15:.35)))*s;q.rot[i]=Math.max(-.3,Math.min(.3,(r2[i]-r1[i])*.8))*s;q.blau[i]=Math.max(-.3,Math.min(.3,(b2[i]-b1[i])*.8))*s}
+    q.y2=y2;return q};
+  Object.assign(o,rechne(S,false),{augen:feld()});if(o.y2) for(let i=0;i<n;i++) o.augen[i]=Math.min(.55,Math.max(0,mitte[0]-o.y2[i]-.1)*.75)*unter[i]*stufe(.5,.95,S[i]);delete o.y2;
+  const u=rechne(H,true);o.hals=[u.falten,u.haut,u.rot,u.blau];
   return o;
 }
 // Regler anwenden: RGBA-Verstärkung in Blendenstufen für die Grafikkarte
-export function verrechne(m,s){const a=s.falten/100,b=s.haut/100,c=s.augen/100,o=new Float32Array(m.w*m.h*4);for(let i=0;i<m.w*m.h;i++){const g=Math.min(1.4,m.falten[i]*a+m.haut[i]*b+m.augen[i]*c),r=m.rot[i]*b,l=m.blau[i]*b;o[i*4]=g+r*.79;o[i*4+1]=g-r*.21;o[i*4+2]=g+l-r*.21;o[i*4+3]=1}return o}
+export function verrechne(m,s){const a=s.falten/100,b=s.haut/100,c=s.augen/100,k=(s.hals||0)/100,[hf,hh,hr,hb]=m.hals,o=new Float32Array(m.w*m.h*4);for(let i=0;i<m.w*m.h;i++){const g=Math.min(1.4,(m.falten[i]+hf[i]*k)*a+(m.haut[i]+hh[i]*k)*b+m.augen[i]*c),r=(m.rot[i]+hr[i]*k)*b,l=(m.blau[i]+hb[i]*k)*b;o[i*4]=g+r*.79;o[i*4+1]=g-r*.21;o[i*4+2]=g+l-r*.21;o[i*4+3]=1}return o}
 // Gesichter auf einem aufrechten Bild, fertig für die Einstellungen; G: geometrie() dazu. null, wenn keins da ist
 export async function gesichterIn(c,G){const l=await finde(c),m=G.m;return l.length?l.map(q=>({p:PUNKTE.flatMap(i=>{const {x,y}=q[i];return [m[0]*x+m[3]*y+m[6],m[1]*x+m[4]*y+m[7]].map(v=>+v.toFixed(5))})})):null}

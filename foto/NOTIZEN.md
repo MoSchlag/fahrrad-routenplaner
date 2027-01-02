@@ -64,6 +64,8 @@ Diese Datei hält fest, was besprochen und gebaut wurde. Sie ist öffentlich, de
 - MediaPipe findet 478 Punkte je Gesicht auf dem Gerät. In den Einstellungen stehen nur die nötigen Punkte (rund 2 KB je Gesicht), gemessen wird auf jedem Gerät neu.
 - Gemessen an künstlicher Haut mit Falten bekannter Tiefe: „Natürlich“ nimmt schmalen Falten rund die Hälfte, „Stärker“ rund 70 %, Poren bleiben zu 100 %. Breite Falten geben weniger nach.
 - Die Korrektur sitzt im Shader bewusst an einer einzigen Stelle. In `hol` eingebaut dauerte der erste Start fast doppelt so lange.
+- Hals: eigene Messung unter dem Kiefer und eigener Regler, damit der Schatten unter dem Kinn bleibt. Bewusst schwächer als im Gesicht („Natürlich“ rund ein Drittel, „Stärker“ rund die Hälfte). Wer vorher aufgefrischt hat, bekommt den Hals erst über den Regler.
+- Heller Stoff und weißer Hintergrund haben kaum Farbkraft und gelten nicht als Haut (`kraft`), sonst bekommt ein weißer Kragen einen rosa Schimmer. Am Rand zu Haar, Augen und Nase wirkt es schwächer, dort ist Dunkles meist Schatten.
 - In der Bibliothek geht es für alle ausgewählten Fotos auf einmal (`frischeViele`), auch wieder zurück. Schon aufgefrischte bleiben, wie sie sind.
 - Zum Testen keine Fotos bekannter Persönlichkeiten nehmen.
 

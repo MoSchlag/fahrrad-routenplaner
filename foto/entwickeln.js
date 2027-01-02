@@ -4,7 +4,7 @@ import {planck} from './datei.js';
 import {entpacke} from './auswahl.js';
 import {form} from './linien.js';
 import {fuerShader} from './objektiv.js';
-import {messe,verrechne,kasten} from './gesicht.js';
+import {messe,verrechne,messkasten} from './gesicht.js';
 import {karten as wegkarten,imKleinen} from './entfernen.js';
 export const MAXMASKEN=8, MAXFLECKEN=MAXSTELLEN;
 const VS=`#version 300 es
@@ -262,11 +262,11 @@ export class Werkbank{
     if(s.motiv) {const d=this.maskenbild(s.motiv);g.texImage2D(g.TEXTURE_2D,0,g.R8,this.mw,this.mh,0,g.RED,g.UNSIGNED_BYTE,d)}else g.texImage2D(g.TEXTURE_2D,0,g.R8,1,1,0,g.RED,g.UNSIGNED_BYTE,new Uint8Array(1));g.pixelStorei(g.UNPACK_ALIGNMENT,4);
   }
   setzeGesicht(s){ // je Gesicht eine Schicht mit der Verstärkung; gemessen wird am Foto ohne Bearbeitung, aber ohne Entferntes
-    const g=this.g,A=s.gesicht,l=A?A.l.filter(f=>!f.aus).slice(0,8):[],N=768;if(this.misst) return g.uniform1i(this.u('uGN'),0);
-    const fest=JSON.stringify([(s.entfernt||[]).map(e=>e.id),s.flecken]),st=l.length?JSON.stringify([A.falten,A.haut,A.augen,fest,l]):'';
-    if(st!==this.gesstand||!this.t.uGes){this.gesstand=st;const M=l.map(f=>{const k=fest+f.p.join();let m=this.gemessen.get(k);if(!m){const K=kasten(f),z=Math.min(1,N/Math.max(K.w*this.w,K.h*this.h)),w=Math.max(8,Math.round(K.w*this.w*z)),h=Math.max(8,Math.round(K.h*this.h*z));this.misst=true;
+    const g=this.g,A=s.gesicht,l=A?A.l.filter(f=>!f.aus).slice(0,8):[],N=l.length>3?768:1024;if(this.misst) return g.uniform1i(this.u('uGN'),0);
+    const fest=JSON.stringify([(s.entfernt||[]).map(e=>e.id),s.flecken]),st=l.length?JSON.stringify([A.falten,A.haut,A.augen,A.hals,fest,l]):'';
+    if(st!==this.gesstand||!this.t.uGes){this.gesstand=st;const M=l.map(f=>{const k=N+fest+f.p.join();let m=this.gemessen.get(k);if(!m){const K=messkasten(f),z=Math.min(1,N/Math.max(K.w*this.w,K.h*this.h)),w=Math.max(8,Math.round(K.w*this.w*z)),h=Math.max(8,Math.round(K.h*this.h*z));this.misst=true;
           try{this.zeichne({...neu(),entfernt:s.entfernt||[],flecken:s.flecken||[]},{breite:w,hoehe:h,sicht:{x:K.x,y:K.y,w:K.w,h:K.h}});const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(this.c,0,0);m={K,...messe(x.getImageData(0,0,w,h),f,K)}}finally{this.misst=false}this.gemessen.set(k,m);while(this.gemessen.size>12) this.gemessen.delete(this.gemessen.keys().next().value)}return m});
-      const n=Math.max(1,...M.map(m=>Math.max(m.w,m.h)));this.tex('uGes',8,g.TEXTURE_2D_ARRAY);g.texImage3D(g.TEXTURE_2D_ARRAY,0,g.RGBA16F,n,n,Math.max(1,M.length),0,g.RGBA,g.FLOAT,null);M.forEach((m,i)=>g.texSubImage3D(g.TEXTURE_2D_ARRAY,0,0,0,i,m.w,m.h,1,g.RGBA,g.FLOAT,verrechne(m,{falten:l[i].falten??A.falten,haut:l[i].haut??A.haut,augen:l[i].augen??A.augen})));this.gesorte=M.map(m=>[m.K.x,m.K.y,m.K.w,m.K.h,m.w/n,m.h/n])}
+      const n=Math.max(1,...M.map(m=>Math.max(m.w,m.h)));this.tex('uGes',8,g.TEXTURE_2D_ARRAY);g.texImage3D(g.TEXTURE_2D_ARRAY,0,g.RGBA16F,n,n,Math.max(1,M.length),0,g.RGBA,g.FLOAT,null);M.forEach((m,i)=>g.texSubImage3D(g.TEXTURE_2D_ARRAY,0,0,0,i,m.w,m.h,1,g.RGBA,g.FLOAT,verrechne(m,{falten:l[i].falten??A.falten,haut:l[i].haut??A.haut,augen:l[i].augen??A.augen,hals:l[i].hals??A.hals})));this.gesorte=M.map(m=>[m.K.x,m.K.y,m.K.w,m.K.h,m.w/n,m.h/n])}
     g.useProgram(this.p);g.uniform1i(this.u('uGN'),l.length);if(l.length){g.uniform4fv(this.u('uGK'),this.gesorte.flatMap(o=>o.slice(0,4)));g.uniform2fv(this.u('uGT'),this.gesorte.flatMap(o=>o.slice(4)))}
   }
   setzeWeg(s){ // entfernte Dinge

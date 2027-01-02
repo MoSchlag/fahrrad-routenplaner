@@ -489,15 +489,15 @@ export class Labor{
   // ---- Gesicht auffrischen
   async frischeAuf(){
     const a=await this.suche('Sucht Gesichter … Beim ersten Mal dauert es etwas länger.',(c,G)=>gesichterIn(c,G),{roh:true,gr:2400,nichts:'Hier habe ich kein Gesicht gefunden. Es sollte von vorn oder leicht von der Seite zu sehen sein.'});
-    if(!a) return;const alt=this.s.gesicht;this.s.gesicht={...GVORGABE,...(alt?{falten:alt.falten,haut:alt.haut,augen:alt.augen}:{}),l:a};this.fest();this.panel();this.rufe.melde(a.length===1?'Ein Gesicht aufgefrischt.':`${a.length} Gesichter aufgefrischt. Darunter wählst du, welche.`,3500);
+    if(!a) return;const alt=this.s.gesicht;this.s.gesicht={...GVORGABE,...(alt?{falten:alt.falten,haut:alt.haut,augen:alt.augen,hals:alt.hals??0}:{}),l:a};this.fest();this.panel();this.rufe.melde(a.length===1?'Ein Gesicht aufgefrischt.':`${a.length} Gesichter aufgefrischt. Darunter wählst du, welche.`,3500);
   }
   gesichtregler(){
     const A=this.s.gesicht,r=[this.kopf('Gesicht',A?()=>{this.s.gesicht=null}:null)];
     if(!A) return [...r,this.reihe(Object.assign(this.knopf('Gesicht auffrischen',()=>this.frischeAuf()),{className:'go'})),el('p',{className:'klein',textContent:'Mildert tiefe Falten und beruhigt die Haut. Poren und Gesichtszüge bleiben.'})];
-    const n=A.l.length,i=this.wahl.gesicht??-1,f=A.l[i],W=k=>f?f[k]??A[k]:A[k],setz=(k,v)=>{if(f) f[k]=v;else{A[k]=v;for(const g of A.l) delete g[k]}},regler=(t,k)=>this.schieber(t,W(k),0,100,1,GVORGABE[k],v=>setz(k,v)),alle=o=>{for(const k in o) setz(k,o[k]);this.fest();this.panel()};
+    const n=A.l.length,i=this.wahl.gesicht??-1,f=A.l[i],W=k=>(f?f[k]??A[k]:A[k])??0,setz=(k,v)=>{if(f) f[k]=v;else{A[k]=v;for(const g of A.l) delete g[k]}},regler=(t,k)=>this.schieber(t,W(k),0,100,1,GVORGABE[k],v=>setz(k,v)),alle=o=>{for(const k in o) setz(k,o[k]);this.fest();this.panel()};
     if(n>1) r.push(this.reihe(this.knopf('Alle',()=>{this.wahl.gesicht=-1;this.panel()},{an:!f}),...A.l.map((_,k)=>this.knopf(gesichtname(n,k),()=>{this.wahl.gesicht=k;this.panel()},{an:k===i}))));
     const schalter=f&&n>1?[this.reihe(this.knopf(f.aus?'Dieses Gesicht bearbeiten':'Dieses Gesicht nicht bearbeiten',()=>{f.aus=!f.aus;this.fest();this.panel()}))]:[];
-    return [...r,regler('Falten mildern','falten'),regler('Haut ausgleichen','haut'),regler('Schatten unter den Augen','augen'),this.reihe(this.knopf('Natürlich',()=>alle(GVORGABE)),this.knopf('Stärker',()=>alle({falten:80,haut:60,augen:60}))),...schalter,el('p',{className:'klein',textContent:(n>1?f?'Die Regler gelten nur für das umrahmte Gesicht. ':'Wähle ein Gesicht, um es einzeln einzustellen. ':'')+'„Vorher“ oben zeigt den Unterschied.'})];
+    return [...r,regler('Falten mildern','falten'),regler('Haut ausgleichen','haut'),regler('Schatten unter den Augen','augen'),regler('Hals mitnehmen','hals'),this.reihe(this.knopf('Natürlich',()=>alle(GVORGABE)),this.knopf('Stärker',()=>alle({falten:80,haut:60,augen:60,hals:100}))),...schalter,el('p',{className:'klein',textContent:(n>1?f?'Die Regler gelten nur für das umrahmte Gesicht. ':'Wähle ein Gesicht, um es einzeln einzustellen. ':'')+'„Vorher“ oben zeigt den Unterschied.'})];
   }
   p_retusche(){return [...this.gesichtregler(),...this.p_entfernen()]}
   p_entfernen(){
