@@ -35,6 +35,17 @@ export function schiebe(E,e,n){ // n: 1 nach vorn, -1 nach hinten; was auf eine 
   const P=[];for(const b of L) if(b[0].schnitt&&b.length===1&&P.length) P.at(-1).push(...b);else P.push([...b]);
   const i=P.findIndex(b=>b.includes(e)),j=i+n;if(!P[j]) return false;[P[i],P[j]]=[P[j],P[i]];return fertig(P);
 }
+// Ebene oder Gruppe an eine andere Stelle legen. wo: 'ueber' oder 'unter' z, 'hinein' in die Gruppe z; ohne z ganz nach unten
+export function verlege(E,e,z,wo){
+  const gr=e.art==='gruppe',B=gr?[...E.filter(k=>k.in===e.id),e]:[e];if(!gr&&!e.schnitt) for(let i=E.indexOf(e)+1;E[i]?.schnitt&&E[i].art!=='gruppe'&&E[i].in===e.in;i++) B.push(E[i]);if(z&&B.includes(z)) return false;
+  if(gr&&z){if(wo==='hinein') wo='ueber';if(z.in) z=E.find(k=>k.art==='gruppe'&&k.id===z.in)||z}
+  const vorher=[...E],inn=e.in||null,ziel=gr||!z?null:wo==='hinein'?z.id:z.art==='gruppe'?null:z.in||null,R=E.filter(k=>!B.includes(k));let i=0;
+  if(z){const a=R.indexOf(z);i=wo==='hinein'?a:wo==='ueber'?a+1:z.art==='gruppe'&&R.some(k=>k.in===z.id)?R.findIndex(k=>k.in===z.id):a}
+  if(!e.schnitt||gr) while(R[i]?.schnitt&&R[i].art!=='gruppe'&&(R[i].in||null)===ziel) i++; // nicht zwischen eine Ebene und das, was auf sie zugeschnitten ist
+  R.splice(i,0,...B);if(!gr) for(const k of B){if(ziel) k.in=ziel;else delete k.in}if(e.schnitt){const u=R[i-1];if(!u||u.art==='gruppe'||(u.in||null)!==ziel) delete e.schnitt}
+  // war unten nur noch Zugeschnittenes übrig, hat es keine Unterlage mehr
+  R.forEach((k,j)=>{if(k.schnitt){const u=R[j-1];if(!u||u.art==='gruppe'||(u.in||null)!==(k.in||null)) delete k.schnitt}});E.splice(0,E.length,...R);ordne(E);return inn!==ziel||E.some((k,j)=>k!==vorher[j]);
+}
 export const mitglieder=(E,e)=>e.art==='gruppe'?E.filter(k=>k.in===e.id):[e];
 
 // ---- Zeichnen

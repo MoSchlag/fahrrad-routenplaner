@@ -1,6 +1,6 @@
 // Ebenen-Palette rechts unten: zeigt, was am Foto gemacht wurde, jedes mit Auge zum Ausschalten.
 // Echte Ebenen liegen oben, darunter Gesicht, Masken, Retusche, Licht und Farbe und ganz unten das Foto.
-import {legeEbenen,ebenenname} from './ebenen.js';
+import {legeEbenen,ebenenname,verlege,schiebe} from './ebenen.js';
 import {EFFEKT,hatFx} from './effekte.js';
 import {punkt,umkehr} from './entwickeln.js';
 import {kasten} from './gesicht.js';
@@ -30,16 +30,33 @@ export class Palette{
     const z=el('div',{className:'pzeile'+(o.an?' an':'')+(o.aus||o.matt?' aus':'')});z.style.setProperty('--tief',o.tief||0);
     const a=o.auge?el('button',{type:'button',className:'pauge','aria-label':`${o.name} ${o.aus?'einschalten':'ausschalten'}`,title:o.aus?'Einschalten':'Ausschalten','aria-pressed':!o.aus,onclick:()=>{o.auge();this.l.fest();this.l.panel();this.l.mal()}}):el('span',{className:'pauge'});if(o.auge&&!o.aus) a.innerHTML=AUGE;
     const k=o.klapp?el('button',{type:'button',className:'ppfeil','aria-label':this.zu.has(o.klapp)?'Aufklappen':'Zuklappen','aria-expanded':!this.zu.has(o.klapp),textContent:this.zu.has(o.klapp)?'▸':'▾',onclick:()=>{this.zu.has(o.klapp)?this.zu.delete(o.klapp):this.zu.add(o.klapp);this.stand='';this.male()}}):el('span',{className:'ppfeil'});
-    const n=el('button',{type:'button',className:'pname',title:o.name,'aria-pressed':!!o.an,onclick:()=>o.tipp?.()},...(o.bild?[o.bild]:[]),el('span',{textContent:o.name}),...(o.hinweis?[el('small',{textContent:o.hinweis})]:[]));z.append(a,k,n);return z;
+    const n=el('button',{type:'button',className:'pname',title:o.name,'aria-pressed':!!o.an,onclick:()=>o.tipp?.()},...(o.bild?[o.bild]:[]),el('span',{textContent:o.name}),...(o.hinweis?[el('small',{textContent:o.hinweis})]:[]));z.append(a,k,n);if(o.unter!==undefined) z.dataset.u=o.unter;
+    if(o.ebene!==undefined){z.dataset.i=o.ebene;const g=el('button',{type:'button',className:'pgriff',title:'Ziehen zum Verschieben','aria-label':`${o.name} verschieben, auch mit Pfeil nach oben und unten`,textContent:'≡'});z.append(g);
+      g.onpointerdown=e=>this.ziehe(e,z,g,0);n.onpointerdown=e=>{if(e.pointerType==='mouse'&&!e.button) this.ziehe(e,z,n,5)};n.addEventListener('click',e=>{if(this.gezogenE){this.gezogenE=false;e.stopImmediatePropagation()}},true);
+      g.onkeydown=e=>{const d={ArrowUp:1,ArrowDown:-1}[e.key];if(!d) return;e.preventDefault();const E=this.l.E,q=E[o.ebene];if(schiebe(E,q,d)){this.fertig(q);requestAnimationFrame(()=>requestAnimationFrame(()=>this.ort.querySelector(`.pzeile[data-i="${E.indexOf(q)}"] .pgriff`)?.focus()))}}}
+    return z;
+  }
+  fertig(e){const l=this.l;l.wahl.ebene=l.E.indexOf(e);l.reiter='ebenen';l.ebmal=l.verform=null;for(const k of [...this.zu]) if(/^fx\d/.test(k)) this.zu.delete(k);this.gesehen=null;l.fest();l.panel();l.mal()}
+  // Zeile ziehen: eine Linie zeigt, wohin; auf eine Gruppe gezogen kommt die Ebene hinein
+  ziehe(ev,z,griff,ab){
+    const E=this.l.E,e=E[+z.dataset.i],L=this.ort.querySelector('.pliste');if(!e||!L) return;const y0=ev.clientY;let an=false,ziel=null,y=y0,takt=0;this.gezogenE=false;
+    const Z=[...L.querySelectorAll('[data-i],[data-u]')],weg=()=>{for(const q of Z) q.classList.remove('pueber','punter','phinein')},eigen=q=>{const k=E[+(q.dataset.i??q.dataset.u)];return k===e||e.art==='gruppe'&&k.in===e.id};
+    const such=()=>{weg();ziel=null;const a=Z[0].getBoundingClientRect(),b=Z.at(-1).getBoundingClientRect();let q,wo;if(y>=b.bottom){const k=Z.at(-1);ziel=[null,''];if(!eigen(k)||E.indexOf(e)) k.classList.add('punter','pflach');return}
+      q=y<a.top?Z[0]:Z.find(q=>{const r=q.getBoundingClientRect();return y<r.bottom})||Z.at(-1);const r=q.getBoundingClientRect(),t=(y-r.top)/r.height,k=E[+(q.dataset.i??q.dataset.u)],zu=this.zu.has(k.id);
+      wo=q.dataset.u!==undefined?'unter':k.art==='gruppe'&&e.art!=='gruppe'?t<.3?'ueber':zu&&t>.75?'unter':'hinein':t<.5?'ueber':'unter';if(eigen(q)) return;ziel=[k,wo];q.classList.add('p'+wo)};
+    const rolle=()=>{const r=L.getBoundingClientRect(),d=y<r.top+28&&y<y0-4?-1:y>r.bottom-28&&y>y0+4?1:0;if(d){L.scrollTop+=d*7;such()}takt=requestAnimationFrame(rolle)};
+    const zieh=n=>{y=n.clientY;if(!an){if(Math.abs(y-y0)<Math.max(ab,2)) return;an=true;this.gezogenE=griff.classList.contains('pname');z.classList.add('pzieht');L.classList.add('pnimmt');rolle()}n.preventDefault();such()};
+    const aus=n=>{griff.onpointermove=griff.onpointerup=griff.onpointercancel=null;cancelAnimationFrame(takt);weg();for(const q of Z) q.classList.remove('pflach');z.classList.remove('pzieht');L.classList.remove('pnimmt');setTimeout(()=>this.gezogenE=false,0);if(!an||n.type==='pointercancel'||!ziel) return;if(E===this.l.E&&E.includes(e)&&verlege(E,e,...ziel)) this.fertig(e)};
+    try{griff.setPointerCapture(ev.pointerId)}catch{}griff.onpointermove=zieh;griff.onpointerup=griff.onpointercancel=aus;
   }
   ebenen(E,matt){
     const l=this.l,r=[],G=new Map(E.filter(e=>e.art==='gruppe').map(e=>[e.id,e])),geh=i=>{l.reiter='ebenen';l.motivAn=l.motivAn&&l.reiter==='ebenen';l.wahl.ebene=l.wahl.ebene===i?-1:i;l.ebmal=l.verform=null;l.panel()};
     for(let i=E.length-1;i>=0;i--){const e=E[i],g=e.in&&G.get(e.in);if(g&&this.zu.has(g.id)) continue;const gr=e.art==='gruppe',tief=g?1:0;
       const q={...e,in:null,aus:false,schnitt:false,hinter:false,misch:null,wenn:null,deck:100},bild=gr?this.zeichen('🗀'):e.art==='text'?this.zeichen('T'):e.art==='farbe'?this.zeichen('◐'):this.bild('e'+JSON.stringify([q,l.bilder.has(e.id)]),x=>{const H=l.geo().h/l.geo().w*80,k=document.createElement('canvas');k.width=80;k.height=Math.max(1,Math.round(H));legeEbenen(k.getContext('2d'),{ebenen:[q],smart:l.s.smart},l.bilder,80,H);const z=Math.min(1,60/k.height);x.drawImage(k,(80-80*z)/2,(60-k.height*z)/2,80*z,k.height*z)});
       const fx='fx'+i,teile=[e.schnitt&&'↳',e.maske&&'Maske',e.hinter&&'hinter Motiv',e.smart&&'Smart'].filter(Boolean).join(' · '),hat=!!e.fx||!!e.filter;if(hat&&!this.gesehen?.has(fx)){(this.gesehen??=new Set()).add(fx);this.zu.add(fx)}
-      r.push(this.zeile({name:ebenenname(e),bild,tief,an:l.reiter==='ebenen'&&l.wahl.ebene===i,aus:!!e.aus,matt:matt||!!g?.aus,auge:()=>e.aus=!e.aus,tipp:()=>geh(i),klapp:gr?e.id:hat?fx:null,hinweis:teile||(hat?'fx':'')}));
-      if(hat&&!this.zu.has(fx)){for(const [k,f] of Object.entries(e.fx||{})) if(EFFEKT[k]) r.push(this.zeile({name:EFFEKT[k][0],tief:tief+1,aus:!!f.aus,matt:!!e.aus,auge:()=>f.aus=!f.aus,tipp:()=>{l.reiter='ebenen';l.wahl.ebene=i;l.fxwahl=k;l.panel()}}));
-        if(e.filter) r.push(this.zeile({name:'Filter',tief:tief+1,aus:!!e.filter.aus,matt:!!e.aus,auge:()=>e.filter.aus=!e.filter.aus,tipp:()=>{l.reiter='ebenen';l.wahl.ebene=i;l.filterAuf=true;l.panel()}}))}
+      r.push(this.zeile({name:ebenenname(e),bild,tief,ebene:i,an:l.reiter==='ebenen'&&l.wahl.ebene===i,aus:!!e.aus,matt:matt||!!g?.aus,auge:()=>e.aus=!e.aus,tipp:()=>geh(i),klapp:gr?e.id:hat?fx:null,hinweis:teile||(hat?'fx':'')}));
+      if(hat&&!this.zu.has(fx)){for(const [k,f] of Object.entries(e.fx||{})) if(EFFEKT[k]) r.push(this.zeile({name:EFFEKT[k][0],tief:tief+1,unter:i,aus:!!f.aus,matt:!!e.aus,auge:()=>f.aus=!f.aus,tipp:()=>{l.reiter='ebenen';l.wahl.ebene=i;l.fxwahl=k;l.panel()}}));
+        if(e.filter) r.push(this.zeile({name:'Filter',tief:tief+1,unter:i,aus:!!e.filter.aus,matt:!!e.aus,auge:()=>e.filter.aus=!e.filter.aus,tipp:()=>{l.reiter='ebenen';l.wahl.ebene=i;l.filterAuf=true;l.panel()}}))}
     }return r;
   }
   bearbeitung(){ // alles, was keine eigene Ebene ist

@@ -50,6 +50,7 @@ Diese Datei hält fest, was besprochen und gebaut wurde. Sie ist öffentlich, de
 ## Ebenen-Palette (`palette.js`)
 - Gewünscht nach dem Vorbild von Photoshop: rechts unten sehen, was gemacht wurde, mit Auge zum Ein- und Ausschalten, und in einer Gruppe das Gesicht wählen, das bearbeitet werden soll. Immer sichtbar, Kopfzeile klappt zu, Ziehen ändert die Höhe (je Gerät gemerkt).
 - Oben die echten Ebenen mit Gruppen, Effekten und Filtern, darunter Gesicht, Masken, Retusche, Licht und Farbe, ganz unten das Foto.
+- Ebenen und Gruppen lassen sich am Griff ≡ ziehen (`ziehe`, `verlege` in `ebenen.js`), mit der Maus auch am Namen. Am Finger bleibt der Name zum Rollen frei. Auf eine Gruppe gezogen kommt die Ebene hinein; Zugeschnittenes wandert mit seiner Unterlage; Gruppen in Gruppen gibt es nicht. Gesicht, Masken, Retusche und Licht haben keine Reihenfolge und deshalb keinen Griff.
 - Ausgeschaltetes bleibt in den Einstellungen und wird nur nicht gerechnet: einzeln `aus`, ganze Gruppen in `ruht`. Entscheiden tut allein `wirksam` in `entwickeln.js`. Wer an Licht und Farbe schiebt, schaltet es damit wieder ein.
 - Gesichter können eigene Werte haben (`falten`, `haut`, `augen` am Gesicht), sonst gelten die gemeinsamen.
 - Ist die Palette offen, fehlen die alten Listen unter „Ebenen“ und „Masken“, damit nichts doppelt steht.
