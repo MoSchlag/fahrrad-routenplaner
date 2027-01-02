@@ -6,7 +6,8 @@ export const hatFilter=e=>!!e.filter&&REIHE.some(k=>e.filter[k]>0);
 export const filterRand=e=>hatFilter(e)?(e.filter.weich||0)*2.6+(e.filter.laenge||0)/2+(e.filter.mosaik||0)+(e.filter.kasten||0)*1.1+(e.filter.dreh>0?.25:0):0;
 const VS=`#version 300 es
 in vec2 p;out vec2 v;void main(){v=p;gl_Position=vec4(p*2.-1.,0,1);}`,FS=`#version 300 es
-precision highp float;in vec2 v;out vec4 o;uniform sampler2D t,u;uniform int art;uniform vec2 px,r,ort;uniform float s,w;
+precision highp float;in vec2 v;out vec4 o;uniform sampler2D t,u;uniform int art;uniform vec2 px,r,ort;uniform float s,w;uniform vec4 Q[8];
+float rampe(float x,vec4 q){return (x<q.x?0.:x<q.y?(x-q.x)/(q.y-q.x):1.)*(x>q.w?0.:x>q.z?(q.w-x)/(q.w-q.z):1.);}
 float hash(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 float norm(vec2 z){return sqrt(-2.*log(max(1e-5,hash(z+.5))))*cos(6.2832*hash(z+17.3));}
 void main(){vec4 c=texture(t,v);
@@ -19,7 +20,9 @@ void main(){vec4 c=texture(t,v);
  else if(art==8){vec4 q=vec4(0);float g=0.;vec2 p=v/px-ort;for(int i=0;i<96;i++){float a=(float(i)/95.-.5)*s,C=cos(a),S=sin(a);vec2 z=(ort+vec2(C*p.x-S*p.y,S*p.x+C*p.y))*px;if(z==clamp(z,0.,1.)){q+=texture(t,z);g+=1.;}}o=g>0.?q/g:c;}
  else if(art==9){vec3 k=c.a>0.?c.rgb/c.a:vec3(0);o=vec4(clamp(k-texture(u,v).rgb+.502,0.,1.)*c.a,c.a);}
  else if(art==10){vec4 a=texture(t,v+r*px),b=texture(t,v-r*px);vec3 d=(a.a>0.?a.rgb/a.a:vec3(0))-(b.a>0.?b.rgb/b.a:vec3(0));o=vec4(clamp(d*w+.502,0.,1.)*c.a,c.a);}
- else if(art>=20){vec4 b=texture(u,v);c*=w;vec3 S=c.a>0.?c.rgb/c.a:vec3(0),D=b.a>0.?b.rgb/b.a:vec3(0),m;
+ else if(art>=19){vec4 b=texture(u,v);c*=w;vec3 S=c.a>0.?c.rgb/c.a:vec3(0),D=b.a>0.?b.rgb/b.a:vec3(0),m=S;
+  if(s>1.5){vec3 g=vec3(.3,.59,.11);vec3 x=S*255.,y=D*255.;float k=rampe(dot(x,g),Q[0])*rampe(x.r,Q[2])*rampe(x.g,Q[4])*rampe(x.b,Q[6]);if(b.a>0.)k*=mix(1.,rampe(dot(y,g),Q[1])*rampe(y.r,Q[3])*rampe(y.g,Q[5])*rampe(y.b,Q[7]),b.a);c*=k;}
+  if(art==19){o=c;return;}
   if(art==20)m=max(D+S-1.,0.);else if(art==21)m=clamp(D+2.*S-1.,0.,1.);else if(art==22)m=mix(1.-min(vec3(1),(1.-D)/max(2.*S,1e-4)),min(vec3(1),D/max(2.-2.*S,1e-4)),step(.5,S));
   else if(art==23)m=mix(min(D,2.*S),max(D,2.*S-1.),step(.5,S));else if(art==24)m=step(.999,D+S);else if(art==25)m=dot(S,vec3(.3,.59,.11))<dot(D,vec3(.3,.59,.11))?S:D;else if(art==26)m=dot(S,vec3(.3,.59,.11))>dot(D,vec3(.3,.59,.11))?S:D;else if(art==27)m=max(D-S,0.);else m=min(vec3(1),D/max(S,1e-4));
   o=vec4(c.rgb*(1.-b.a)+c.a*b.a*m+b.rgb*(1.-c.a),c.a+b.a*(1.-c.a));}
@@ -39,7 +42,7 @@ function gang(q,schritte,rand,zwei,K=2048){
   for(let y=0;y<q.height;y+=K)for(let x=0;x<q.width;x+=K){const l=Math.max(0,x-rand),o=Math.max(0,y-rand),w=Math.min(q.width,x+K+rand)-l,h=Math.min(q.height,y+K+rand)-o,t=leinen(w,h);t.getContext('2d').drawImage(q,-l,-o);if(c.width!==w||c.height!==h){c.width=w;c.height=h}g.viewport(0,0,w,h);
     textur(0,t);if(zwei){const b=leinen(w,h);b.getContext('2d').drawImage(zwei,-l,-o);textur(3,b);g.uniform1i(u('u'),1);b.width=1}g.uniform1i(u('t'),0);
     schritte.forEach((s,i)=>{const letzt=i===schritte.length-1;if(letzt) g.bindFramebuffer(g.FRAMEBUFFER,null);else{const n=1+i%2;textur(n,null,w,h);G.F[n]??=g.createFramebuffer();g.bindFramebuffer(g.FRAMEBUFFER,G.F[n]);g.framebufferTexture2D(g.FRAMEBUFFER,g.COLOR_ATTACHMENT0,g.TEXTURE_2D,G.T[n],0)}
-      g.activeTexture(g.TEXTURE0);g.bindTexture(g.TEXTURE_2D,G.T[i?1+(i-1)%2:0]);g.uniform1i(u('art'),s.art);g.uniform2f(u('px'),1/w,1/h);g.uniform2f(u('r'),...(s.r||[0,0]));g.uniform2f(u('ort'),l+(s.ort?.[0]||0),-(o+h)+(s.ort?.[1]||0));g.uniform1f(u('s'),s.s||1);g.uniform1f(u('w'),s.w||0);g.clearColor(0,0,0,0);g.clear(g.COLOR_BUFFER_BIT);g.drawArrays(g.TRIANGLE_STRIP,0,4)});
+      g.activeTexture(g.TEXTURE0);g.bindTexture(g.TEXTURE_2D,G.T[i?1+(i-1)%2:0]);g.uniform1i(u('art'),s.art);g.uniform2f(u('px'),1/w,1/h);g.uniform2f(u('r'),...(s.r||[0,0]));g.uniform2f(u('ort'),l+(s.ort?.[0]||0),-(o+h)+(s.ort?.[1]||0));g.uniform1f(u('s'),s.s||1);g.uniform1f(u('w'),s.w||0);if(s.q) g.uniform4fv(u('Q'),s.q);g.clearColor(0,0,0,0);g.clear(g.COLOR_BUFFER_BIT);g.drawArrays(g.TRIANGLE_STRIP,0,4)});
     const k=Math.min(K,q.width-x),m=Math.min(K,q.height-y);z.drawImage(c,x-l,y-o,k,m,x,y,k,m);t.width=1}
   return Z;
 }
@@ -47,6 +50,8 @@ function gang(q,schritte,rand,zwei,K=2048){
 const MISCHART={'linear-burn':20,'linear-light':21,'vivid-light':22,'pin-light':23,'hard-mix':24,'darker-color':25,'lighter-color':26,subtract:27,divide:28};
 export const istMehr=m=>m in MISCHART;
 export const mische=(unten,oben,deck,m)=>gang(oben,[{art:MISCHART[m],w:deck}],0,unten);
+// „Mischen, wenn“: blendet oben je nach Helligkeit der Ebene und des Hintergrunds aus. wenn: 8×4 Werte 0..255 (Grau, R, G, B; je Ebene, Hintergrund)
+export const ausblenden=(unten,oben,wenn)=>gang(oben,[{art:19,w:1,s:3,q:wenn}],0,unten);
 const gauss=s=>[{art:0,r:[1,0],s},{art:0,r:[0,1],s}];
 function verkleinert(q,z){if(z>=1) return q;const c=leinen(Math.round(q.width*z),Math.round(q.height*z)),x=c.getContext('2d');x.imageSmoothingQuality='high';x.drawImage(q,0,0,c.width,c.height);return c}
 function gross(q,w,h){if(q.width===w&&q.height===h) return q;const c=leinen(w,h),x=c.getContext('2d');x.imageSmoothingQuality='high';x.drawImage(q,0,0,w,h);return c}

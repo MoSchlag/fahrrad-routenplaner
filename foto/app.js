@@ -299,7 +299,7 @@ for(let n=1;n<=5;n++) $('#sterne').append(el('button',{textContent:'★','aria-l
 function bewertung(){ansicht.zellenstand();[...$('#sterne').children].forEach((b,i)=>b.classList.toggle('an',i<offen.sterne));$('#gut').setAttribute('aria-pressed',offen.flagge>0);$('#schlecht').setAttribute('aria-pressed',offen.flagge<0);$('#marken').replaceChildren(...markenknoepfe(offen,bewertung))}
 const flagge=n=>{offen.flagge=offen.flagge===n?0:n;geaendert(offen);bewertung()};$('#gut').onclick=()=>flagge(1);$('#schlecht').onclick=()=>flagge(-1);
 // Zuschnitt, Masken, Retusche und Ebenen gehören zum einzelnen Foto und werden nicht mitkopiert
-const OHNE=['crop','form','objektiv','motiv','alter',...WIRKUNG,'masken','entfernt','flecken','ebenen','smart'];
+const OHNE=['crop','form','objektiv','motiv','alter',...WIRKUNG,'masken','entfernt','flecken','ebenen','smart','klar'];
 function fuegeEin(f,q=ablage.s,raw=ablage.raw){const s={...kopie(q)};for(const k of OHNE) s[k]=f.settings[k];if(f.raw!==raw){s.Temperature=s.Tint=null;s.IncrementalTemperature=s.IncrementalTint=0}if(offen===f) labor.ersetze(s);else{f.settings=s;geaendert(f)}}
 const kopiere=()=>{ablage={s:kopie(offen.settings),raw:offen.raw};melde('Einstellungen kopiert.')},einfuegen=()=>ablage?fuegeEin(offen):melde('Noch nichts kopiert.');$('#kopieren').onclick=kopiere;$('#einfuegen').onclick=einfuegen;
 $('#exportknopf').onclick=()=>exportDialog([offen]);
@@ -348,8 +348,8 @@ async function ausentwickelt(f,max,leer,inPsd){
   // in Kacheln rechnen, das schont den Speicher auf dem iPad
   const K=2048,male=(frei,ziel=x)=>{for(let b=0;b<H;b+=K)for(let a=0;a<B;a+=K){const k=Math.min(K,B-a),h=Math.min(K,H-b);w.zeichne(S,{breite:k,hoehe:h,dreh:f.drehung,frei,sicht:{x:a/B,y:b/H,w:k/B,h:h/H}});ziel.drawImage(w.c,a,b)}};
   male(0);let fr=null;if(brauchtFrei(S)){fr=el('canvas',{width:B,height:H});male(1,fr.getContext('2d'))}
-  if(inPsd){const P=new Schreiber(B,H),nimm=o=>P.dazu(o),A=await Angaben.neu(S,ebenen,id=>sp.hole('ebenen',id),psdBahnen).catch(e=>{console.warn(e);melde('Ohne Internet beim ersten Mal: Texte, Effekte und Smart Objects gehen als Bilder mit.',6000);return null});await nimm({name:'Foto',c});if(hatHinter(S)){await zerlege(x,S,ebenen,B,H,'hinten',nimm,A,fr);const m=el('canvas',{width:B,height:H});male(1,m.getContext('2d'));await nimm({name:'Motiv',c:m});x.drawImage(m,0,0);m.width=m.height=1}
-    w.lade(el('canvas',{width:2,height:2}));await zerlege(x,S,ebenen,B,H,'vorn',nimm,A);return P.fertig(c,ohne(f.name)+'-Ebenen.psd',{anhang:A?[...A.anhang(),...await A.filterblock()]:[]})}
+  if(inPsd){const P=new Schreiber(B,H),nimm=o=>P.dazu(o),A=await Angaben.neu(S,ebenen,id=>sp.hole('ebenen',id),psdBahnen).catch(e=>{console.warn(e);melde('Ohne Internet beim ersten Mal: Texte, Effekte und Smart Objects gehen als Bilder mit.',6000);return null}),klar=S.klar&&!hatHinter(S);if(klar){S={...S,klar:false};x.clearRect(0,0,B,H)}else await nimm({name:'Foto',c});if(hatHinter(S)){await zerlege(x,S,ebenen,B,H,'hinten',nimm,A,fr);const m=el('canvas',{width:B,height:H});male(1,m.getContext('2d'));await nimm({name:'Motiv',c:m});x.drawImage(m,0,0);m.width=m.height=1}
+    w.lade(el('canvas',{width:2,height:2}));await zerlege(x,S,ebenen,B,H,'vorn',nimm,A);if(klar){x.globalCompositeOperation='destination-over';x.fillStyle='#fff';x.fillRect(0,0,B,H)}return P.fertig(c,ohne(f.name)+'-Ebenen.psd',{anhang:A?[...A.anhang(),...await A.filterblock()]:[]})}
   if(hatHinter(S)){legeEbenen(x,S,ebenen,B,H,'hinten',fr);male(1)}
   let motiv;if(brauchtMotiv(S)){motiv=el('canvas',{width:B,height:H});male(1,motiv.getContext('2d'))}
   w.lade(el('canvas',{width:2,height:2}));legeEbenen(x,S,ebenen,B,H,'vorn');return {c:fertige(c,S,{leer,bilder:ebenen,motiv}),i};
@@ -591,7 +591,7 @@ function ausEcken(q,W,H){
   const X=P.map(p=>p[0]),Y=P.map(p=>p[1]),x0=Math.min(...X),x1=Math.max(...X),y0=Math.min(...Y),y1=Math.max(...Y);return {x:(x0+x1)/2/W,y:(y0+y1)/2/H,gr:(x1-x0)/W,hv:(y1-y0)/(x1-x0),w:0,ecken:P.map(p=>[(p[0]-x0)/(x1-x0),(p[1]-y0)/(y1-y0)])};
 }
 async function psdOeffnen(f){
-  if(psdOeffnen.an) return;if(!da(f)) return melde('Bitte zuerst den Ordner mit den Originalen verbinden.');psdOeffnen.an=true;const ids=[];let fertig=false;
+  if(psdOeffnen.an) return;if(!da(f)) return melde('Bitte zuerst den Ordner mit den Originalen verbinden.');psdOeffnen.an=true;const ids=[];let fertig=false,unten=false;
   try{
     melde('Öffnet die Ebenen …',600000);const smart={},grenze=matchMedia('(pointer:coarse)').matches?7e7:28e7,nicht=new Set(),lege=async(a,v)=>{const id=v+Date.now().toString(36)+Math.random().toString(36).slice(2,7);if(!await werkstatt.platz(a.byteLength)) throw new Error('Zu wenig Speicherplatz.');await sp.setze('ebenen',id,a);ids.push(id);return id};let c;
     // Inhalt eines Smart Objects: Bilddatei oder wieder eine Photoshop-Datei. Klappt das nicht, bleibt das fertige Bild aus der Datei
@@ -604,7 +604,7 @@ async function psdOeffnen(f){
       if(m.kopf){K=m.kopf;if(!tief){c=el('canvas',{width:K.W,height:K.H});x=c.getContext('2d');if(!x) throw new Error('zu groß für dieses Gerät');x.fillStyle='#fff';x.fillRect(0,0,K.W,K.H)}return}
       if(m.muster){for(const q of m.muster) M.set(q.id,q);return}
       if(!tief) melde(`Öffnet Ebene ${Math.min(++n,K.zahl)} von ${K.zahl} …`,600000);const o=m.ebene;if(!o) return;
-      if(o.grund&&!tief){const b=await createImageBitmap(new Blob([o.bild]));x.drawImage(b,o.l,o.t,o.b,o.h);b.close();return}
+      if(o.grund&&!tief){unten=true;const b=await createImageBitmap(new Blob([o.bild]));x.drawImage(b,o.l,o.t,o.b,o.h);b.close();return}
       const {bild,maske,gruppe,schnitt,aus,grund,smart:q,l:_l,t:_t,b:_b,h:_h,...e}=o;let S=null;if(q&&!maske) try{S=await inhaltVon(q,tief)}catch(x){console.warn(q.name,x)}
       if(S&&q.filter?.maske?.png) q.filter.maske={bild:await lege(q.filter.maske.png,'f')};if(S) Object.assign(e,{smart:q.id,w:0},ausEcken(q.ecken,K.W,K.H),q.netz?{netz:q.netz}:{},q.filter?{filter:q.filter}:{});else if(bild) e.id=await lege(bild,'p');
       await fxMuster(e,M,K.W/K.z,e.name);if(e.muster){const q=await nimmMuster(e.muster,M,K.W/K.z);if(!q){nicht.add(`Muster („${e.name}“)`);return}e.muster=q}
@@ -613,7 +613,7 @@ async function psdOeffnen(f){
       for(const g of r.gruppen){await fxMuster(g,M,K.W/K.z,g.name);const l=E.findLastIndex(e=>e.in==='g'+g.i);if(l>=0) E.splice(l+1,0,{art:'gruppe',id:'g'+g.i,name:g.name,deck:g.deck,...(g.misch?{misch:g.misch}:{}),...(g.fx?{fx:g.fx}:{}),...(g.aus?{aus:true}:{})})}r.nicht.forEach(t=>nicht.add(t));return {E,K}};
     const {E,K}=await lies(await datei(f),0),r={nicht:[...nicht]};
     const j=await new Promise(k=>c.toBlob(k,'image/jpeg',.97));c.width=c.height=1;if(!j) throw new Error('zu groß für dieses Gerät');
-    const neuF=await neuAblegen(ohne(f.name)+'-Ebenen.jpg',new Blob([j],{type:'image/jpeg'}),'Photoshop',false,true,{ebenen:E,...(Object.keys(smart).length?{smart}:{})});fertig=true;zeige();await oeffne(neuF);labor.reiter='ebenen';labor.panel();
+    const neuF=await neuAblegen(ohne(f.name)+'-Ebenen.jpg',new Blob([j],{type:'image/jpeg'}),'Photoshop',false,true,{ebenen:E,...(!unten&&E.some(e=>e.art==='farbe'||e.misch)?{klar:true}:{}),...(Object.keys(smart).length?{smart}:{})});fertig=true;zeige();await oeffne(neuF);labor.reiter='ebenen';labor.panel();
     const l=E.filter(e=>e.art!=='gruppe').length,t=`${l===1?'Eine Ebene ist':l+' Ebenen sind'} offen, zu finden im Ordner „Photoshop“.`;melde(t,5000);
     if(r.nicht.length||K.z<1) dialog('Ebenen geöffnet',d=>d.append(el('p',{textContent:t}),...(K.z<1?[el('p',{textContent:`Die Datei ist sehr groß, deshalb sind die Ebenen auf ${Math.round(K.z*100)} % verkleinert. Die Photoshop-Datei bleibt, wie sie ist.`})]:[]),...(r.nicht.length?[el('p',{textContent:'Das kann die App nicht oder nicht genau übernehmen:'}),el('ul',{},...r.nicht.slice(0,20).map(t=>el('li',{textContent:t})))]:[])));
   }catch(e){fehler('Die Ebenen lassen sich nicht öffnen.',e)}finally{psdOeffnen.an=false;if(!fertig&&ids.length) sp.wegViele('ebenen',ids).catch(()=>{})}

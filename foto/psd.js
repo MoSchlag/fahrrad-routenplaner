@@ -24,6 +24,10 @@ function profil(){
   let o=128+4+T.length*12;const tab=[u32(T.length)],dat=[],wo=new Map();for(const [s,d] of T){if(!wo.has(d)){const p=new Uint8Array(Math.ceil(d.length/4)*4);p.set(d);wo.set(d,o);dat.push(p);o+=p.length}tab.push(asc(s),u32(wo.get(d),d.length))}
   const kopf=fuege([u32(o,0,0x02100000),asc('mntrRGB XYZ '),u16(2027,1,1,0,0,0),asc('acsp'),new Uint8Array(28),u32(s15(.9642),s15(1),s15(.8249)),new Uint8Array(48)]);return fuege([kopf,...tab,...dat]);
 }
+// Treppenkurve der Tontrennung: Zahl der Stufen, sonst 0
+function treppe(K){const p=K.rgb,n=p.length/2;if(n<2||n%1||!['r','g','b'].every(k=>K[k].length===2&&K[k][0].join()==='0,0'&&K[k][1].join()==='255,255')) return 0;for(let i=0;i<n;i++){const y=Math.round(i/(n-1)*255);if(p[i*2][1]!==y||p[i*2+1][1]!==y||Math.abs(p[i*2][0]-i*256/n)>1) return 0}return n}
+// Photoshop erlaubt je Kurve 19 Punkte; sind es mehr, gleichmäßig auswählen und Anfang und Ende behalten
+const hoechstens=(p,n)=>p.length<=n?p:Array.from({length:n},(_,i)=>p[Math.round(i*(p.length-1)/(n-1))]);
 export class Schreiber{
   constructor(B,H){this.B=B;this.H=H;this.satz=[];this.daten=[]}
   // o: {name,c,deck,misch,aus,schnitt,maske,teiler,kurven}; c und maske sind Leinwände in voller Bildgröße, von unten nach oben
@@ -34,12 +38,13 @@ export class Schreiber{
     else for(const id of [-1,0,1,2]) K.push([id,[u16(0)]]);
     let m=u32(0);if(o.maske){const d=o.maske.getContext('2d').getImageData(0,0,B,H).data;K.push([-2,[u16(1),...packe(d,B,0,0,B,H,3)]]);m=fuege([u32(20,0,0,H,B),new Uint8Array([0,o.maskeAus?2:0,0,0])])}
     const block=(k,d)=>{const q=new Uint8Array(Math.ceil(d.length/4)*4);q.set(d);return fuege([asc('8BIM'+k),u32(q.length),q])},name=(o.name||'Ebene').slice(0,120),kurz=asc(name.replace(/[^\x20-\x7e]/g,'_').slice(0,60)),pas=new Uint8Array(Math.ceil((kurz.length+1)/4)*4);pas[0]=kurz.length;pas.set(kurz,1);
-    const misch=KENN[o.misch||'source-over']||'norm',extra=[m,u32(0),pas,block('luni',fuege([u32(name.length),u16(...[...Array(name.length).keys()].map(i=>name.charCodeAt(i)))]))];
+    const misch=KENN[o.misch||'source-over']||'norm',extra=[m,...(o.wenn?[u32(40),new Uint8Array(o.wenn),new Uint8Array([0,0,255,255,0,0,255,255])]:[u32(0)]),pas,block('luni',fuege([u32(name.length),u16(...[...Array(name.length).keys()].map(i=>name.charCodeAt(i)))]))];
     if(o.teiler) extra.push(block('lsct',o.teiler===3?u32(3):fuege([u32(o.teiler),asc('8BIM'+(o.misch?KENN[o.misch]||'norm':'pass'))])));
     if(o.form){const n=(k,t,...d)=>fuege([u32(0),asc(k+t),...d]),leer=fuege([u32(1),u16(0)]),f64=v=>{const a=new Uint8Array(8);new DataView(a.buffer).setFloat64(0,v);return a},c=[1,3,5].map(i=>parseInt(o.form.farbe.slice(i,i+2),16)),fest=v=>Math.round(v*16777216);
       extra.push(block('SoCo',fuege([u32(16),leer,u32(0),asc('null'),u32(1),n('Clr ','Objc',leer,u32(0),asc('RGBC'),u32(3),n('Rd  ','doub',f64(c[0])),n('Grn ','doub',f64(c[1])),n('Bl  ','doub',f64(c[2])))])));
       const satz=(t,...d)=>{const a=new Uint8Array(26);a.set(fuege([u16(t),...d]));return a};extra.push(block('vmsk',fuege([u32(3,0),satz(6),satz(8),...o.form.teile.flatMap(({zu,k},i)=>[satz(zu?0:3,u16(k.length,i?0:1,o.form.voll?2:1)),...k.map(q=>satz(zu?2:5,u32(...[q[1],q[0],q[3],q[2],q[5],q[4]].map(fest))))])])))}
-    if(o.kurven){const L=['rgb','r','g','b'].map(k=>o.kurven[k].slice(0,19)),P=p=>fuege([u16(p.length),...p.map(([x,y])=>u16(Math.round(y),Math.round(x)))]);extra.push(block('curv',fuege([new Uint8Array(1),u16(1),u32(15),...L.map(P),asc('Crv '),u16(4),u32(4),...L.map((p,i)=>fuege([u16(i),P(p)]))])))}
+    const tr=o.kurven&&treppe(o.kurven);if(tr) extra.push(block('post',u16(tr,0)));
+    else if(o.kurven){const L=['rgb','r','g','b'].map(k=>hoechstens(o.kurven[k],19)),P=p=>fuege([u16(p.length),...p.map(([x,y])=>u16(Math.round(y),Math.round(x)))]);extra.push(block('curv',fuege([new Uint8Array(1),u16(1),u32(15),...L.map(P),asc('Crv '),u16(4),u32(4),...L.map((p,i)=>fuege([u16(i),P(p)]))])))}
     for(const [k,d] of o.bloecke||[]) extra.push(block(k,d));
     const x=fuege(extra);this.satz.push(fuege([u32(t,l,b,r),u16(K.length),...K.map(([id,d])=>fuege([u16(id),u32(d.reduce((s,a)=>s+a.length,0))])),asc('8BIM'+(o.teiler&&o.teiler!==3&&!o.misch?'pass':misch)),new Uint8Array([Math.round((o.deck??1)*255),o.schnitt?1:0,(o.aus?2:0)|8,0]),u32(x.length),x]));
     this.daten.push(...K.flatMap(k=>k[1]));

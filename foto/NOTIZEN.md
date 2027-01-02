@@ -72,8 +72,10 @@ Diese Datei hält fest, was besprochen und gebaut wurde. Sie ist öffentlich, de
 - Geprüft an 108 Testdateien von ag-psd (MIT, viele davon aus echtem Photoshop, auch 16 und 32 Bit, CMYK, PSB), Ebenen gegen das Gesamtbild. Bei Änderungen am Einlesen wieder so prüfen, das hat viele stille Fehler gezeigt.
 - Mischmodi, die der Browser nicht kennt (`MISCHEN_MEHR`), rechnet `mische` in `filter.js`. Gruppen können einen eigenen Mischmodus haben.
 - Hat eine Ebene einen Mischmodus und innere Effekte, verrechnet Photoshop jeden Effekt einzeln mit dem Hintergrund (`innen` in `wende`), außer bei „Interne Effekte als Gruppe“ (`fxgruppe`). Mehrere Konturen stehen in `kontur.mehr`, die obere spart die unteren aus.
-- Formen mit Schneiden oder Abziehen werden zur Farbfläche mit Maske, Smart Objects mit geteiltem Verkrümmungsnetz bleiben ein Bild. „Mischen, wenn“ fehlt, die App sagt es.
-- Durchsichtiger Hintergrund wird weiß. Einstellungsebenen wirken dann auch auf dieses Weiß, anders als in Photoshop.
+- Formen mit Schneiden oder Abziehen werden zur Farbfläche mit Maske, Smart Objects mit geteiltem Verkrümmungsnetz bleiben ein Bild.
+- „Mischen, wenn“ (`wenn`, 32 Werte wie in der Datei) geht in beide Richtungen, bei RGB. Einen Regler dafür gibt es nicht.
+- Muster aus Photoshop beginnen am Bezugspunkt der Ebene (`fxrp`), nicht an ihrer Ecke.
+- Durchsichtiger Hintergrund wird weiß. `klar` in den Einstellungen sagt, dass dieses Weiß nicht zum Bild gehört: Einstellungsebenen und Mischmodi wirken dann nur auf die Ebenen, und beim Speichern für Photoshop fehlt die Fotoebene.
 
 ## Formen, Verformen, Smart Objects (`formen.js`, `ebenen.js`)
 - Gewünscht: Smart Objects, Formen und freies Verformen wie in Photoshop.
