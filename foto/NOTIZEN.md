@@ -93,7 +93,6 @@ Diese Datei hält fest, was besprochen und gebaut wurde. Sie ist öffentlich, de
 ## Photoshop-Dateien mit Ebenen (`psd.js`, `psdlesen.js`)
 - Gewünscht: PSD mit ihren Ebenen öffnen. Zu finden unter „Ebenen“, wenn eine PSD oder PSB offen ist. Es entsteht ein neues Foto im Ordner „Photoshop“: Die unterste deckende Ebene wird das Foto (sonst Weiß), der Rest liegt als Ebenen darüber. Die Datei selbst bleibt unverändert.
 - Übernommen werden Bildebenen, Masken (auch Vektormasken und die von Gruppen), Gruppen, Schnittmasken, Deckkraft, Mischmodi, Farbflächen, Kurven, Tonwertkorrektur und Umkehren. Helligkeit/Kontrast, Farbton/Sättigung und Schwarzweiß nur ungefähr. Was fehlt, sagt die App nach dem Öffnen. Texte siehe unten.
-- Verschachtelte Gruppen werden zu einer Ebene von Gruppen zusammengefasst.
 - Auf iPad und iPhone werden sehr große Dateien verkleinert (zusammen höchstens 70 Millionen Bildpunkte), sonst reicht der Speicher nicht.
 - Export „Photoshop-Datei mit Ebenen“: Einstellungen gehen als fertig gerechnetes Bild mit, nur reine Kurven bleiben einstellbar. Ohne Rahmen, Effekte und Wasserzeichen.
 - Geprüft an 108 Testdateien von ag-psd (MIT, viele davon aus echtem Photoshop, auch 16 und 32 Bit, CMYK, PSB), Ebenen gegen das Gesamtbild. Bei Änderungen am Einlesen wieder so prüfen, das hat viele stille Fehler gezeigt.
