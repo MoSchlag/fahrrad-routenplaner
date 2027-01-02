@@ -25,6 +25,7 @@ export const neu=()=>({...ZAHLEN,Temperature:null,Tint:null,ConvertToGrayscale:f
   kurven:{rgb:LINEAR(),r:LINEAR(),g:LINEAR(),b:LINEAR()},crop:null,form:null,motiv:null,rahmen:null,alter:null,...Object.fromEntries(WIRKUNG.map(k=>[k,null])),masken:[],entfernt:[],flecken:[],ebenen:[],smart:null});
 export const MASKENREGLER={Exposure2012:4,Contrast2012:100,Highlights2012:100,Shadows2012:100,Temperature:100,Tint:100,Saturation:100,Texture:100,Clarity2012:100,Dehaze:100};
 
+export const MAXSTELLEN=48; // Retuschestellen je Foto, siehe Shader in entwickeln.js
 const zahl=v=>{const n=parseFloat(v);return Number.isFinite(n)?n:null};
 // Ein Wert kann als Attribut oder als eigenes Element geschrieben sein.
 function wert(d,ns,name){
@@ -72,7 +73,7 @@ export function lies(text){
   if(eigen){s.flecken=eigen.flecken||[];s.entfernt=eigen.entfernt||[];s.ebenen=eigen.ebenen||[];s.form=eigen.form||null;s.motiv=eigen.motiv||null;s.rahmen=eigen.rahmen||null;for(const k of ['alter',...WIRKUNG]) s[k]=eigen[k]||null;hat=true}
   if(eigen?.masken) s.masken=eigen.masken; else masken(knoten,s,fehlt);
   if(s.masken.length) hat=true;
-  if(!eigen&&eintraege(knoten(CRS,'RetouchAreas')).length) fehlt.push('Bereichsreparatur');
+  if(!eigen){retusche(knoten,s,fehlt);if(s.flecken.length) hat=true}
   const profil=hole(CRS,'LensProfileEnable'); if(profil==='1') fehlt.push('Objektivprofil');
   if(['PerspectiveUpright','PerspectiveVertical','PerspectiveHorizontal','PerspectiveRotate'].some(k=>zahl(hole(CRS,k)))) fehlt.push('Perspektivkorrektur');
   const look=knoten(CRS,'Look'); if(look){const li=kind(look,RDF,'Description')||look;const n=wert(li,CRS,'Name'); if(n&&!/^Adobe /.test(n)) fehlt.push('Profil „'+n+'“')}
@@ -85,30 +86,48 @@ export function lies(text){
   return schon?{...aus,settings:neu(),hat:false,fehlt:[],schon}:aus;
 }
 
-// Lineare und radiale Masken aus Lightroom übernehmen; Pinsel- und KI-Masken werden als fehlend gemeldet.
+// Masken aus Lightroom übernehmen, auch gemalte und zusammengesetzte; KI-Masken werden als fehlend gemeldet.
 function masken(knoten,s,fehlt){
   const melde=t=>{if(!fehlt.includes(t)) fehlt.push(t)};
   const gruppen=[];
   for(const n of ['MaskGroupBasedCorrections','GradientBasedCorrections','CircularGradientBasedCorrections']){
     gruppen.push(...eintraege(knoten(CRS,n)).map(inhalt)); if(gruppen.length&&n==='MaskGroupBasedCorrections') break;
   }
-  if(eintraege(knoten(CRS,'PaintBasedCorrections')).length) melde('Pinselmasken');
+  if(!eintraege(knoten(CRS,'MaskGroupBasedCorrections')).length) gruppen.push(...eintraege(knoten(CRS,'PaintBasedCorrections')).map(inhalt));
   for(const g of gruppen){
     if(/^false$/i.test(wert(g,CRS,'CorrectionActive')||'')) continue;
-    const teile=eintraege(kind(g,CRS,'CorrectionMasks')).map(inhalt), menge=zahl(wert(g,CRS,'CorrectionAmount'))??1;
-    const werte={}; for(const k in MASKENREGLER){const v=zahl(wert(g,CRS,'Local'+k)); if(v) werte[k]=v*MASKENREGLER[k]*menge}
+    const menge=zahl(wert(g,CRS,'CorrectionAmount'))??1,werte={};for(const k in MASKENREGLER){const v=zahl(wert(g,CRS,'Local'+k));if(v) werte[k]=v*MASKENREGLER[k]*menge}
     if(!Object.keys(werte).length) continue;
-    if(teile.length!==1){melde('zusammengesetzte Masken');continue}
-    const m=teile[0], was=wert(m,CRS,'What'), z=k=>zahl(wert(m,CRS,k))??0, name=wert(g,CRS,'CorrectionName')||'';
-    const inv=/^true$/i.test(wert(m,CRS,'MaskInverted')||'');
-    if(was==='Mask/Gradient') s.masken.push({art:'linear',name:name||'Verlauf',um:inv,x0:z('ZeroX'),y0:z('ZeroY'),x1:z('FullX'),y1:z('FullY'),werte});
-    else if(was==='Mask/CircularGradient'){
-      // Flipped=true bedeutet: Wirkung innen
-      const innen=/^true$/i.test(wert(m,CRS,'Flipped')||'');
-      s.masken.push({art:'radial',name:name||'Ellipse',um:inv!==!innen,x:(z('Left')+z('Right'))/2,y:(z('Top')+z('Bottom'))/2,
-        rx:Math.abs(z('Right')-z('Left'))/2,ry:Math.abs(z('Bottom')-z('Top'))/2,w:z('Angle'),weich:z('Feather')/100||.5,werte});
-    } else melde(/Image/.test(was||'')?'KI-Masken':was==='Mask/Paint'||/Brush/.test(was||'')?'Pinselmasken':'einzelne Masken');
+    const teile=[];let fehler='';for(const m of eintraege(kind(g,CRS,'CorrectionMasks')).map(inhalt)){const t=maskenteil(m);if(typeof t==='string') fehler=t;else if(t) teile.push(t)}
+    // fehlt ein Teil, wäre die Fläche falsch; dann lieber die ganze Maske weglassen und es sagen
+    if(fehler){melde(fehler);continue}if(!teile.length) continue;const name=wert(g,CRS,'CorrectionName')||'',{modus,...eins}=teile[0];
+    s.masken.push(teile.length===1?{...eins,name:name||eins.name,werte}:{art:'gruppe',name:name||'Zusammengesetzt',teile,werte});
   }
+}
+// Pinseltupfer: „d x y“ setzt einen Punkt, „r“ ändert den Radius
+function tupfer(m,weg){
+  const r0=zahl(wert(m,CRS,'Radius'))||.02,weich=Math.max(0,Math.min(1,1-(zahl(wert(m,CRS,'CenterWeight'))??0))),L=[];let r=r0,z=null;
+  for(const l of eintraege(kind(m,CRS,'Dabs'))){const [k,a,b]=l.textContent.trim().split(/\s+/),x=parseFloat(a),y=parseFloat(b);if(k==='r'&&x>0){r=x;z=null}else if(k==='d'&&Number.isFinite(y)){const v=z?.p.at(-1);if(!z||Math.hypot(v[0]-x,v[1]-y)>r*3.2) L.push(z={r,lang:true,weich,weg,p:[]});z.p.push([x,y])}}
+  return L;
+}
+function maskenteil(m){ // ein Baustein einer Maske; Text = was fehlt
+  const was=wert(m,CRS,'What')||'',z=k=>zahl(wert(m,CRS,k))??0,inv=/^true$/i.test(wert(m,CRS,'MaskInverted')||''),modus=z('MaskBlendMode')===1?'schnitt':'dazu',name=wert(m,CRS,'MaskName')||'';if(/^false$/i.test(wert(m,CRS,'MaskActive')||'')) return null;
+  if(was==='Mask/Gradient') return {art:'linear',name:name||'Verlauf',um:inv,x0:z('ZeroX'),y0:z('ZeroY'),x1:z('FullX'),y1:z('FullY'),modus};
+  // Flipped=true bedeutet: Wirkung innen
+  if(was==='Mask/CircularGradient') return {art:'radial',name:name||'Ellipse',um:inv!==!/^true$/i.test(wert(m,CRS,'Flipped')||''),x:(z('Left')+z('Right'))/2,y:(z('Top')+z('Bottom'))/2,rx:Math.abs(z('Right')-z('Left'))/2,ry:Math.abs(z('Bottom')-z('Top'))/2,w:z('Angle'),weich:z('Feather')/100||.5,modus};
+  if(was==='Mask/Paint'){const v=zahl(wert(m,CRS,'MaskValue')),l=tupfer(m,v!==null&&v<=0);return l.length?{art:'pinsel',name:name||'Pinsel',um:inv,striche:l,modus}:null}
+  const innen=eintraege(kind(m,CRS,'Masks')).map(inhalt);if(innen.length){const t=innen.map(maskenteil),f=t.find(x=>typeof x==='string');if(f) return f;const l=t.filter(Boolean);return l.length?{art:'gruppe',name:name||'Zusammengesetzt',um:inv,teile:l,modus}:null}
+  return /Image/.test(was)?'KI-Masken':'einzelne Masken';
+}
+// Bereichsreparatur: Kreise direkt, gepinselte Stellen als Reihe von Kreisen
+function retusche(knoten,s,fehlt){
+  const melde=t=>{if(!fehlt.includes(t)) fehlt.push(t)},rund=v=>+v.toFixed(5),F=[],dazu=(x,y,r,qx,qy,o)=>F.push({x:rund(x),y:rund(y),r:rund(r),qx:rund(qx),qy:rund(qy),weich:o.weich,deck:o.deck,art:o.art,lang:true});
+  const neu=eintraege(knoten(CRS,'RetouchAreas')).map(inhalt);
+  for(const a of neu){const art=(wert(a,CRS,'SpotType')||'heal').toLowerCase();if(!/heal|clone/.test(art)){melde('Entfernen mit KI');continue}const qx=zahl(wert(a,CRS,'SourceX')),qy=zahl(wert(a,CRS,'OffsetY')),o={art:/clone/.test(art)?'kopie':'reparatur',deck:zahl(wert(a,CRS,'Opacity'))??1,weich:zahl(wert(a,CRS,'Feather'))??.5};if(qx===null||qy===null){melde('einzelne Reparaturstellen');continue}
+    for(const m of eintraege(kind(a,CRS,'Masks')).map(inhalt)){if(wert(m,CRS,'What')==='Mask/Paint'){const L=tupfer(m,false),p0=L[0]?.p[0];for(const z of L){let v=null;for(const p of z.p) if(!v||Math.hypot(p[0]-v[0],p[1]-v[1])>z.r*.9){dazu(p[0],p[1],z.r,qx+p[0]-p0[0],qy+p[1]-p0[1],o);v=p}}}
+      else{const x=zahl(wert(m,CRS,'X')),y=zahl(wert(m,CRS,'Y')),r=zahl(wert(m,CRS,'SizeX'));x===null||!r?melde('einzelne Reparaturstellen'):dazu(x,y,r,qx,qy,o)}}}
+  if(!neu.length) for(const l of eintraege(knoten(CRS,'RetouchInfo'))){const w=Object.fromEntries(l.textContent.split(',').map(t=>t.split('=').map(x=>x.trim()))),[x,y,r,qx,qy]=['centerX','centerY','radius','sourceX','sourceY'].map(k=>parseFloat(w[k]));if([x,y,r,qx,qy].every(Number.isFinite)) dazu(x,y,r,qx,qy,{art:w.spotType==='clone'?'kopie':'reparatur',deck:1,weich:.5})}
+  if(F.length>MAXSTELLEN) melde(`${F.length-MAXSTELLEN} weitere Reparaturstellen`);s.flecken=F.slice(0,MAXSTELLEN);
 }
 
 const LEER=`<x:xmpmeta xmlns:x="adobe:ns:meta/" x:xmptk="Fotowerkstatt"><rdf:RDF xmlns:rdf="${RDF}"><rdf:Description rdf:about="" xmlns:crs="${CRS}" xmlns:xmp="${XMP}" xmlns:dc="${DC}" xmlns:tiff="${TIFF}"/></rdf:RDF></x:xmpmeta>`;
@@ -141,11 +160,13 @@ export function schreibe(alt,foto,ausgang){
   setze(XMP,'Rating',foto.sterne||0); if(foto.farbe) setze(XMP,'Label',foto.farbe); else weg(XMP,'Label');
   liste(DC,'subject','Bag',foto.woerter||[]);
   if(foto.drehung) setze(TIFF,'Orientation',foto.drehung);
+  // unveränderte Reparaturstellen aus Lightroom stehen dort schon
+  const alteStellen={flecken:[]};retusche((ns,n)=>{for(const x of ds){const k=kind(x,ns,n);if(k) return k}},alteStellen,[]);const gleichF=JSON.stringify(alteStellen.flecken)===JSON.stringify(s.flecken);
   const eigen={masken:s.masken,flecken:s.flecken,ebenen:s.ebenen.filter(e=>e.art!=='bild'),...(s.entfernt?.length?{entfernt:s.entfernt}:{}),...Object.fromEntries(['form','motiv','rahmen','alter',...WIRKUNG].filter(k=>s[k]).map(k=>[k,s[k]]))};
   // unveränderte Lightroom-Masken nicht doppelt ablegen, sonst gingen spätere Änderungen in Lightroom verloren
   const lr={masken:[]};masken((ns,n)=>{for(const x of ds){const k=kind(x,ns,n);if(k) return k}},lr,[]);
   const gleich=JSON.stringify(lr.masken)===JSON.stringify(s.masken);if(gleich) delete eigen.masken;
-  if(!gleich||eigen.flecken.length||eigen.entfernt||eigen.ebenen.length||s.form||s.motiv||s.rahmen||s.alter||WIRKUNG.some(k=>s[k])||steht(FW,'Arbeit')) setze(FW,'Arbeit',JSON.stringify(eigen));
+  if(!gleich||!gleichF||eigen.entfernt||eigen.ebenen.length||s.form||s.motiv||s.rahmen||s.alter||WIRKUNG.some(k=>s[k])||steht(FW,'Arbeit')) setze(FW,'Arbeit',JSON.stringify(eigen));
   const text=new XMLSerializer().serializeToString(doc.documentElement);
   return '<?xpacket begin="\ufeff" id="W5M0MpCehiHzreSzNTczkc9d"?>\n'+text+'\n<?xpacket end="w"?>\n';
 }

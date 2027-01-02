@@ -1,10 +1,10 @@
 // Nicht-destruktive Entwicklung auf der Grafikkarte (WebGL 2).
-import {FARBEN,ZAHLEN,neu} from './xmp.js';
+import {FARBEN,ZAHLEN,neu,MAXSTELLEN} from './xmp.js';
 import {planck} from './datei.js';
 import {entpacke} from './auswahl.js';
 import {form} from './linien.js';
 import {karten as wegkarten,imKleinen} from './entfernen.js';
-export const MAXMASKEN=8, MAXFLECKEN=24;
+export const MAXMASKEN=8, MAXFLECKEN=MAXSTELLEN;
 const VS=`#version 300 es
 in vec2 p;out vec2 v;void main(){v=vec2(p.x,1.-p.y);gl_Position=vec4(p*2.-1.,0,1);}`;
 const FS=`#version 300 es
@@ -16,7 +16,7 @@ uniform vec3 uWB;uniform float uEV,uKon,uLi,uTi,uWe,uSw,uTex,uKla,uDun,uDyn,uSat
 uniform float uSch,uSchR,uRau,uFRau;uniform vec4 uVig;uniform vec2 uKorn;
 uniform bool uSW;uniform vec3 uHSL[8];uniform float uGrau[8];uniform vec3 uTonS,uTonM,uTonL;
 uniform sampler2D uMotiv;uniform float uAlt;uniform vec2 uE1,uE2,uNase;uniform bool uAltMaske;uniform int uFrei;uniform int uMZ;uniform vec3 uMA[8],uMB[8],uMC[8],uMF[8];uniform vec4 uMR[8];uniform bool uMBer;
-uniform sampler2D uWegOrt,uWegTon;uniform vec2 uWegGr;uniform bool uWegAn,uMTex;uniform float uMD[8];uniform int uFZ;uniform vec4 uFl[24],uFq[24];uniform vec3 uFg[24];
+uniform sampler2D uWegOrt,uWegTon;uniform vec2 uWegGr;uniform bool uWegAn,uMTex;uniform float uMD[8];uniform int uFZ;uniform vec4 uFl[48],uFq[48];uniform vec3 uFg[48];
 vec2 fo;float fm;vec3 fg;
 const vec3 L=vec3(.2126,.7152,.0722);
 vec3 hol0(vec2 u){vec3 c=textureLod(uBild,u,uLod).rgb;return uRoh?c*c:c;}
@@ -204,6 +204,8 @@ export class Werkbank{
     w=[w[0]*2**(t*.45),w[1]*2**(-n*.35),w[2]*2**(-t*.45)];const y=w[0]*.2126+w[1]*.7152+w[2]*.0722;return w.map(v=>v/y);
   }
   maskenbild(m){ // Maske als Graustufen in Originallage
+    if(m.art==='gruppe'){ // Bausteine nacheinander verrechnen
+      let a=null;for(const t of m.teile){const b=this.maskenbild(t);if(!a){a=b;continue}for(let i=0;i<a.length;i++) a[i]=t.modus==='schnitt'?a[i]*b[i]/255:Math.max(a[i],b[i])}if(!a){this.maskenbild({art:'alles'});a=new Uint8Array(this.mw*this.mh)}return m.um?a.map(v=>255-v):a}
     const f=1024/Math.max(this.w,this.h),w=this.mw=Math.round(this.w*f),h=this.mh=Math.round(this.h*f),c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d',{willReadFrequently:true});
     x.fillStyle=m.art==='alles'?'#fff':'#000';x.fillRect(0,0,w,h);
     if(m.art==='ki'&&m.ki){const q=entpacke(m.ki),t=document.createElement('canvas');t.width=m.ki.w;t.height=m.ki.h;const I=new ImageData(t.width,t.height);for(let i=0;i<q.length;i++){I.data[i*4]=I.data[i*4+1]=I.data[i*4+2]=q[i];I.data[i*4+3]=255}t.getContext('2d').putImageData(I,0,0);x.imageSmoothingQuality='high';x.drawImage(t,0,0,w,h)}
@@ -211,7 +213,7 @@ export class Werkbank{
     if(m.art==='linear'){x.fillStyle=st(x.createLinearGradient(m.x0*w,m.y0*h,m.x1*w,m.y1*h));x.fillRect(0,0,w,h)}
     else if(m.art==='radial'){x.save();x.translate(m.x*w,m.y*h);x.rotate((m.w||0)*Math.PI/180);x.scale(Math.max(.001,m.rx)*w,Math.max(.001,m.ry)*h);x.fillStyle=st(x.createRadialGradient(0,0,Math.max(0,1-m.weich)*.98,0,0,1),true);x.beginPath();x.arc(0,0,1,0,7);x.fill();x.restore()}
     else for(const z of m.striche||[]){ // Pinsel: weiche Tupfer entlang des Strichs
-      const r=z.r*w,t=document.createElement('canvas');t.width=w;t.height=h;const y=t.getContext('2d');y.lineCap=y.lineJoin='round';y.strokeStyle='#fff';
+      const r=z.r*(z.lang?Math.max(w,h):w),t=document.createElement('canvas');t.width=w;t.height=h;const y=t.getContext('2d');y.lineCap=y.lineJoin='round';y.strokeStyle='#fff';
       // abgestufte Linienbreiten ergeben einen weichen Rand ohne Filter (Safari kennt ctx.filter nicht)
       const stufen=10;y.globalCompositeOperation='lighter';for(let i=0;i<stufen;i++){y.globalAlpha=1/stufen;y.lineWidth=Math.max(1,2*r*(1-(z.weich??.6)*i/stufen));y.beginPath();z.p.forEach((q,k)=>k?y.lineTo(q[0]*w,q[1]*h):y.moveTo(q[0]*w,q[1]*h));if(z.p.length===1) y.lineTo(z.p[0][0]*w+.01,z.p[0][1]*h);y.stroke()}
       if(z.weg){y.globalCompositeOperation='source-in';y.globalAlpha=1;y.fillStyle='#000';y.fillRect(0,0,w,h)}
@@ -251,10 +253,11 @@ export class Werkbank{
     this.tex('uWegTon',7);g.texImage2D(g.TEXTURE_2D,0,g.RGBA16F,K.gw,K.gh,0,g.RGBA,g.FLOAT,K.ton);g.uniform2f(this.u('uWegGr'),K.gw,K.gh);
     if(L.length) this.ausKlein(imKleinen(this.urklein,K));else if(war) this.ausKlein(this.urklein);
   }
+  radius(q){return q.lang?q.r*Math.max(this.w,this.h)/this.w:q.r} // aus Lightroom: Anteil der langen Seite, sonst der Breite
   setzeFlecken(s){
     const g=this.g,f=s.flecken.slice(0,MAXFLECKEN);g.uniform1i(this.u('uFZ'),f.length);if(!f.length) return;
-    g.uniform4fv(this.u('uFl'),f.flatMap(q=>[q.x,q.y,q.r,q.weich??.5]));g.uniform4fv(this.u('uFq'),f.flatMap(q=>[q.qx-q.x,q.qy-q.y,q.deck??1,0]));
-    g.uniform3fv(this.u('uFg'),f.flatMap(q=>{if(q.art==='kopie') return [1,1,1];const a=this.ring(q.x,q.y,q.r*1.15),b=this.ring(q.qx,q.qy,q.r*1.15);return a.map((v,i)=>Math.max(.2,Math.min(5,v/b[i])))}));
+    g.uniform4fv(this.u('uFl'),f.flatMap(q=>[q.x,q.y,this.radius(q),q.weich??.5]));g.uniform4fv(this.u('uFq'),f.flatMap(q=>[q.qx-q.x,q.qy-q.y,q.deck??1,0]));
+    g.uniform3fv(this.u('uFg'),f.flatMap(q=>{if(q.art==='kopie') return [1,1,1];const R=this.radius(q)*1.15,a=this.ring(q.x,q.y,R),b=this.ring(q.qx,q.qy,R);return a.map((v,i)=>Math.max(.2,Math.min(5,v/b[i])))}));
   }
   setzeKurve(s){
     const g=this.g,st=JSON.stringify([s.kurven,...['Shadows','Darks','Lights','Highlights','ShadowSplit','MidtoneSplit','HighlightSplit'].map(k=>s['Parametric'+k])]);if(st===this.kurvenstand) return;this.kurvenstand=st;
