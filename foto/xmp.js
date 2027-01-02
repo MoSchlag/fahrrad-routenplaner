@@ -98,10 +98,11 @@ function masken(knoten,s,fehlt){
     if(/^false$/i.test(wert(g,CRS,'CorrectionActive')||'')) continue;
     const menge=zahl(wert(g,CRS,'CorrectionAmount'))??1,werte={};for(const k in MASKENREGLER){const v=zahl(wert(g,CRS,'Local'+k));if(v) werte[k]=v*MASKENREGLER[k]*menge}
     if(!Object.keys(werte).length) continue;
-    const teile=[];let fehler='';for(const m of eintraege(kind(g,CRS,'CorrectionMasks')).map(inhalt)){const t=maskenteil(m);if(typeof t==='string') fehler=t;else if(t) teile.push(t)}
+    const teile=[],gn=wert(g,CRS,'CorrectionName')||'';let fehler='';for(const m of eintraege(kind(g,CRS,'CorrectionMasks')).map(inhalt)){const t=maskenteil(m,gn);if(typeof t==='string') fehler=t;else if(t) teile.push(t)}
     // fehlt ein Teil, wäre die Fläche falsch; dann lieber die ganze Maske weglassen und es sagen
     if(fehler){melde(fehler);continue}if(!teile.length) continue;const name=wert(g,CRS,'CorrectionName')||'',{modus,...eins}=teile[0];
-    s.masken.push(teile.length===1?{...eins,name:name||eins.name,werte}:{art:'gruppe',name:name||'Zusammengesetzt',teile,werte});
+    const offen=l=>l.some(t=>t.suche||t.teile&&offen(t.teile)),ki=offen(teile);if(ki) melde('KI-Masken (unter „Masken“ neu suchen)');
+    s.masken.push({...(teile.length===1?{...eins,name:name||eins.name}:{art:'gruppe',name:name||'Zusammengesetzt',teile}),werte,...(ki?{aus:true}:{})});
   }
 }
 // Pinseltupfer: „d x y“ setzt einen Punkt, „r“ ändert den Radius
@@ -110,14 +111,16 @@ function tupfer(m,weg){
   for(const l of eintraege(kind(m,CRS,'Dabs'))){const [k,a,b]=l.textContent.trim().split(/\s+/),x=parseFloat(a),y=parseFloat(b);if(k==='r'&&x>0){r=x;z=null}else if(k==='d'&&Number.isFinite(y)){const v=z?.p.at(-1);if(!z||Math.hypot(v[0]-x,v[1]-y)>r*3.2) L.push(z={r,lang:true,weich,weg,p:[]});z.p.push([x,y])}}
   return L;
 }
-function maskenteil(m){ // ein Baustein einer Maske; Text = was fehlt
+function maskenteil(m,gn=''){ // ein Baustein einer Maske; Text = was fehlt
   const was=wert(m,CRS,'What')||'',z=k=>zahl(wert(m,CRS,k))??0,inv=/^true$/i.test(wert(m,CRS,'MaskInverted')||''),modus=z('MaskBlendMode')===1?'schnitt':'dazu',name=wert(m,CRS,'MaskName')||'';if(/^false$/i.test(wert(m,CRS,'MaskActive')||'')) return null;
   if(was==='Mask/Gradient') return {art:'linear',name:name||'Verlauf',um:inv,x0:z('ZeroX'),y0:z('ZeroY'),x1:z('FullX'),y1:z('FullY'),modus};
   // Flipped=true bedeutet: Wirkung innen
   if(was==='Mask/CircularGradient') return {art:'radial',name:name||'Ellipse',um:inv!==!/^true$/i.test(wert(m,CRS,'Flipped')||''),x:(z('Left')+z('Right'))/2,y:(z('Top')+z('Bottom'))/2,rx:Math.abs(z('Right')-z('Left'))/2,ry:Math.abs(z('Bottom')-z('Top'))/2,w:z('Angle'),weich:z('Feather')/100||.5,modus};
   if(was==='Mask/Paint'){const v=zahl(wert(m,CRS,'MaskValue')),l=tupfer(m,v!==null&&v<=0);return l.length?{art:'pinsel',name:name||'Pinsel',um:inv,striche:l,modus}:null}
-  const innen=eintraege(kind(m,CRS,'Masks')).map(inhalt);if(innen.length){const t=innen.map(maskenteil),f=t.find(x=>typeof x==='string');if(f) return f;const l=t.filter(Boolean);return l.length?{art:'gruppe',name:name||'Zusammengesetzt',um:inv,teile:l,modus}:null}
-  return /Image/.test(was)?'KI-Masken':'einzelne Masken';
+  const innen=eintraege(kind(m,CRS,'Masks')).map(inhalt);if(innen.length){const t=innen.map(x=>maskenteil(x,gn)),f=t.find(x=>typeof x==='string');if(f) return f;const l=t.filter(Boolean);return l.length?{art:'gruppe',name:name||'Zusammengesetzt',um:inv,teile:l,modus}:null}
+  if(/Image/.test(was)){ // nur Art und Name stehen in der Datei; die Fläche sucht die App auf Wunsch neu
+    const n=name||gn,suche=/himmel|sky|ciel|cielo/i.test(n)?'himmel':/hintergrund|background|arri[eè]re/i.test(n)?'hintergrund':/motiv|subject|sujet|sogg/i.test(n)?'motiv':null;return suche?{art:'ki',name:name||'KI-Maske',um:inv,suche,modus}:'KI-Masken'}
+  return 'einzelne Masken';
 }
 // Bereichsreparatur: Kreise direkt, gepinselte Stellen als Reihe von Kreisen
 function retusche(knoten,s,fehlt){

@@ -4,10 +4,13 @@ import {$,el} from './werkzeuge.js';
 import * as sp from './speicher.js';
 import {zip,sichere} from './paket.js';
 export const STANDARD='001 Fotowerkstatt';
-export const da=f=>!!(f.file||f.lokal);
+// Virtuelle Kopien haben keine eigene Datei, sie fragen immer ihr Original (kopieVon)
+let original=()=>null;export const setzeOriginale=f=>{original=f};
+export const da=f=>f.kopieVon?!!(o=>o&&!o.kopieVon&&da(o))(original(f.kopieVon)):!!(f.file||f.lokal);
 const zuletzt=new Map(); // die letzten Kopien im Arbeitsspeicher, damit Blättern schnell geht
 export async function datei(f){
   const passend=d=>d.name===f.name?d:new File([d],f.name,{type:d.type,lastModified:d.lastModified});
+  if(f.kopieVon){const o=original(f.kopieVon);if(!o||o.kopieVon) throw new Error('Das Original dieser Kopie ist nicht in der Liste.');return datei(o)}
   if(!f.lokal) return f.file&&passend(f.file);if(zuletzt.has(f.lokal)) return passend(zuletzt.get(f.lokal));
   const o=await sp.hole('original',f.lokal);if(!o){if(f.file) return f.file;throw new Error('Die Kopie in der Werkstatt fehlt.')}
   const d=new File([o.d],f.name,{type:o.typ,lastModified:o.lm});zuletzt.set(f.lokal,d);if(zuletzt.size>3) zuletzt.delete(zuletzt.keys().next().value);return d;

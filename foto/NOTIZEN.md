@@ -106,7 +106,17 @@ Diese Datei hält fest, was besprochen und gebaut wurde. Sie ist öffentlich, de
 ## Selektive Farbkorrektur und Farb-Lookup (`ebenen.js`, `lut.js`)
 - Beides gehört zur Einstellungsebene, in dieser Reihenfolge: Regler, Farbmischung, selektive Farbkorrektur, Kurve, Lookup. Die Stärke regelt die Deckkraft der Ebene.
 - Die selektive Farbkorrektur rechnet wie der gleichnamige Filter von ffmpeg, geprüft mit höchstens einer Stufe Abweichung.
-- Lookups aus .cube und .3dl, auch aus Photoshop-Dateien. Gespeichert als kleines PNG bei den Ebenenbildern, damit Abgleich und Sicherung sie mitnehmen. Nach Photoshop geht eine .cube.
+- Lookups aus .cube, .3dl und Farbprofilen (.icc abstrakt in Lab, Geräteverknüpfung RGB; gegen LittleCMS geprüft, im Mittel unter einer Stufe Abweichung), auch aus Photoshop-Dateien. Gespeichert als kleines PNG bei den Ebenenbildern, damit Abgleich und Sicherung sie mitnehmen. Nach Photoshop geht eine .cube.
+
+## Filter (`filter.js`)
+- Weich, scharf, Bewegung, Mosaik, Rauschen als `e.filter` an jeder Ebene, Längen als Anteil der Bildbreite. An einer Einstellungsebene wirken sie auf alles darunter.
+- „Hintergrund unscharf“ ist eine Einstellungsebene hinter dem Motiv. Das freigestellte Motiv wird vor dem Weichzeichnen herausgenommen (`brauchtFrei`), sonst liefe es als Saum in den Hintergrund. Nicht wieder weglassen.
+- Nach Photoshop gehen Ebenen mit Filter als fertiges Bild, Ebeneneffekte bleiben änderbar.
+
+## Virtuelle Kopien (`app.js`)
+- Eigener Eintrag mit `kopieVon` = Schlüssel des Originals, ohne eigene Datei. `da()` und `datei()` in `werkstatt.js` fragen immer das Original.
+- Kopien dürfen nie eine .xmp schreiben (sie gehört dem Original), nicht kopiert oder gesendet werden und zählen nicht bei Belichtungsreihen und großen Fassungen.
+- Aus dem Lightroom-Katalog kommen sie mit eigenen Einstellungen, Sternen und Sammlungen, Schlüssel `|vlr<Nummer>`, damit ein zweites Einlesen nichts verdoppelt. Wer eine löscht, bekommt sie nicht wieder.
 
 ## Aussehen
 - Gewünscht: mittleres Grau statt fast Schwarz, das wirkte zu düster. Die Farben stehen oben in `foto.css` (`--g0` bis `--g3`). Nur die Diashow bleibt schwarz.
@@ -177,7 +187,7 @@ Diese Datei hält fest, was besprochen und gebaut wurde. Sie ist öffentlich, de
 Licht, Präsenz, Kurven, Weißabgleich, Farben (HSL), Schwarzweiß, Color-Grading, Schärfe, Rauschen, Vignette, Körnung, Zuschnitt und Winkel, einfache lineare und radiale Masken, Sterne, Ablehnung, Farbmarkierung, Stichwörter, Drehung.
 
 ## Noch nicht übernommen (die App sagt es beim Foto)
-KI-Masken, Entfernen mit KI, Perspektive, Kameraprofile/Looks, virtuelle Kopien, Smart-Sammlungen. Objektivprofile werden nicht von selbst angewendet, lassen sich aber unter „Details“ nachholen.
+Entfernen mit KI, Perspektive, Kameraprofile/Looks, Smart-Sammlungen. Die Form von KI-Masken steht nicht in der XMP: Himmel, Motiv und Hintergrund merkt die App ausgeschaltet vor (`suche`) und sucht sie auf Knopfdruck neu. Andere KI-Masken (Objekt, Person, Teile davon) fehlen weiter. Objektivprofile werden nicht von selbst angewendet, lassen sich aber unter „Details“ nachholen.
 
 ## Lightroom-Katalog, Pinselmasken, Reparaturstellen (`katalog.js`, `xmp.js`)
 - „Mehr“, „Lightroom-Katalog laden (.lrcat)“: nur lesend, mit SQLite (`vendor/sqljs`) im Worker. Übernommen werden Sammlungen, Sterne, Markierung, Farbe, Stichwörter und Einstellungen für Fotos, die schon in der Liste stehen. Selbst bearbeitete Fotos bekommen nur die Sammlungen.
@@ -199,7 +209,7 @@ KI-Masken, Entfernen mit KI, Perspektive, Kameraprofile/Looks, virtuelle Kopien,
 
 ## Ideen für später
 1. Generatives Füllen mit erfundenem Inhalt bräuchte einen fremden Dienst, an den Fotos gehen. Nicht eingebaut, erst nach ausdrücklicher Entscheidung.
-2. Photoshop: Text auf einer Bahn bearbeitbar schreiben, Lookups aus Farbprofilen, Smartfilter.
+2. Photoshop: Text auf einer Bahn bearbeitbar schreiben, Smartfilter lesen und schreiben.
 Vereinbarte Reihenfolge der Ausbaupakete: Ordnen (fertig), Zeigen (fertig), bessere Masken (fertig), gerade Linien (fertig).
 
 ## Große Ordner (gewünscht: mit 1400 Hochzeitsfotos flott)

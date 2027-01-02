@@ -4,6 +4,7 @@ import {zerlege,ebenenmass,istVoll,umfang} from './ebenen.js';
 import {Schreiber} from './psd.js';
 import {satz,grundlinien,kachel} from './effekte.js';
 import {alsCube} from './lut.js';
+import {hatFilter} from './filter.js';
 import {verzerrt,abbildung,durch} from './formen.js';
 const MISCH={'source-over':'normal','soft-light':'soft light','hard-light':'hard light','color-dodge':'color dodge','color-burn':'color burn',lighter:'linear dodge'};
 const rgb=f=>({r:parseInt(f.slice(1,3),16),g:parseInt(f.slice(3,5),16),b:parseInt(f.slice(5,7),16)}),px=v=>({units:'Pixels',value:Math.max(0,+v.toFixed(2))});
@@ -63,7 +64,7 @@ export class Angaben{
     const b=this.bilder.get(q.lut.bild);if(!b) return [];const name=(q.lut.name||'Farb-Lookup').replace(/\.\w+$/,'')+'.cube';return this.hilfsdatei({adjustment:{type:'color lookup',lookupType:'3dlut',name,dither:true,lutFormat:'cube',dataOrder:'rgb',tableOrder:'bgr',lut3DFileData:new TextEncoder().encode(alsCube(b,q.lut.name)),lut3DFileName:name}}).ebene.filter(([k])=>k==='clrL');
   }
   mixer(M){const z=v=>Math.max(-200,Math.min(200,Math.round(v*100))),k=i=>({red:z(M[i*3]),green:z(M[i*3+1]),blue:z(M[i*3+2]),constant:z(M[9+i])});return this.hilfsdatei({adjustment:{type:'channel mixer',monochrome:false,red:k(0),green:k(1),blue:k(2)}}).ebene.filter(([k])=>k==='mixr')}
-  alsSmart(e){return (e.art==='bild'&&!e.rahmen&&(!!e.smart||verzerrt(e))||/^(text|vektor)$/.test(e.art)&&verzerrt(e)&&!nurKrumm(e))&&this.tiefe<4}
+  alsSmart(e){return !hatFilter(e)&&(e.art==='bild'&&!e.rahmen&&(!!e.smart||verzerrt(e))||/^(text|vektor)$/.test(e.art)&&verzerrt(e)&&!nurKrumm(e))&&this.tiefe<4}
   async inhalt(e,x,bb,hh){ // eingebettete Datei: das Originalbild, sonst eine eigene Photoshop-Datei mit den Ebenen des Smart Objects
     const eigen=/^(text|vektor)$/.test(e.art),k=eigen?'t'+JSON.stringify([e.text,e.form,e.teile,e.gr,e.farbe,e.netz,e.verb,e.x,e.y]):e.smart||'b'+e.id;if(this.dateien.has(k)) return this.dateien.get(k);let S=e.smart?this.s.smart?.[e.smart]:null;if(eigen){const [b,h]=ebenenmass(x,e,this.bilder,bb,hh),q={...e,x:.5,y:.5,w:0,gr:e.gr*bb/b,deck:100};for(const k of ['netz','ecken','verb','fx','fuellung','maske','misch','in','schnitt','hinter','aus']) delete q[k];if(q.rand) q.rand*=bb/b;S={name:e.art==='text'?e.text.split('\n')[0].slice(0,40):e.name||'Form',W:Math.round(b),H:Math.round(h),ebenen:[q]}}const nur=S?S.ebenen.length===1&&S.ebenen[0]:e;let d=null,W,H,name=(S?.name||e.name||'Inhalt').replace(/[\\/:]/g,' ');
     const glatt=!S||nur&&nur.art==='bild'&&nur.id&&nur.x===.5&&nur.y===.5&&nur.gr===1&&!nur.w&&(nur.deck??100)===100&&!nur.misch&&!nur.maske&&!nur.rahmen&&!nur.spiegel&&!nur.fx&&!nur.aus&&!verzerrt(nur),b=glatt&&this.bilder.get(nur.id);
@@ -73,6 +74,7 @@ export class Angaben{
   }
   // alle Zusatzblöcke einer Ebene; B,H: Größe der Datei in Pixeln
   async fuer(x,e,B,H){
+    if(hatFilter(e)){const fx=effekte(e,B,this),l=fx?this.hilfsdatei({effects:fx}).ebene.filter(([k])=>k==='lfx2'):[];if((e.fuellung??100)<100) l.push(['iOpa',new Uint8Array([Math.round(e.fuellung*2.55),0,0,0])]);return l} // mit Filter als fertiges Bild
     const q={},U=e.fx?.muster?umfang(x,e,this.bilder,B,H):null,fx=effekte(e,B,this,U?[U.l,U.o]:undefined);if(fx) q.effects=fx;const text_=e.teile&&e.art==='text'||e.ptext?.teile?null:e.art==='text'&&(!verzerrt(e)||nurKrumm(e))&&e.text.trim()?text(x,e,B,H):e.ptext?.anker&&!verzerrt(e)&&!e.spiegel&&!e.rahmen&&!e.maske?textAusBild(x,e,B,H):null;if(text_) q.text=text_;
     else if(this.alsSmart(e)){const D=await this.inhalt(e,x,B,H);if(D){const [b,h]=ebenenmass(x,e,this.bilder,B,H),w=(e.w||0)*Math.PI/180,M=e.ecken&&abbildung(e.ecken),P=(u,v)=>{if(e.spiegel) u=1-u;const [a,c]=M?durch(M,u,v):[u,v],X=(a-.5)*b,Y=(c-.5)*h;return [e.x*B+X*Math.cos(w)-Y*Math.sin(w),e.y*H+X*Math.sin(w)+Y*Math.cos(w)]};
       const N=e.netz&&[...Array(16).keys()].map(i=>{const [u,v]=e.netz[e.spiegel?(i&12)+3-(i&3):i];return {x:(e.spiegel?1-u:u)*D.W,y:v*D.H}}),bounds={top:px(0),left:px(0),bottom:px(D.H),right:px(D.W)};

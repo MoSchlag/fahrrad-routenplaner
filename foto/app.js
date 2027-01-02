@@ -1,11 +1,11 @@
 import {lies,schreibe,neu,ZAHLEN,WIRKUNG} from './xmp.js';
 import {TIF,RAW,istFoto,infos,vorschau,bitmap,ungedreht,rohdaten,exifBlock} from './datei.js';
 import {Werkbank,geometrie,umkehr} from './entwickeln.js';
-import {legeEbenen,hatHinter,zerlege,bilderVon} from './ebenen.js';
+import {legeEbenen,hatHinter,brauchtFrei,zerlege,bilderVon} from './ebenen.js';
 import {Schreiber,ebenenLesen} from './psd.js';
 import {Angaben} from './psdangaben.js';
 import {normiere} from './formen.js';
-import {lies as lutLies,alsBild as lutBild} from './lut.js';
+import {lies as lutLies,ausProfil as lutProfil,alsBild as lutBild} from './lut.js';
 import {finde as findeObjektiv,werte as objektivWerte} from './objektiv.js';
 import {fertige,gesamtfaktor,hatSchluss,brauchtMotiv} from './allerlei.js';
 import {Labor,$,el,kopie} from './werkzeuge.js';
@@ -13,7 +13,7 @@ import {STILE} from './stile.js';
 import {FARBMARKEN,farbmarke,farbwort,leer as leereOrdnung,merge,liste as benannt,drin,neueId,spaeter,stilAus,mitStil} from './ordnung.js';
 import {diashow,stempel as praege,ORTE,WZ,Buch,tauscheImBuch} from './zeigen.js';
 import {paare,gleicheLage} from './gross.js';
-import {Werkstatt,da,datei,STANDARD,sauber,ordnerVon} from './werkstatt.js';
+import {setzeOriginale,Werkstatt,da,datei,STANDARD,sauber,ordnerVon} from './werkstatt.js';
 import {Ansicht} from './ansicht.js';
 import {Serie} from './serie.js';
 import {reihen} from './reihen.js';
@@ -28,8 +28,9 @@ const melde=(t,z=3500)=>{const m=$('#meldung');m.textContent=t;m.classList.add('
 const fehler=(t,e)=>{console.error(t,e);melde(`${t} ${e?.message||''}`.trim(),7000)};
 const veraendert=s=>{const n=neu();return JSON.stringify({...s,masken:s.masken.map(m=>m.werte),ebenen:s.ebenen.length})!==JSON.stringify({...n,ebenen:0})};
 
+setzeOriginale(k=>fotos.get(k));
 // ---- Merken
-const FELDER=['key','name','pfad','groesse','raw','sterne','flagge','farbe','woerter','drehung','settings','zeit','eigen','hat','fehlt','info','datum','gelesen','ausLr','ez','lokal','nas','post'],NURHIER=['lokal','nas','post'];
+const FELDER=['key','name','pfad','groesse','raw','sterne','flagge','farbe','woerter','drehung','settings','zeit','eigen','hat','fehlt','info','datum','gelesen','ausLr','ez','kopieVon','lokal','nas','post'],NURHIER=['lokal','nas','post'];
 const satz=f=>Object.fromEntries(FELDER.map(k=>[k,f[k]]));
 const merke=f=>sp.setze('fotos',f.key,satz(f)).catch(e=>fehler('Speichern klappt nicht.',e));
 // ez: Zeitpunkt der letzten eigenen Bearbeitung, danach richtet sich der Abgleich
@@ -42,7 +43,7 @@ function geaendert(f){f.zeit=Date.now();f.ez=Math.max(f.zeit,stempel(f)+1);f.eig
 // ---- Fotos aufnehmen
 function neuesFoto(name,groesse){const key=name+'|'+groesse,f={key,name,groesse,raw:RAW.test(name),sterne:0,flagge:0,farbe:'',woerter:[],drehung:1,settings:neu(),zeit:0,eigen:false,hat:false,fehlt:[],info:{},datum:'',gelesen:false};fotos.set(key,f);return f}
 const stamm=n=>n.toLowerCase().replace(/\.[^.]+$/,'').replace(/[ -]?\(?\d{1,2}\)?$/,m=>/^[ (-]/.test(m)?'':m)+(n.toLowerCase().match(/\.[^.]+$/)||[''])[0];
-function umbenennen(f,name){const alt=f.key,key=name+'|'+f.groesse;if(fotos.has(key)) return;fotos.delete(alt);f.pfad=(f.pfad||'').replace(/[^/]*$/,name);f.name=name;f.key=key;fotos.set(key,f);f.alt=true;
+function umbenennen(f,name){const alt=f.key,key=name+'|'+f.groesse;if(fotos.has(key)) return;fotos.delete(alt);f.pfad=(f.pfad||'').replace(/[^/]*$/,name);f.name=name;f.key=key;fotos.set(key,f);f.alt=true;for(const k of fotos.values()) if(k.kopieVon===alt){k.kopieVon=key;merke(k)}
   sp.hole('bilder',alt).then(b=>b&&sp.setze('bilder',key,b)).then(()=>sp.weg('bilder',alt)).catch(()=>{});sp.weg('fotos',alt).catch(()=>{});merke(f);const s={};for(const [id,x] of Object.entries(ordnung.sammlungen)) if(x.fotos[alt]>0){x.fotos[key]=spaeter(x.fotos[key]);s[id]=x}if(Object.keys(s).length) ordnungNeu({sammlungen:s})}
 const teil=p=>p.split('/').slice(0,-1).join('/'), ohne=n=>n.replace(/\.[^.]+$/,'');
 function nimm(eintraege){ // {file,pfad,dir}
@@ -52,7 +53,7 @@ function nimm(eintraege){ // {file,pfad,dir}
   let gleichGross=null;
   for(const b of bilder){const key=b.file.name+'|'+b.file.size;let f=fotos.get(key);if(!f&&fotos.has(ersetzt.get(key))) continue; // davon liegt schon die große Fassung vor
     if(!f){ // beim Sichern aufs NAS hat das iPad vielleicht „ 2“ an den Namen gehängt
-      if(!gleichGross){gleichGross=new Map();for(const x of fotos.values()) if(!x.file) gleichGross.set(x.groesse,[...(gleichGross.get(x.groesse)||[]),x])}
+      if(!gleichGross){gleichGross=new Map();for(const x of fotos.values()) if(!x.file&&!x.kopieVon) gleichGross.set(x.groesse,[...(gleichGross.get(x.groesse)||[]),x])}
       f=(gleichGross.get(b.file.size)||[]).find(x=>!x.file&&stamm(x.name)===stamm(b.file.name));if(f) umbenennen(f,b.file.name)}
     if(!f){f=neuesFoto(b.file.name,b.file.size);n++}
     if(entfernt.delete(key)) merkeEntfernt();
@@ -62,7 +63,7 @@ function nimm(eintraege){ // {file,pfad,dir}
   if(xmp.length&&!bilder.length) for(const f of fotos.values()) if(da(f)&&beiwerk(f)) schlange.push(f);
   ordnerliste();zeige();pumpe();const ak=ansicht.aktiv;if(ak&&veraltet(ak)) nachlesen(ak).catch(e=>console.warn(e));navigator.storage?.persist?.();return n;
 }
-function beiwerk(f){const o=teil(f.pfad||f.name)+'/';return xmpDateien.get((o+f.name).toLowerCase())||(f.raw||!paarRaw(f)?xmpDateien.get((o+ohne(f.name)).toLowerCase()):null)}
+function beiwerk(f){if(f.kopieVon) return null;const o=teil(f.pfad||f.name)+'/';return xmpDateien.get((o+f.name).toLowerCase())||(f.raw||!paarRaw(f)?xmpDateien.get((o+ohne(f.name)).toLowerCase()):null)}
 let rawNamen=null;const paarRaw=f=>{rawNamen??=new Set([...fotos.values()].filter(x=>x.raw).map(x=>ohne(x.pfad||x.name).toLowerCase()));return rawNamen.has(ohne(f.pfad||f.name).toLowerCase())};
 // erst sichtbare Fotos, dann der Rest im Hintergrund
 const schlange=[];let laeuft=0,zaehl=0;
@@ -197,7 +198,7 @@ function schlicht(f,q,max){const G=geometrie(null,q.width,q.height,f.drehung),z=
 // Foto mit seinen Einstellungen fertig gerechnet, höchstens max Pixel lang
 async function entwickelt(f,q,max){
   const S=f.settings,ebenen=await ebenenbilder(f);klein??=new Werkbank();klein.lade(q);const G=geometrie(S.crop,q.width,q.height,f.drehung);max/=gesamtfaktor(S,G.w,G.h);const z=Math.min(1,max/Math.max(G.w,G.h)),b=Math.max(1,Math.round(G.w*z)),h=Math.max(1,Math.round(G.h*z));
-  klein.zeichne(f.settings,{breite:b,hoehe:h,dreh:f.drehung});const c=el('canvas',{width:b,height:h}),x=c.getContext('2d');x.drawImage(klein.c,0,0);if(hatHinter(S)){legeEbenen(x,S,ebenen,b,h,'hinten');klein.zeichne(S,{breite:b,hoehe:h,dreh:f.drehung,frei:1});x.drawImage(klein.c,0,0)}legeEbenen(x,S,ebenen,b,h,'vorn');let motiv;if(brauchtMotiv(S)){klein.zeichne(S,{breite:b,hoehe:h,dreh:f.drehung,frei:1});motiv=el('canvas',{width:b,height:h});motiv.getContext('2d').drawImage(klein.c,0,0)}q.close?.();return fertige(c,S,{bilder:ebenen,motiv});
+  klein.zeichne(f.settings,{breite:b,hoehe:h,dreh:f.drehung});const c=el('canvas',{width:b,height:h}),x=c.getContext('2d');x.drawImage(klein.c,0,0);if(hatHinter(S)){let fr=null;if(brauchtFrei(S)){klein.zeichne(S,{breite:b,hoehe:h,dreh:f.drehung,frei:1});fr=el('canvas',{width:b,height:h});fr.getContext('2d').drawImage(klein.c,0,0)}legeEbenen(x,S,ebenen,b,h,'hinten',fr);klein.zeichne(S,{breite:b,hoehe:h,dreh:f.drehung,frei:1});x.drawImage(klein.c,0,0)}legeEbenen(x,S,ebenen,b,h,'vorn');let motiv;if(brauchtMotiv(S)){klein.zeichne(S,{breite:b,hoehe:h,dreh:f.drehung,frei:1});motiv=el('canvas',{width:b,height:h});motiv.getContext('2d').drawImage(klein.c,0,0)}q.close?.();return fertige(c,S,{bilder:ebenen,motiv});
 }
 async function machBildchen(f){
   if(veraltet(f)) await nachlesen(f).catch(e=>console.warn(f.name,e));
@@ -225,14 +226,14 @@ $('#sammel').onclick=e=>{const s=e.target.dataset.s,f=[...auswahl].map(k=>fotos.
   if(s==='farbe') dialog('Farbmarkierung',d=>d.append(stapel(...FARBMARKEN.map(([k,t])=>[t,()=>{for(const x of f){x.farbe=t;geaendert(x)}zeige()}]),['Keine Farbe',()=>{for(const x of f){x.farbe='';geaendert(x)}zeige()}])));
   if(s==='sterne') dialog('Bewerten',d=>d.append(stapel(...[5,4,3,2,1,0].map(n=>[n?'★'.repeat(n):'Keine Sterne',()=>{for(const x of f){x.sterne=n;geaendert(x)}zeige()}]))));
   if(s==='woerter') dialog('Stichwörter hinzufügen',d=>{const i=el('input',{type:'text',className:'voll',placeholder:'Urlaub, Familie, 2024'});d.append(i,stapel(['Hinzufügen',()=>{const w=i.value.split(',').map(t=>t.trim()).filter(Boolean);for(const x of f){x.woerter=[...new Set([...x.woerter,...w])];geaendert(x)}zeige()},'go']))});
-  if(s==='export') exportDialog(f);if(s==='xmp') xmpSichern(f);if(s==='kopieren') werkstatt.menue(f);
+  if(s==='export') exportDialog(f);if(s==='xmp') xmpSichern(f);if(s==='kopieren'){const o=f.filter(x=>!x.kopieVon);o.length?werkstatt.menue(o):melde('Virtuelle Kopien haben keine eigene Datei. Exportiere sie, wenn du sie weitergeben möchtest.',6000)}if(s==='virtuell') virtuelle(f);
   if(s==='raus') dialog('Aus der Liste nehmen?',d=>d.append(el('p',{textContent:`${f.length===1?'Ein Foto verschwindet':f.length+' Fotos verschwinden'} aus dieser App, zusammen mit den hier gemachten Einstellungen.${f.some(x=>!x.lokal)?' Dateien in Ordnern und auf dem NAS bleiben, wo sie sind.':''}`}),f.some(x=>x.lokal)?el('p',{className:'warn',textContent:(n=>n?`Achtung: ${n===1?'Ein Foto liegt':n+' Fotos liegen'} nach Kenntnis der App nur in der Werkstatt. ${n===1?'Es wird':'Sie werden'} dabei gelöscht.`:'Die Kopien in der Werkstatt werden dabei gelöscht.')(f.filter(x=>x.lokal&&!x.nas).length)}):'',stapel(['Aus der Liste nehmen',async()=>{for(const x of f){clearTimeout(x.mz);fotos.delete(x.key);entfernt.set(x.key,Date.now());await sp.weg('fotos',x.key);await sp.weg('bilder',x.key);await sp.weg('bilder','mini|'+x.key);await sp.weg('bilder','roh|'+x.key);if(x.lokal) await sp.weg('original',x.lokal)}merkeEntfernt();setzeWaehlen(false);ordnerliste();zeige()}])))};
 $('#ffarbe').append(el('option',{value:'',textContent:'Alle Farben'}),...FARBMARKEN.map(([k,t])=>el('option',{value:k,textContent:t})));
 for(const q of ['#fsterne','#fstatus','#fordner','#sortieren','#ffarbe']) $(q).onchange=zeige;$('#sortieren').addEventListener('change',()=>sp.setze('sonst','sortieren',$('#sortieren').value).catch(()=>{}));let su;$('#suche').oninput=()=>{clearTimeout(su);su=setTimeout(zeige,200)};
 
 function hinweis(){
   const h0=$('#hinweis'),p=werkstatt.hinweis();h0.children[1].hidden=false;if(p){h0.hidden=false;h0.children[0].textContent=p[0];h0.children[1].hidden=!p[1];h0.children[1].textContent=p[1]||'';h0.children[1].onclick=p[2];return}
-  const gr=!schlange.length&&!laeuft?paare(fotos.values(),grossNein):[];if(gr.length){h0.hidden=false;h0.children[0].textContent=`${gr.length===1?'Ein Foto gibt':gr.length+' Fotos gibt'} es jetzt auch in voller Größe.`;h0.children[1].textContent='Arbeit übernehmen …';h0.children[1].onclick=()=>grossDialog(gr);return}
+  const gr=!schlange.length&&!laeuft?paare([...fotos.values()].filter(f=>!f.kopieVon),grossNein):[];if(gr.length){h0.hidden=false;h0.children[0].textContent=`${gr.length===1?'Ein Foto gibt':gr.length+' Fotos gibt'} es jetzt auch in voller Größe.`;h0.children[1].textContent='Arbeit übernehmen …';h0.children[1].onclick=()=>grossDialog(gr);return}
   const fehlend=[...fotos.values()].filter(f=>!da(f)).length,h=$('#hinweis');h.hidden=!fehlend;if(!fehlend) return;
   const V=verbindung,zahl=fehlend===1?'einem Foto':fehlend+' Fotos',sag=(t,k,f)=>{h.children[0].textContent=t;h.children[1].hidden=!k;h.children[1].textContent=k||'';h.children[1].onclick=f};
   if(V.laeuft) return sag('Verbindet deine Ordner … Blättern kannst du schon.');
@@ -265,6 +266,7 @@ async function zieheUm(l){
   const b=await sp.hole('sonst','buch').catch(()=>null);if(b){tauscheImBuch(b,namen);await sp.setze('sonst','buch',b)}buch?.tausche(namen);
   if(Object.keys(S).length){await sp.setze('sonst','ordnung',ordnung);ordnungNeu({sammlungen:S})}
   for(const [k,g] of l) ersetzt.set(k.key,g.key);await sp.setze('sonst','ersetzt',ersetzt);
+  for(const [k,g] of l) for(const v of fotos.values()) if(v.kopieVon===k.key){v.kopieVon=g.key;await merke(v)}
   for(const [k] of l){clearTimeout(k.mz);fotos.delete(k.key);entfernt.set(k.key,Date.now());auswahl.delete(k.key);await sp.weg('fotos',k.key);await sp.weg('bilder',k.key);await sp.weg('bilder','mini|'+k.key)}
   merkeEntfernt();abgleich.fotos(l.filter(([,g])=>g.eigen).map(([,g])=>paket(g)));ordnerliste();zeige();hinweis();melde(n?`Übernommen: ${n===1?'ein Foto':n+' Fotos'} mit deiner Arbeit, ${l.length} große Fassungen insgesamt.`:`${l.length===1?'Eine große Fassung ist':l.length+' große Fassungen sind'} jetzt in der Liste.`,7000);
 }
@@ -313,6 +315,7 @@ function info(f,{el,knopf,reihe,kopf}){
     el('p',{className:f.fehlt?.length?'warn':'klein',textContent:f.fehlt?.length?`Einstellungen übernommen. Noch nicht möglich und deshalb hier nicht zu sehen: ${f.fehlt.join(', ')}.`:f.ausLr?'Alle gefundenen Einstellungen wurden übernommen.':'In der Datei standen keine Lightroom-Einstellungen.'}),
     f.neuerXmp&&el('p',{className:'warn',textContent:'Lightroom hat dieses Foto später noch einmal geändert. Hier gilt deine Bearbeitung aus dieser App.'}),
     reihe(da(f)&&knopf('Stand aus Lightroom neu laden',async()=>{const b=beiwerk(f),x=(b&&lies(await b.file.text()))||lies((await infos(await datei(f))).xmp||'');if(!x) return melde('Keine Lightroom-Einstellungen gefunden.');f.fehlt=x.fehlt;f.ausLr=x.hat;f.neuerXmp=false;if(x.drehung) f.drehung=x.drehung;labor.ersetze(x.settings);melde('Übernommen.')})||'',knopf('Für Lightroom sichern',()=>xmpSichern([f]))),
+    kopf('Virtuelle Kopie'),el('p',{className:'klein',textContent:f.kopieVon?`Kopie von ${fotos.get(f.kopieVon)?.name||'einem Foto, das nicht mehr in der Liste ist'}. Beide zeigen dieselbe Datei, aber jede hat ihre eigene Bearbeitung.`:'Dasselbe Foto noch einmal mit eigener Bearbeitung, ohne zweite Datei.'}),reihe(knopf('Virtuelle Kopie anlegen',()=>virtuelle([f]))),
     kopf('Vorgaben'),reihe(knopf('Lightroom-Vorgabe laden (.xmp)',async()=>{const d=await waehleDatei('.xmp,.lrtemplate');if(!d) return;const x=lies(await d.text());if(!x) return melde('Das ist keine lesbare Vorgabe (.xmp).');const s=kopie(f.settings),n=neu();for(const k in x.settings) if(!OHNE.includes(k)&&JSON.stringify(x.settings[k])!==JSON.stringify(n[k])) s[k]=x.settings[k];labor.ersetze(s);melde('Vorgabe angewendet.')}),knopf('Alles zurücksetzen',()=>labor.ersetze(neu())))].filter(Boolean);
 }
 
@@ -344,10 +347,10 @@ async function ausentwickelt(f,max,leer,inPsd){
   const G=geometrie(S.crop,w.w,w.h,f.drehung);if(hatSchluss(S)&&!inPsd) max=Math.min(max||Infinity,7000);if(max&&!inPsd) max/=gesamtfaktor(S,G.w,G.h);const z=max?Math.min(1,max/Math.max(G.w,G.h)):1,B=Math.round(G.w*z),H=Math.round(G.h*z),c=el('canvas',{width:B,height:H}),x=c.getContext('2d');if(!x) throw new Error('zu groß für dieses Gerät, bitte kleinere Größe wählen');
   // in Kacheln rechnen, das schont den Speicher auf dem iPad
   const K=2048,male=(frei,ziel=x)=>{for(let b=0;b<H;b+=K)for(let a=0;a<B;a+=K){const k=Math.min(K,B-a),h=Math.min(K,H-b);w.zeichne(S,{breite:k,hoehe:h,dreh:f.drehung,frei,sicht:{x:a/B,y:b/H,w:k/B,h:h/H}});ziel.drawImage(w.c,a,b)}};
-  male(0);
-  if(inPsd){const P=new Schreiber(B,H),nimm=o=>P.dazu(o),A=await Angaben.neu(S,ebenen,id=>sp.hole('ebenen',id)).catch(e=>{console.warn(e);melde('Ohne Internet beim ersten Mal: Texte, Effekte und Smart Objects gehen als Bilder mit.',6000);return null});await nimm({name:'Foto',c});if(hatHinter(S)){await zerlege(x,S,ebenen,B,H,'hinten',nimm,A);const m=el('canvas',{width:B,height:H});male(1,m.getContext('2d'));await nimm({name:'Motiv',c:m});x.drawImage(m,0,0);m.width=m.height=1}
+  male(0);let fr=null;if(brauchtFrei(S)){fr=el('canvas',{width:B,height:H});male(1,fr.getContext('2d'))}
+  if(inPsd){const P=new Schreiber(B,H),nimm=o=>P.dazu(o),A=await Angaben.neu(S,ebenen,id=>sp.hole('ebenen',id)).catch(e=>{console.warn(e);melde('Ohne Internet beim ersten Mal: Texte, Effekte und Smart Objects gehen als Bilder mit.',6000);return null});await nimm({name:'Foto',c});if(hatHinter(S)){await zerlege(x,S,ebenen,B,H,'hinten',nimm,A,fr);const m=el('canvas',{width:B,height:H});male(1,m.getContext('2d'));await nimm({name:'Motiv',c:m});x.drawImage(m,0,0);m.width=m.height=1}
     w.lade(el('canvas',{width:2,height:2}));await zerlege(x,S,ebenen,B,H,'vorn',nimm,A);return P.fertig(c,ohne(f.name)+'-Ebenen.psd',{anhang:A?.anhang()})}
-  if(hatHinter(S)){legeEbenen(x,S,ebenen,B,H,'hinten');male(1)}
+  if(hatHinter(S)){legeEbenen(x,S,ebenen,B,H,'hinten',fr);male(1)}
   let motiv;if(brauchtMotiv(S)){motiv=el('canvas',{width:B,height:H});male(1,motiv.getContext('2d'))}
   w.lade(el('canvas',{width:2,height:2}));legeEbenen(x,S,ebenen,B,H,'vorn');return {c:fertige(c,S,{leer,bilder:ebenen,motiv}),i};
 }
@@ -362,6 +365,7 @@ export async function exportiere(f,max,q,wz){
 const xmpName=f=>f.raw?ohne(f.name)+'.xmp':f.name+'.xmp';
 async function xmpText(f){const b=beiwerk(f);let alt=b?await b.file.text():null;if(!alt&&da(f)) alt=(await infos(await datei(f))).xmp;return schreibe(alt,{...f,sterne:f.flagge<0?-1:f.sterne})}
 async function xmpSichern(l){
+  const kop=l.filter(f=>f.kopieVon).length;if(kop){l=l.filter(f=>!f.kopieVon);melde('Virtuelle Kopien gibt es nur in dieser App. Neben dem Foto hat nur eine .xmp Platz, sie gehört dem Original.',7000);if(!l.length) return}
   if(l.some(f=>f.info?.aufBild)){l=l.filter(f=>!f.info?.aufBild);if(!l.length) return melde('Dieses Foto wurde auf dem fertigen Lightroom-Bild bearbeitet. Das passt nicht zurück in Lightroom. Nimm dafür „Exportieren“.',7000)}
   const direkt=l.every(f=>f.dir);
   dialog('Für Lightroom sichern',d=>{
@@ -534,15 +538,24 @@ const werkstatt=new Werkstatt({dialog,stapel,melde,fehler,merke,merkeOrdner,umbe
   geraete:()=>abgleich.geraete,an:(id,m)=>abgleich.an(id,m),neu(){fotoknopf();ordnerliste();if(!offen&&$('#gegenueber').hidden) zeige();hinweis()},
   async empfangen(key,name,gr,ordner){if(entfernt.delete(key)) merkeEntfernt();const f=fotos.get(key)||neuesFoto(name,gr);f.lokal=key;f.ohneBild=false;f.alt=true;if(!f.file) f.pfad=ordner+'/'+name;else if(f.ausOrdner) f.nas=f.pfad;await merke(f);if(!f.gelesen) await lese(f);clearTimeout(werkstatt.z);werkstatt.z=setTimeout(()=>{ordnerliste();if(!offen&&$('#gegenueber').hidden) zeige();hinweis()},300)}});
 // ---- Panorama und HDR
-const alleReihen=()=>reihen(fotos.values());
+const alleReihen=()=>reihen([...fotos.values()].filter(f=>!f.kopieVon));
 // gesucht wird in dem, was gerade zu sehen ist
-function zeigReihen(){const da0=new Set(liste),l=reihen(da0);if(l.some(g=>g.some(f=>!da(f)))) return melde('Bitte zuerst den Ordner mit den Originalen verbinden.');serie.reihen(l,async(f,p)=>{try{if(f.url){p.append(el('img',{src:f.url,alt:f.name}));return}const c=await kleinbild(f.key),k=el('canvas',{width:120,height:Math.max(1,Math.round(120*c.height/c.width))});k.getContext('2d').drawImage(c,0,0,k.width,k.height);p.append(k)}catch{}})}
+function zeigReihen(){const da0=new Set(liste.filter(f=>!f.kopieVon)),l=reihen(da0);if(l.some(g=>g.some(f=>!da(f)))) return melde('Bitte zuerst den Ordner mit den Originalen verbinden.');serie.reihen(l,async(f,p)=>{try{if(f.url){p.append(el('img',{src:f.url,alt:f.name}));return}const c=await kleinbild(f.key),k=el('canvas',{width:120,height:Math.max(1,Math.round(120*c.height/c.width))});k.getContext('2d').drawImage(c,0,0,k.width,k.height);p.append(k)}catch{}})}
 const serie=new Serie({dialog,stapel,melde,fehler,da,neu,grossbild:(f,m)=>grossbild(f,m),ablegen:neuAblegen});
 async function neuAblegen(name,blob,ordner,look,leise,einst){
   const key=name+'|'+blob.size;if(!await werkstatt.platz(blob.size)) throw new Error('Zu wenig Speicherplatz.');navigator.storage?.persist?.().catch(()=>{});await werkstatt.lege(key,name,await blob.arrayBuffer(),'image/jpeg');
   if(entfernt.delete(key)) merkeEntfernt();const f=neuesFoto(name,blob.size);f.lokal=key;f.pfad=ordner+'/'+name;f.alt=true;await lese(f);if(look){f.settings=mitStil(f.settings,ordner==='HDR'?{...STILE['HDR-Look'],Exposure2012:0,Highlights2012:-22,Shadows2012:12,Whites2012:12,Blacks2012:-16,Clarity2012:16,Dehaze:5,Vibrance:16}:STILE['HDR-Look']); // der Tonumfang ist beim HDR schon ausgeglichen
 geaendert(f)}if(einst){Object.assign(f.settings,einst);geaendert(f)}await merke(f);if(offen||leise){ordnerliste();return f}
   ordnerliste();for(const q of ['#fordner','#fsammlung','#fstatus','#ffarbe','#suche']) $(q).value='';$('#fsammlung').alt='';$('#fsterne').value='0';if(waehlen) setzeWaehlen(false);zeige();hinweis();if(ansicht.an){ansicht.setze(f);ansicht.stelle('lupe')}else oeffne(f)}
+// ---- Virtuelle Kopien: eigener Eintrag mit eigener Bearbeitung, die Datei bleibt die des Originals
+async function kopieAnlegen(f,marke,mehr={}){
+  const o=f.kopieVon?fotos.get(f.kopieVon):f;if(!o) return null;const key=`${o.key}|v${marke||neueId()}`;if(fotos.has(key)) return null;let n=1;const name=i=>ohne(o.name)+` (Kopie ${i})`+(o.name.match(/\.[^.]+$/)||[''])[0],da_=new Set([...fotos.values()].filter(x=>x.kopieVon===o.key).map(x=>x.name));while(da_.has(name(n))) n++;
+  const k={...satz(f),key,name:name(n),kopieVon:o.key,settings:kopie(f.settings),info:{...f.info},woerter:[...(f.woerter||[])],fehlt:[...(f.fehlt||[])],gelesen:true,...mehr};for(const x of NURHIER) delete k[x];k.pfad=(teil(o.pfad||'')?teil(o.pfad)+'/':'')+k.name;k.eigen=true;k.zeit=Date.now();k.ez=k.zeit;k.hat=veraendert(k.settings);k.alt=true;if(entfernt.delete(key)) merkeEntfernt();
+  for(const v of ['','mini|','roh|']){const b=await sp.hole('bilder',v+o.key).catch(()=>null);if(b) await sp.setze('bilder',v+key,b).catch(()=>{})}fotos.set(key,k);await merke(k);return k;
+}
+async function virtuelle(l){
+  const neuK=[];for(const f of l){const k=await kopieAnlegen(f);if(k) neuK.push(k)}if(!neuK.length) return melde('Das Original ist nicht in der Liste.');abgleich.fotos(neuK.map(paket));ordnerliste();if(offen&&neuK.length===1){zeige();oeffne(neuK[0])}else{if(waehlen) setzeWaehlen(false);zeige()}melde(neuK.length===1?`„${neuK[0].name}“ angelegt.`:`${neuK.length} virtuelle Kopien angelegt.`);
+}
 // ---- Lightroom-Katalog: Sammlungen, Bewertungen und Einstellungen für Fotos, die hier schon in der Liste stehen
 async function katalogLaden(){
   if(!fotos.size) return melde('Öffne zuerst den Ordner mit deinen Fotos. Der Katalog enthält nur die Angaben dazu, nicht die Bilder.',6000);const d=await waehleDatei('.lrcat');if(!d) return;if(!/\.lrcat$/i.test(d.name)) return melde('Bitte die Datei mit der Endung .lrcat wählen.');
@@ -553,20 +566,21 @@ async function katalogLaden(){
     const nach=new Map();for(const k of r.fotos){const n=k.name.toLowerCase();(nach.get(n)||nach.set(n,[]).get(n)).push(k)}const paar=[],gleich=(a,b)=>{a=a.toLowerCase().split(/[\\/]/);b=b.toLowerCase().split(/[\\/]/);let n=0;while(n<a.length&&n<b.length&&a[a.length-1-n]===b[b.length-1-n]) n++;return n},zeit=t=>t.replace(/\D/g,'').slice(0,14);let unklar=0;
     for(const f of fotos.values()){const l=nach.get(f.name.toLowerCase());if(!l) continue;const b=l.map(k=>({k,n:gleich(k.pfad,f.pfad||f.name)+(f.datum&&zeit(k.zeit)===zeit(f.datum)?100:0)})).sort((a,b)=>b.n-a.n);if(b[1]&&b[1].n===b[0].n){unklar++;continue}paar.push([f,b[0].k])}
     $('#meldung').classList.remove('da');if(!paar.length) return dialog('Keine passenden Fotos',m=>m.append(el('p',{textContent:`In diesem Katalog stehen ${r.alle} Fotos, aber keines davon ist hier in der Liste. Öffne zuerst den Ordner mit den Fotos.`})));
-    const ids=new Set(paar.flatMap(([,k])=>k.in)),S=r.sammlungen.filter(s=>ids.has(s.id)),o={s:true,b:true,e:true},an=(k,t)=>{const b=el('button',{type:'button',textContent:t,'aria-pressed':true,onclick:()=>{o[k]=!o[k];b.setAttribute('aria-pressed',o[k])}});return b},frei=paar.filter(([f])=>!f.eigen).length;
-    dialog('Aus dem Lightroom-Katalog',m=>m.append(el('p',{textContent:`${paar.length} deiner Fotos stehen im Katalog, dazu ${S.length===1?'eine Sammlung':S.length+' Sammlungen'}. Was soll übernommen werden?`}),el('div',{className:'knoepfe'},an('s','Sammlungen'),an('b','Sterne, Markierung, Farbe, Stichwörter'),an('e','Einstellungen')),
-      el('p',{className:'klein',textContent:[frei<paar.length?`${paar.length-frei} Fotos hast du hier schon selbst bearbeitet. Bei ihnen kommen nur die Sammlungen dazu.`:'',r.kopien?`${r.kopien} virtuelle Kopien gibt es hier nicht, es zählt das eigentliche Foto.`:'',r.kluge?'Smart-Sammlungen kommen nicht mit, sie lassen sich hier aus einem Filter neu anlegen.':'',unklar?`${unklar} Fotos mit gleichem Namen ließen sich nicht sicher zuordnen.`:'','Der Katalog selbst wird nicht verändert.'].filter(Boolean).join(' ')}),
+    const ids=new Set(paar.flatMap(([,k])=>[...k.in,...k.kopien.flatMap(v=>v.in)])),S=r.sammlungen.filter(s=>ids.has(s.id)),kz=paar.reduce((s,[,k])=>s+k.kopien.length,0),o={s:true,b:true,e:true,k:true},an=(k,t)=>{const b=el('button',{type:'button',textContent:t,'aria-pressed':true,onclick:()=>{o[k]=!o[k];b.setAttribute('aria-pressed',o[k])}});return b},frei=paar.filter(([f])=>!f.eigen).length;
+    dialog('Aus dem Lightroom-Katalog',m=>m.append(el('p',{textContent:`${paar.length} deiner Fotos stehen im Katalog, dazu ${S.length===1?'eine Sammlung':S.length+' Sammlungen'}. Was soll übernommen werden?`}),el('div',{className:'knoepfe'},an('s','Sammlungen'),an('b','Sterne, Markierung, Farbe, Stichwörter'),an('e','Einstellungen'),...(kz?[an('k',kz===1?'Eine virtuelle Kopie':`${kz} virtuelle Kopien`)]:[])),
+      el('p',{className:'klein',textContent:[frei<paar.length?`${paar.length-frei} Fotos hast du hier schon selbst bearbeitet. Bei ihnen kommen nur die Sammlungen dazu.`:'',r.kluge?'Smart-Sammlungen kommen nicht mit, sie lassen sich hier aus einem Filter neu anlegen.':'',unklar?`${unklar} Fotos mit gleichem Namen ließen sich nicht sicher zuordnen.`:'','Der Katalog selbst wird nicht verändert.'].filter(Boolean).join(' ')}),
       stapel(['Übernehmen',()=>katalogNimm(paar,S,o),'go'])));
   }catch(e){fehler('Der Katalog lässt sich nicht lesen.',e)}finally{w.terminate()}
 }
-function katalogNimm(paar,S,o){
+async function katalogNimm(paar,S,o){
+  let kn=0;const dazu=[],neuK=[];if(o.k) for(const [f,k] of paar) for(const v of k.kopien){const x=v.xmp?lies(v.xmp):null,key=`${f.key}|vlr${v.id}`;let g=fotos.get(key);if(!g&&!entfernt.has(key)){g=await kopieAnlegen(f,'lr'+v.id,{settings:x?.hat?x.settings:neu(),fehlt:x?.fehlt||[],sterne:Math.max(0,Math.min(5,v.sterne)),flagge:v.flagge,farbe:v.farbe||'',ausLr:true});if(g){kn++;neuK.push(g)}}if(g) dazu.push([g,v])}if(neuK.length) abgleich.fotos(neuK.map(paket));
   let n=0;for(const [f,k] of paar){if(f.eigen) continue;const x=k.xmp?lies(k.xmp):null;if(o.b){f.sterne=Math.max(0,Math.min(5,k.sterne));f.flagge=k.flagge;if(k.farbe) f.farbe=k.farbe;if(x?.woerter.length) f.woerter=x.woerter}if(o.e&&x?.hat){f.settings=x.settings;f.hat=f.ausLr=true;f.fehlt=x.fehlt}if(o.b||o.e){n++;f.gelesen=f.gelesen||false;f.alt=true;merkeSpaeter(f);erneuere(f)}}
-  const neu_={};if(o.s) for(const s of S){const id='lr'+s.id+'_'+s.name.length,t=ordnung.sammlungen[id]??={name:s.name.slice(0,80),z:Date.now(),fotos:{}};if(t.weg){t.weg=false;t.z=spaeter(t.z)}for(const [f,k] of paar) if(k.in.includes(s.id)&&!(t.fotos[f.key]>0)) t.fotos[f.key]=spaeter(t.fotos[f.key]);neu_[id]=t}
-  if(Object.keys(neu_).length) ordnungNeu({sammlungen:neu_});zeige();hinweis();melde([o.s&&S.length?`${S.length===1?'Eine Sammlung':S.length+' Sammlungen'} übernommen`:'',n?`${n===1?'ein Foto':n+' Fotos'} ergänzt`:''].filter(Boolean).join(', ')+'.',6000);
+  const neu_={};if(o.s) for(const s of S){const id='lr'+s.id+'_'+s.name.length,t=ordnung.sammlungen[id]??={name:s.name.slice(0,80),z:Date.now(),fotos:{}};if(t.weg){t.weg=false;t.z=spaeter(t.z)}for(const [f,k] of [...paar,...dazu]) if(k.in.includes(s.id)&&!(t.fotos[f.key]>0)) t.fotos[f.key]=spaeter(t.fotos[f.key]);neu_[id]=t}
+  if(kn) ordnerliste();if(Object.keys(neu_).length) ordnungNeu({sammlungen:neu_});zeige();hinweis();melde([o.s&&S.length?`${S.length===1?'Eine Sammlung':S.length+' Sammlungen'} übernommen`:'',n?`${n===1?'ein Foto':n+' Fotos'} ergänzt`:'',kn?`${kn===1?'eine virtuelle Kopie':kn+' virtuelle Kopien'} angelegt`:''].filter(Boolean).join(', ')+'.',6000);
 }
 // ---- Farb-Lookup: als kleines Bild bei den Ebenenbildern ablegen, dann geht es beim Abgleich und in der Sicherung mit
-async function lutAblegen(text,lege){const b=await new Promise(r=>lutBild(lutLies(text)).toBlob(r,'image/png')),a=await b.arrayBuffer();if(lege) return lege(a,'l');const id='l'+Date.now().toString(36)+Math.random().toString(36).slice(2,7);await sp.setze('ebenen',id,a);labor.bilder.set(id,await createImageBitmap(new Blob([a])));return id}
-async function lutLaden(){const d=await waehleDatei('.cube,.3dl');if(!d) return null;if(d.size>6e7) {melde('Diese Datei ist zu groß.');return null}try{return {bild:await lutAblegen(await d.text()),name:d.name}}catch(e){fehler('Dieser Farb-Lookup lässt sich nicht laden.',e);return null}}
+async function lutAblegen(text,lege){const b=await new Promise(r=>lutBild(typeof text==='string'?lutLies(text):lutProfil(text)).toBlob(r,'image/png')),a=await b.arrayBuffer();if(lege) return lege(a,'l');const id='l'+Date.now().toString(36)+Math.random().toString(36).slice(2,7);await sp.setze('ebenen',id,a);labor.bilder.set(id,await createImageBitmap(new Blob([a])));return id}
+async function lutLaden(){const d=await waehleDatei('.cube,.3dl,.icc,.icm');if(!d) return null;if(d.size>6e7) {melde('Diese Datei ist zu groß.');return null}try{return {bild:await lutAblegen(/\.ic[cm]$/i.test(d.name)?new Uint8Array(await d.arrayBuffer()):await d.text()),name:d.name}}catch(e){fehler('Dieser Farb-Lookup lässt sich nicht laden.',e);return null}}
 // ---- Photoshop-Datei mit ihren Ebenen als neues Foto öffnen: die unterste deckende Ebene wird das Foto, der Rest liegt darüber
 // vier Ecken (Bildanteile) → Lage, Größe und Drehung; nur wenn nötig mit Verzerrung
 function ausEcken(q,W,H){
@@ -592,7 +606,7 @@ async function psdOeffnen(f){
       const {bild,maske,gruppe,schnitt,aus,grund,smart:q,l:_l,t:_t,b:_b,h:_h,...e}=o;let S=null;if(q&&!maske) try{S=await inhaltVon(q,tief)}catch(x){console.warn(q.name,x)}
       if(S) Object.assign(e,{smart:q.id,w:0},ausEcken(q.ecken,K.W,K.H),q.netz?{netz:q.netz}:{});else if(bild) e.id=await lege(bild,'p');
       await fxMuster(e,M,K.W/K.z,e.name);if(e.muster){const q=await nimmMuster(e.muster,M,K.W/K.z);if(!q){nicht.add(`Muster („${e.name}“)`);return}e.muster=q}
-      if(e.werte?.lut){const q=e.werte.lut;try{e.werte.lut={bild:await lutAblegen(new TextDecoder('latin1').decode(q.roh),lege),name:String(q.name).split(/[\\/]/).pop()}}catch(x){console.warn(x);nicht.add(`Farb-Lookup („${e.name}“)`);return}}
+      if(e.werte?.lut){const q=e.werte.lut;try{e.werte.lut={bild:await lutAblegen(q.profil?q.roh:new TextDecoder('latin1').decode(q.roh),lege),name:String(q.name).split(/[\\/]/).pop()}}catch(x){console.warn(x);nicht.add(`Farb-Lookup („${e.name}“)`);return}}
       if(e.ptext){if(S) delete e.ptext;else e.ptext.g0=e.gr}if(e.art==='vektor') normiere(e,K.W,K.H);if(maske) e.maske={bild:await lege(maske,'q')};if(aus) e.aus=true;if(e.misch==='source-over') delete e.misch;if(e.art==='bild') e.w??=0;if(gruppe!==undefined) e.in='g'+gruppe;if(schnitt&&E.length&&E.at(-1).in===e.in) e.schnitt=true;E.push(e)});
       for(const g of r.gruppen){await fxMuster(g,M,K.W/K.z,g.name);const l=E.findLastIndex(e=>e.in==='g'+g.i);if(l>=0) E.splice(l+1,0,{art:'gruppe',id:'g'+g.i,name:g.name,deck:g.deck,...(g.fx?{fx:g.fx}:{}),...(g.aus?{aus:true}:{})})}r.nicht.forEach(t=>nicht.add(t));return {E,K}};
     const {E,K}=await lies(await datei(f),0),r={nicht:[...nicht]};
