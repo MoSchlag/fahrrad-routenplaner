@@ -47,10 +47,15 @@ Diese Datei hält fest, was besprochen und gebaut wurde. Sie ist öffentlich, de
 
 - Porträt-Pinsel „Haut weicher“, „Zähne heller“, „Augen klarer“ sind gewöhnliche Pinselmasken mit vorbelegten Reglern. Dafür gibt es in Masken auch „Struktur“ (in Lightroom `LocalTexture`).
 
+## Gruppen in Gruppen (`ebenen.js`)
+- Eine Gruppe kann mit `in` zu einer anderen gehören. Die Liste bleibt flach: Jede Gruppe steht direkt über allem, was in ihr und ihren Untergruppen liegt (`ordne`). `kette` liefert die umschließenden Gruppen, `mitglieder` alles darin.
+- Deckkraft multipliziert sich nach innen, das Auge der äußeren gilt für alles darin. Gruppen mit Effekt oder Mischmodus werden zuerst für sich gerechnet, die äußerste zuerst.
+- Aus Photoshop kommt die volle Verschachtelung und geht so zurück. Eine ältere Fassung der App auf einem anderen Gerät zeigt innere Gruppen nicht richtig.
+
 ## Ebenen-Palette (`palette.js`)
 - Gewünscht nach dem Vorbild von Photoshop: rechts unten sehen, was gemacht wurde, mit Auge zum Ein- und Ausschalten, und in einer Gruppe das Gesicht wählen, das bearbeitet werden soll. Immer sichtbar, Kopfzeile klappt zu, Ziehen ändert die Höhe (je Gerät gemerkt).
 - Oben die echten Ebenen mit Gruppen, Effekten und Filtern, darunter Gesicht, Masken, Retusche, Licht und Farbe, ganz unten das Foto.
-- Ebenen und Gruppen lassen sich am Griff ≡ ziehen (`ziehe`, `verlege` in `ebenen.js`), mit der Maus auch am Namen. Am Finger bleibt der Name zum Rollen frei. Auf eine Gruppe gezogen kommt die Ebene hinein; Zugeschnittenes wandert mit seiner Unterlage; Gruppen in Gruppen gibt es nicht. Gesicht, Masken, Retusche und Licht haben keine Reihenfolge und deshalb keinen Griff.
+- Ebenen und Gruppen lassen sich am Griff ≡ ziehen (`ziehe`, `verlege` in `ebenen.js`), mit der Maus auch am Namen. Am Finger bleibt der Name zum Rollen frei. Auf eine Gruppe gezogen kommt die Ebene hinein; Zugeschnittenes wandert mit seiner Unterlage; auch Gruppen lassen sich in Gruppen ziehen, nur nicht in sich selbst. Gesicht, Masken, Retusche und Licht haben keine Reihenfolge und deshalb keinen Griff.
 - Ausgeschaltetes bleibt in den Einstellungen und wird nur nicht gerechnet: einzeln `aus`, ganze Gruppen in `ruht`. Entscheiden tut allein `wirksam` in `entwickeln.js`; alles, was zeichnet oder ausgibt, muss darüber gehen (im Labor `sw`).
 - Auch Rahmen, Effekt aus „Allerlei“ und Zuschnitt haben ein Auge. Rahmen und Effekt sieht man nur in ihrem Reiter, deshalb springt das Umschalten dorthin. Der Zuschnitt, den „Gerade Linien“ oder die Objektivkorrektur selbst setzen, steht nicht in der Liste.
 - Wer etwas Ausgeschaltetes verstellt, schaltet es damit wieder ein (`weckt`).
@@ -141,6 +146,7 @@ Diese Datei hält fest, was besprochen und gebaut wurde. Sie ist öffentlich, de
 - Weich, scharf, Bewegung, Mosaik, Rauschen als `e.filter` an jeder Ebene, Längen als Anteil der Bildbreite. An einer Einstellungsebene wirken sie auf alles darunter.
 - „Hintergrund unscharf“ ist eine Einstellungsebene hinter dem Motiv. Das freigestellte Motiv wird vor dem Weichzeichnen herausgenommen (`brauchtFrei`), sonst liefe es als Saum in den Hintergrund. Nicht wieder weglassen.
 - Geeicht an der öffentlichen Testdatei `smart-filters` von ag-psd, in der Photoshops ungefiltertes und gefiltertes Bild liegen: Radius = Streuung, Mosaik am Ursprung des Fotos ausgerichtet, Bewegung = Abstand + 1 Pixel, Rauschen = Stärke mal Tonumfang. Nicht nach Gefühl ändern.
+- Kurven als Filter (`filter.kurven`, gleiche Form wie bei der Einstellungsebene), an einer echten Datei geprüft: aus 66 wird 111, wie in Photoshop.
 - Smartfilter in beide Richtungen: Gaußscher Weichzeichner, Feld-Weichzeichnung (`kasten`), Bewegungsunschärfe, radialer Weichzeichner kreisförmig (`dreh`, Mitte des Fotos), Mosaik, Unscharf maskieren, Hochpass, Relief (`praeg`), Rauschen hinzufügen. Dazu Deckkraft und Mischmodus je Filter (`filter.art`) und die Filtermaske (`filter.maske`, Bild in Fotogröße). Masken sind nur an selbst geschriebenen Dateien geprüft. Bei anderen Filtern bleibt die Ebene ein Bild, und die App sagt es beim Öffnen. Die Reihenfolge (`folge`) gilt als „erster in der Liste wirkt zuerst“, das ist eine Annahme.
 - Nach Photoshop werden Bilder, Texte und Formen mit Filter zu Smart Objects. Einstellungsebenen mit Filter, Pinselebenen und Texte auf einer Bahn mit Filter gehen als fertiges Bild. Zu jedem Smartfilter gehören im Abschnitt „FEid“ das ungefilterte Bild und eine weiße Maske.
 
@@ -241,7 +247,7 @@ Entfernen mit KI, Perspektive, Kameraprofile/Looks. Die Form von KI-Masken steht
 
 ## Ideen für später
 1. Generatives Füllen mit erfundenem Inhalt bräuchte einen fremden Dienst, an den Fotos gehen. Nicht eingebaut, erst nach ausdrücklicher Entscheidung.
-2. Photoshop: weitere Smartfilter (Kurven und andere Farbkorrekturen als Filter, Filtergalerie, Verflüssigen).
+2. Photoshop: weitere Smartfilter (Tonwertkorrektur, Farbton und andere Farbkorrekturen als Filter, Filtergalerie, Verflüssigen).
 Vereinbarte Reihenfolge der Ausbaupakete: Ordnen (fertig), Zeigen (fertig), bessere Masken (fertig), gerade Linien (fertig).
 
 ## Große Ordner (gewünscht: mit 1400 Hochzeitsfotos flott)

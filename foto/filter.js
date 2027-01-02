@@ -1,9 +1,10 @@
 // Filter für Ebenen: weich, scharf, Bewegung, Mosaik, Rauschen. e.filter, Längen als Anteil der Bildbreite.
 export const FILTER={weich:['Weichzeichnen',0,8,.02],scharf:['Scharfzeichnen',0,300,1],laenge:['Bewegungsunschärfe',0,15,.05],mosaik:['Mosaik',0,15,.05],rausch:['Rauschen',0,100,1],kasten:['Gleichmäßig weich',0,8,.02],dreh:['Drehunschärfe',0,60,.5],hochpass:['Hochpass',0,5,.01],praeg:['Prägung',0,2,.01]};
-const REIHE=['weich','kasten','laenge','dreh','mosaik','scharf','hochpass','praeg','rausch'];
+const REIHE=['kurven','weich','kasten','laenge','dreh','mosaik','scharf','hochpass','praeg','rausch'];
 export const istUnscharf=f=>!!f&&['weich','kasten','laenge','dreh'].some(k=>f[k]>0);
-export const filterDa=e=>!!e.filter&&REIHE.some(k=>e.filter[k]>0); // auch wenn er ausgeschaltet ist
-export const hatFilter=e=>!!e.filter&&!e.filter.aus&&REIHE.some(k=>e.filter[k]>0);
+const an=(f,k)=>k==='kurven'?!!f.kurven:f[k]>0;
+export const filterDa=e=>!!e.filter&&REIHE.some(k=>an(e.filter,k)); // auch wenn er ausgeschaltet ist
+export const hatFilter=e=>!!e.filter&&!e.filter.aus&&REIHE.some(k=>an(e.filter,k));
 export const filterRand=e=>hatFilter(e)?(e.filter.weich||0)*2.6+(e.filter.laenge||0)/2+(e.filter.mosaik||0)+(e.filter.kasten||0)*1.1+(e.filter.dreh>0?.25:0):0;
 const VS=`#version 300 es
 in vec2 p;out vec2 v;void main(){v=p;gl_Position=vec4(p*2.-1.,0,1);}`,FS=`#version 300 es
@@ -63,16 +64,17 @@ export const schaerfeR=(f,B)=>f.radius>0?f.radius*B:Math.max(.6,B/2400);
 export const RAUSCHEN=.245; // Streuung bei voller Stärke, als Anteil des Tonumfangs
 // q: Leinwand. voll: Einstellungsebene, der Umriss bleibt wie er ist. ohne: Motiv, das nicht in die Unschärfe laufen soll. ort: Ursprung des Fotos auf q
 // f.folge: andere Reihenfolge, zum Beispiel aus Photoshop. Radien, Winkel und Rauschen sind an Photoshops eigenen Ergebnissen geeicht
-export function filtere(q,f,B,{voll=false,ohne=null,ort=[0,0],H=q.height,maske=null}={}){
+export function filtere(q,f,B,{voll=false,ohne=null,ort=[0,0],H=q.height,maske=null,faerbe=null}={}){
   let c=q,frei=ohne;const o=[-ort[0],ort[1]],tu={
     unscharf(r){if(frei){const t=leinen(q.width,q.height),x=t.getContext('2d');x.drawImage(c,0,0);x.globalCompositeOperation='destination-out';x.drawImage(frei,0,0);c=t;frei=null}c=r();if(voll) c=gang(c,[{art:5}],1,q)},
     weich(){tu.unscharf(()=>weich(c,f.weich*B))},laenge(){tu.unscharf(()=>zug(c,Math.max(1,f.laenge*B),(f.winkel||0)*Math.PI/180))},
     kasten(){tu.unscharf(()=>{const n=f.kasten*B,z=Math.min(1,48/n),m=Math.max(1,Math.round(n*z));return gross(gang(verkleinert(c,z),[{art:7,r:[1,0],s:m},{art:7,r:[0,1],s:m}],m+2),q.width,q.height)})},
     dreh(){tu.unscharf(()=>{const z=Math.min(1,4096/Math.max(c.width,c.height)),k=verkleinert(c,z),F=k.height/c.height;return gross(gang(k,[{art:8,s:f.dreh*Math.PI/180,ort:[(ort[0]+B/2)*F,k.height*2-(ort[1]+H/2)*F]}],0,null,4096),q.width,q.height)})},
     hochpass(){c=gang(c,[{art:9}],1,weich(c,Math.max(.3,f.hochpass*B)))},praeg(){const d=f.praeg*B/2,a=(f.praegwinkel??135)*Math.PI/180;c=gang(c,[{art:10,r:[Math.cos(a)*d,Math.sin(a)*d],w:(f.praegkraft??100)/100}],Math.ceil(d)+2)},
+    kurven(){if(faerbe){const z=leinen(q.width,q.height);faerbe(c,z,{kurven:f.kurven});c=z}},
     mosaik(){c=gang(c,[{art:3,s:Math.max(1,f.mosaik*B),ort:o}],Math.ceil(f.mosaik*B)+2)},scharf(){const r=schaerfeR(f,B);c=gang(c,[{art:2,w:f.scharf/100,s:1+(f.schwelle||0)}],1,weich(c,Math.sqrt(r*r+.2)))},
     rausch(){c=gang(c,[{art:f.bunt?6:4,s:Math.max(1,B/2200),w:f.rausch/100*RAUSCHEN,ort:o}],1)}};
-  for(const k of f.folge||REIHE) if(f[k]>0&&REIHE.includes(k)){const vor=c;tu[k]();const a=f.art?.[k];if(a&&(a.deck<100||a.misch)){ // Deckkraft und Mischmodus eines einzelnen Filters
+  for(const k of f.folge||REIHE) if(REIHE.includes(k)&&an(f,k)){const vor=c;tu[k]();const a=f.art?.[k];if(a&&(a.deck<100||a.misch)){ // Deckkraft und Mischmodus eines einzelnen Filters
     const m=leinen(q.width,q.height),x=m.getContext('2d'),d=(a.deck??100)/100;if(a.misch){x.drawImage(vor,0,0);x.globalAlpha=d;x.globalCompositeOperation=a.misch;x.drawImage(c,0,0)}else{x.globalAlpha=1-d;x.drawImage(vor,0,0);x.globalCompositeOperation='lighter';x.globalAlpha=d;x.drawImage(c,0,0)}c=m}}
   if(maske&&c!==q){ // wo die Maske durchsichtig ist, bleibt das ungefilterte Bild
     const legt=(b,art)=>{const m=leinen(q.width,q.height),x=m.getContext('2d');x.drawImage(b,0,0);x.globalCompositeOperation=art;x.drawImage(maske,ort[0],ort[1],B,H);return m},m=legt(c,'destination-in'),x=m.getContext('2d');x.globalCompositeOperation='lighter';x.drawImage(legt(q,'destination-out'),0,0);c=m}

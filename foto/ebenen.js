@@ -27,26 +27,29 @@ export const EINSTELLUNG={hell:'Helligkeit',kontrast:'Kontrast',saett:'Sättigun
 export const ebenenname=e=>e.art==='text'?`Text: ${e.text}`:e.art==='bild'?`${e.smart?'Smart Object':'Bild'}: ${e.name}`:e.name||(e.art==='vektor'&&FORMEN[e.form])||ARTEN[e.art];
 
 // ---- Reihenfolge: Gruppen bleiben mit ihren Mitgliedern zusammen
-const bloecke=E=>{const B=[],ids=new Set(E.filter(e=>e.art==='gruppe').map(e=>e.id));for(const e of E){if(e.in&&!ids.has(e.in)) delete e.in;if(e.art==='gruppe') B.push([...E.filter(k=>k.in===e.id),e]);else if(!e.in) B.push([e])}return B};
+// Auch eine Gruppe kann mit „in“ zu einer anderen gehören
+const gruppen=E=>new Map(E.filter(e=>e.art==='gruppe').map(e=>[e.id,e]));
+export function kette(E,e){const G=E instanceof Map?E:gruppen(E),l=[];for(let g=e.in&&G.get(e.in);g&&!l.includes(g)&&g!==e;g=g.in&&G.get(g.in)) l.push(g);return l} // umschließende Gruppen, von innen nach außen
+export const mitglieder=(E,e)=>{if(e.art!=='gruppe') return [e];const G=gruppen(E);return E.filter(k=>k!==e&&kette(G,k).includes(e))}; // mit allem, was in Untergruppen liegt
+const bloecke=(E,inn=null)=>{const G=gruppen(E);if(inn===null) for(const e of E) if(e.in){let g=G.get(e.in),n=0;while(g&&g!==e&&g.in&&n++<99) g=G.get(g.in);if(!G.has(e.in)||g===e||n>98) delete e.in}
+  return E.filter(e=>(e.in||null)===inn).map(e=>e.art==='gruppe'?[...bloecke(E,e.id).flat(),e]:[e])};
 export function ordne(E){E.splice(0,E.length,...bloecke(E).flat());return E}
 export function schiebe(E,e,n){ // n: 1 nach vorn, -1 nach hinten; was auf eine Ebene zugeschnitten ist, wandert mit ihr
-  const L=e.in?E.filter(k=>k.in===e.in).map(k=>[k]):bloecke(E),fertig=l=>{const neu=l.flat();if(e.in){const ab=E.findIndex(k=>k.in===e.in);E.splice(ab,neu.length,...neu)}else E.splice(0,E.length,...neu);return true};
+  ordne(E);const L=bloecke(E,e.in||null),fertig=l=>{const neu=l.flat();if(e.in){const ab=Math.min(...neu.map(k=>E.indexOf(k)));E.splice(ab,neu.length,...neu)}else E.splice(0,E.length,...neu);return true};
   if(e.schnitt){const i=L.findIndex(b=>b[0]===e),nb=L[i+n];if(!nb?.[0].schnitt||nb.length>1) delete e.schnitt;if(n>0&&!e.schnitt||!nb) return true;[L[i],L[i+n]]=[nb,L[i]];return fertig(L)}
   const P=[];for(const b of L) if(b[0].schnitt&&b.length===1&&P.length) P.at(-1).push(...b);else P.push([...b]);
   const i=P.findIndex(b=>b.includes(e)),j=i+n;if(!P[j]) return false;[P[i],P[j]]=[P[j],P[i]];return fertig(P);
 }
 // Ebene oder Gruppe an eine andere Stelle legen. wo: 'ueber' oder 'unter' z, 'hinein' in die Gruppe z; ohne z ganz nach unten
 export function verlege(E,e,z,wo){
-  const gr=e.art==='gruppe',B=gr?[...E.filter(k=>k.in===e.id),e]:[e];if(!gr&&!e.schnitt) for(let i=E.indexOf(e)+1;E[i]?.schnitt&&E[i].art!=='gruppe'&&E[i].in===e.in;i++) B.push(E[i]);if(z&&B.includes(z)) return false;
-  if(gr&&z){if(wo==='hinein') wo='ueber';if(z.in) z=E.find(k=>k.art==='gruppe'&&k.id===z.in)||z}
-  const vorher=[...E],inn=e.in||null,ziel=gr||!z?null:wo==='hinein'?z.id:z.art==='gruppe'?null:z.in||null,R=E.filter(k=>!B.includes(k));let i=0;
-  if(z){const a=R.indexOf(z);i=wo==='hinein'?a:wo==='ueber'?a+1:z.art==='gruppe'&&R.some(k=>k.in===z.id)?R.findIndex(k=>k.in===z.id):a}
+  const gr=e.art==='gruppe',B=gr?[...mitglieder(E,e),e]:[e];if(!gr&&!e.schnitt) for(let i=E.indexOf(e)+1;E[i]?.schnitt&&E[i].art!=='gruppe'&&E[i].in===e.in;i++) B.push(E[i]);if(z&&B.includes(z)) return false;
+  const vorher=[...E],inn=e.in||null,ziel=!z?null:wo==='hinein'?z.id:z.in||null,R=E.filter(k=>!B.includes(k));let i=0;
+  if(z){const a=R.indexOf(z);i=wo==='hinein'?a:wo==='ueber'?a+1:z.art==='gruppe'?a-mitglieder(R,z).length:a}
   if(!e.schnitt||gr) while(R[i]?.schnitt&&R[i].art!=='gruppe'&&(R[i].in||null)===ziel) i++; // nicht zwischen eine Ebene und das, was auf sie zugeschnitten ist
-  R.splice(i,0,...B);if(!gr) for(const k of B){if(ziel) k.in=ziel;else delete k.in}if(e.schnitt){const u=R[i-1];if(!u||u.art==='gruppe'||(u.in||null)!==ziel) delete e.schnitt}
+  R.splice(i,0,...B);for(const k of gr?[e]:B){if(ziel) k.in=ziel;else delete k.in}if(e.schnitt){const u=R[i-1];if(!u||u.art==='gruppe'||(u.in||null)!==ziel) delete e.schnitt}
   // war unten nur noch Zugeschnittenes übrig, hat es keine Unterlage mehr
   R.forEach((k,j)=>{if(k.schnitt){const u=R[j-1];if(!u||u.art==='gruppe'||(u.in||null)!==(k.in||null)) delete k.schnitt}});E.splice(0,E.length,...R);ordne(E);return inn!==ziel||E.some((k,j)=>k!==vorher[j]);
 }
-export const mitglieder=(E,e)=>e.art==='gruppe'?E.filter(k=>k.in===e.id):[e];
 
 // ---- Zeichnen
 // Strich mit weicher Kante: abgestufte Breiten ergeben zusammen einen gleichmäßigen Übergang (Safari kennt ctx.filter nicht)
@@ -155,16 +158,16 @@ export function umfang(x,e,bilder,B,H){ // gezeichneter Bereich einer Ebene in F
 }
 const fxlager=new Map();
 function fxTeile(x,e,oben,s,bilder,B,H,mit){ // mit: Mitglieder, wenn e eine Gruppe ist
-  const t=x.getTransform(),U=mit?mit.map(k=>umfang(x,k,bilder,B,H)).reduce((a,b)=>({l:Math.min(a.l,b.l),o:Math.min(a.o,b.o),r:Math.max(a.r,b.r),u:Math.max(a.u,b.u)})):umfang(x,e,bilder,B,H),p=Math.ceil(fxRand(e)*B)+3,l=Math.floor(Math.max(-p,U.l+t.e-p)),o=Math.floor(Math.max(-p,U.o+t.f-p)),w=Math.ceil(Math.min(x.canvas.width+p,U.r+t.e+p))-l,h=Math.ceil(Math.min(x.canvas.height+p,U.u+t.f+p))-o;if(w<2||h<2) return null;
+  const t=x.getTransform(),U=mit?mit.filter(k=>k.art!=='gruppe').map(k=>umfang(x,k,bilder,B,H)).reduce((a,b)=>({l:Math.min(a.l,b.l),o:Math.min(a.o,b.o),r:Math.max(a.r,b.r),u:Math.max(a.u,b.u)})):umfang(x,e,bilder,B,H),p=Math.ceil(fxRand(e)*B)+3,l=Math.floor(Math.max(-p,U.l+t.e-p)),o=Math.floor(Math.max(-p,U.o+t.f-p)),w=Math.ceil(Math.min(x.canvas.width+p,U.r+t.e+p))-l,h=Math.ceil(Math.min(x.canvas.height+p,U.u+t.f+p))-o;if(w<2||h<2) return null;
   const L=[e,...(mit||oben)],k=JSON.stringify([L,B,H,l-t.e,o-t.f,w,h,L.some(k=>k.smart)?s.smart:0,bilderVon(L,s.smart).map(i=>bilder.has(i)?1:0).join('')]);let T=fxlager.get(k);
   if(!T){const male=L=>{const c=neueFlaeche(w,h),y=c.getContext('2d');y.translate(t.e-l,t.f-o);tiefe++;try{legeEbenen(y,{ebenen:L,smart:s.smart},bilder,B,H)}finally{tiefe--}return c},b={...e,deck:100};for(const k of ['fx','fuellung','misch','in','aus','hinter','schnitt']) delete b[k];
-    const c=mit?male(mit.map(({in:_,hinter:_h,...q})=>q)):male([b]),i=oben.length?male([b,...oben.map(({in:_,...q})=>q)]):c;T=wende(e,c,i,B,(e.deck??100)<100,{x:U.l+t.e-l,y:U.o+t.f-o,w:U.r-U.l,h:U.u-U.o,fx:t.e-l,fy:t.f-o},bilder);
+    const c=mit?male(mit.map(({hinter:_h,...q})=>{if(q.in===e.id) delete q.in;return q})):male([b]),i=oben.length?male([b,...oben.map(({in:_,...q})=>q)]):c;T=wende(e,c,i,B,(e.deck??100)<100,{x:U.l+t.e-l,y:U.o+t.f-o,w:U.r-U.l,h:U.u-U.o,fx:t.e-l,fy:t.f-o},bilder);
     if(w*h*(2+T.unten.length)<1.6e7){fxlager.set(k,T);while(fxlager.size>5) fxlager.delete(fxlager.keys().next().value)}}
   return {...T,l,o};
 }
 const legeTeil=(x,c,l,o,deck,misch,wenn)=>{if(istMehr(misch)||wenn){const q=neueFlaeche(x.canvas.width,x.canvas.height);q.getContext('2d').drawImage(c,l,o);return lege(x,q,deck,misch,wenn)}x.save();x.setTransform(1,0,0,1,0,0);x.globalAlpha=deck;x.globalCompositeOperation=misch||'source-over';x.drawImage(c,l,o);x.restore()};
 // Filter auf eine fertige Zwischenfläche anwenden
-function gefiltert(y,e,B,H,mehr,bilder){if(!hatFilter(e)) return;const t=y.getTransform(),c=filtere(y.canvas,e.filter,B,{ort:[t.e,t.f],H,maske:e.filter.maske?bilder?.get(e.filter.maske.bild):null,...mehr});if(c===y.canvas) return;y.save();y.setTransform(1,0,0,1,0,0);y.globalAlpha=1;y.globalCompositeOperation='copy';y.drawImage(c,0,0);y.restore()}
+function gefiltert(y,e,B,H,mehr,bilder){if(!hatFilter(e)) return;const t=y.getTransform(),c=filtere(y.canvas,e.filter,B,{ort:[t.e,t.f],H,faerbe,maske:e.filter.maske?bilder?.get(e.filter.maske.bild):null,...mehr});if(c===y.canvas) return;y.save();y.setTransform(1,0,0,1,0,0);y.globalAlpha=1;y.globalCompositeOperation='copy';y.drawImage(c,0,0);y.restore()}
 // Unschärfe nur im Hintergrund braucht das freigestellte Motiv, sonst läuft es als Saum hinein
 export const brauchtFrei=s=>hatHinter(s)&&s.ebenen.some(e=>e.hinter&&!e.aus&&e.art==='farbe'&&istUnscharf(e.filter));
 // teil: 'hinten' nur Ebenen hinter dem Motiv, 'vorn' nur die davor
@@ -172,13 +175,14 @@ export const brauchtFrei=s=>hatHinter(s)&&s.ebenen.some(e=>e.hinter&&!e.aus&&e.a
 // s.klar: Die Photoshop-Datei hatte keinen Hintergrund, das Weiß dahinter gehört nicht zum Bild. Dann erst die Ebenen für sich, danach auf das Weiß
 export function legeEbenen(x,s,bilder,B,H,teil,frei){
   if(s.klar&&!tiefe&&!hatHinter(s)){const c=neueFlaeche(x.canvas.width,x.canvas.height),y=c.getContext('2d');y.setTransform(x.getTransform());legeEbenen(y,{...s,klar:false},bilder,B,H,teil,frei);x.save();x.setTransform(1,0,0,1,0,0);x.globalAlpha=1;x.globalCompositeOperation='source-over';x.drawImage(c,0,0);x.restore();c.width=c.height=1;return}
-  const E=s.ebenen,gruppe=new Map(E.filter(e=>e.art==='gruppe').map(e=>[e.id,e])),deck=e=>(e.deck??100)/100*(e.in&&gruppe.has(e.in)?(gruppe.get(e.in).deck??100)/100:1),
-    an=e=>!e.aus&&!(e.in&&gruppe.get(e.in)?.aus)&&!(teil&&(teil==='hinten')!==!!(e.hinter&&s.motiv));
+  const E=s.ebenen,gruppe=gruppen(E),um=new Map(E.map(e=>[e,kette(gruppe,e)])),kd=e=>um.get(e).reduce((d,g)=>d*(g.deck??100)/100,1),deck=e=>(e.deck??100)/100*kd(e),
+    an=e=>!e.aus&&!um.get(e).some(g=>g.aus)&&!(teil&&(teil==='hinten')!==!!(e.hinter&&s.motiv));
   for(let i=0;i<E.length;i++){
     const e=E[i];if(e.art==='gruppe') continue;
     // Schnittmasken: alle direkt darüberliegenden Ebenen mit „schnitt“ gehören zu dieser
-    const g=e.in&&gruppe.get(e.in);if(isoliert(g)){const mit=[];let j=i;while(E[j]?.in===e.in) mit.push(E[j++]);i=j-1;const da=mit.filter((k,n)=>!teil||(teil==='hinten')===!!(mit.slice(0,n+1).findLast(q=>!q.schnitt)?.hinter&&s.motiv));if(g.aus||!da.some(k=>!k.aus)) continue;
-      const T=fxTeile(x,g,[],s,bilder,B,H,da);if(T){for(const u of T.unten) legeTeil(x,u.c,T.l,T.o,u.deck*(g.deck??100)/100,u.misch);legeTeil(x,T.mitte,T.l,T.o,(g.deck??100)/100,g.misch)}continue}
+    // Gruppen mit Effekt oder Mischmodus werden erst für sich gerechnet, die äußerste zuerst; in ihr geht es genauso weiter
+    const g=um.get(e).findLast(isoliert);if(g){const mit=[];let j=i;while(j<E.length&&um.get(E[j]).includes(g)) mit.push(E[j++]);i=j-1;const L=mit.filter(k=>k.art!=='gruppe'),da=mit.filter(k=>k.art==='gruppe'||!teil||(teil==='hinten')===!!(L.slice(0,L.indexOf(k)+1).findLast(q=>!q.schnitt)?.hinter&&s.motiv));if(g.aus||um.get(g).some(k=>k.aus)||!da.some(k=>k.art!=='gruppe'&&!k.aus)) continue;
+      const T=fxTeile(x,g,[],s,bilder,B,H,da),d=(g.deck??100)/100*kd(g);if(T){for(const u of T.unten) legeTeil(x,u.c,T.l,T.o,u.deck*d,u.misch);legeTeil(x,T.mitte,T.l,T.o,d,g.misch)}continue}
     const oben=[];let j=i+1;while(e.art!=='farbe'&&E[j]?.schnitt&&E[j].art!=='gruppe'&&E[j].in===e.in) oben.push(E[j++]);i=j-1;if(!an(e)) continue;const o=oben.filter(k=>!k.aus);
     if(e.art==='farbe'){const y=zwischen(x,0);faerbe(x.canvas,y.canvas,e.werte,bilder);gefiltert(y,e,B,H,{voll:true,ohne:e.hinter?frei:null},bilder);if(hatMaske(e)) maskiere(y,e,bilder,B,H);lege(x,y.canvas,deck(e),e.misch,e.wenn);continue}
     if(hatFx(e)){const T=fxTeile(x,e,o,s,bilder,B,H);if(T){for(const u of T.unten) legeTeil(x,u.c,T.l,T.o,u.deck*deck(e),u.misch);legeTeil(x,T.mitte,T.l,T.o,deck(e),e.misch,e.wenn);for(const t of T.innen||[]) legeTeil(x,t.c,T.l,T.o,t.deck*deck(e),t.misch)}continue}
@@ -207,7 +211,7 @@ export function alsSchritte(w={}){
 // Einstellungen ohne Gegenstück in Photoshop gehen als fertig gerechnetes Bild mit, reine Kurven als echte Kurvenebene.
 // hilfe (psdangaben.js) hält Texte, Effekte und Smart Objects bearbeitbar; ohne sie wird alles eingerechnet.
 export async function zerlege(x,s,bilder,B,H,teil,nimm,hilfe,frei){
-  const E=s.ebenen,G=E.filter(e=>e.art==='gruppe'),dran=e=>e.art!=='gruppe'&&!(teil&&(teil==='hinten')!==!!(e.hinter&&s.motiv)),leinen=()=>neueFlaeche(B,H),offen=new Set();
+  const E=s.ebenen,G=E.filter(e=>e.art==='gruppe'),dran=e=>e.art!=='gruppe'&&!(teil&&(teil==='hinten')!==!!(e.hinter&&s.motiv)),leinen=()=>neueFlaeche(B,H),offen=new Set(),GM=gruppen(E),allein=e=>kette(GM,e).some(isoliert);
   const gib=async(e,c,mehr)=>{let m=null;if(mehr?.maske) m=mehr.maske;else if(e.maske&&!(verzerrt(e)&&!istVoll(e))){m=leinen();const y=m.getContext('2d');y.fillRect(0,0,B,H);maskiere(y,e,bilder,B,H)}await nimm({name:e.art==='text'?e.text.replace(/\n/g,' '):e.name||(e.art==='vektor'&&FORMEN[e.form])||ARTEN[e.art],c,maske:m,maskeAus:e.maske?.aus,deck:(e.deck??100)/100,misch:e.misch,aus:e.aus,wenn:e.wenn,...mehr,...(mehr?.zusatz?{name:`${mehr.zusatz} von ${e.art==='text'?e.text.split('\n')[0]:e.name||FORMEN[e.form]||ARTEN[e.art]}`}:{})});if(m) m.width=m.height=1;if(c) c.width=c.height=1};
   // Ebene mit allen Angaben: das Bild ohne Effekte, die rechnet Photoshop selbst dazu
   const ganz=async(e,mehr)=>{const bl=await hilfe.fuer(x,e,B,H),p={...e};delete p.fx;delete p.fuellung;if(p.art!=='bild') delete p.schatten;
@@ -218,14 +222,14 @@ export async function zerlege(x,s,bilder,B,H,teil,nimm,hilfe,frei){
     inhalt(y,p,s,bilder,B,H);if(filterDa(e)) hilfe.merkeUngefiltert(c,e);gefiltert(y,e,B,H,null,bilder);await gib(e,c,{...mehr,bloecke:bl,...(maske?{maske}:{})})};
   const farbe=async(e,von,mehr)=>{const w=e.werte||{},nurKurve=!hatFilter(e)&&w.kurven&&!Object.keys(EINSTELLUNG).some(k=>w[k]);if(nurKurve&&!w.matrix&&!w.selektiv&&!w.lut) return gib(e,null,{...mehr,kurven:w.kurven});if(hilfe&&!hatFilter(e)){const S=alsSchritte(w);if(S.length<2||(e.deck??100)===100&&!e.misch){for(const q of S.length?S:[{kurven:neueKurven()}]) await gib(e,null,q.kurven?{...mehr,kurven:q.kurven}:{...mehr,bloecke:hilfe.schritt(q)});return}}const c=leinen();faerbe(von,c,w,bilder);gefiltert(c.getContext('2d'),e,B,H,{voll:true,ohne:e.hinter?frei:null},bilder);await gib(e,c,mehr)};
   for(let i=0;i<E.length;i++){const e=E[i];
-    if(e.art==='gruppe'){if(offen.has(e.id)) await nimm({name:ebenenname(e),teiler:1,misch:e.misch,deck:(e.deck??100)/100,aus:e.aus,bloecke:hatFx(e)&&hilfe?hilfe.gruppe(e,B):[]});if(isoliert(e)) legeEbenen(x,{...s,ebenen:[...E.filter(k=>k.in===e.id),e]},bilder,B,H,teil,frei);continue}
+    if(e.art==='gruppe'){if(offen.has(e.id)) await nimm({name:ebenenname(e),teiler:1,misch:e.misch,deck:(e.deck??100)/100,aus:e.aus,bloecke:hatFx(e)&&hilfe?hilfe.gruppe(e,B):[]});if(isoliert(e)&&!allein(e)) legeEbenen(x,{...s,ebenen:[...mitglieder(E,e),e,...kette(GM,e)]},bilder,B,H,teil,frei);continue}
     const oben=[];let j=i+1;while(e.art!=='farbe'&&E[j]?.schnitt&&E[j].art!=='gruppe'&&E[j].in===e.in) oben.push(E[j++]);i=j-1;if(!dran(e)) continue;
-    if(e.in&&!offen.has(e.in)){offen.add(e.in);await nimm({name:'</Layer group>',teiler:3})}
+    for(const g of kette(GM,e).reverse()) if(!offen.has(g.id)){offen.add(g.id);await nimm({name:'</Layer group>',teiler:3})}
     if(e.art!=='farbe'&&hatFx(e)&&!hilfe){const T=fxTeile(x,e,oben.filter(k=>!k.aus),s,bilder,B,H),b={...e};delete b.maske;if(T){const voll=q=>{const c=leinen();c.getContext('2d').drawImage(q,T.l,T.o);return c};for(const u of T.unten) await gib(b,voll(u.c),{zusatz:u.name,deck:u.deck*(e.deck??100)/100,misch:u.misch});await gib(b,voll(T.mitte))}legeEbenen(x,{...s,ebenen:[...G,e,...oben]},bilder,B,H,teil,frei);continue}
     if(e.art==='farbe') await farbe(e,x.canvas);else if(hilfe) await ganz(e);else if(e.art==='vektor'&&!hatFilter(e)&&e.fuell&&!e.rand&&!e.schatten&&!verzerrt(e)) await gib(e,null,{form:{farbe:e.farbe,voll:e.regel==='voll',teile:imFoto(e,B,H)}});else{const c=leinen();inhalt(c.getContext('2d'),e,s,bilder,B,H);gefiltert(c.getContext('2d'),e,B,H,null,bilder);await gib(e,c)}
     for(const [n,k] of oben.entries()){if(k.art!=='farbe'&&hilfe){await ganz(k,{schnitt:true});continue}if(k.art!=='farbe'){const c=leinen(),f=hatFx(k);if(f) legeEbenen(c.getContext('2d'),{ebenen:[{...k,schnitt:false,deck:100,misch:null,in:null,aus:false}],smart:s.smart},bilder,B,H);else inhalt(c.getContext('2d'),k,s,bilder,B,H);await gib(f?{...k,maske:null}:k,c,{schnitt:true});continue}
       const u=leinen(),b={...e,deck:100,aus:false};delete b.in;delete b.misch;delete b.fx;delete b.fuellung;legeEbenen(u.getContext('2d'),{smart:s.smart,ebenen:[b,...oben.slice(0,n).map(({in:_,...q})=>q)]},bilder,B,H);deckend(u,leinen().getContext('2d'));await farbe(k,u,{schnitt:true});u.width=u.height=1}
-    if(!(e.in&&isoliert(G.find(g=>g.id===e.in)))) legeEbenen(x,{...s,ebenen:[...G,e,...oben]},bilder,B,H,teil,frei);
+    if(!allein(e)) legeEbenen(x,{...s,ebenen:[...G,e,...oben]},bilder,B,H,teil,frei);
   }
 }
 // Knoten einer Form in Bildanteilen, für echte Formebenen in Photoshop
