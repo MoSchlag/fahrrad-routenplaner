@@ -84,7 +84,8 @@ Diese Datei hält fest, was besprochen und gebaut wurde. Sie ist öffentlich, de
 - Gewünscht: Texte aus PSD änderbar. Wie in Photoshop selbst bleibt zuerst das fertige Bild der Datei stehen (`ptext`), damit es auch ohne die Schrift stimmt. Erst „Text ändern“ macht echten Text daraus, an derselben Stelle. Fehlt die Schrift, sagt es die App.
 - Ein Text kann Läufe mit abweichender Größe, Farbe und Schrift haben (`laeufe`), sie wandern beim Tippen mit. Farbe, Schrift, Fett und Kursiv in der Leiste gelten für den ganzen Text.
 - Hat der Text eine Maske oder Verformung, kommt er beim Ändern in ein Smart Object, sonst passte beides nicht mehr.
-- Text auf einem Pfad wird beim Ändern gerade.
+- Text auf einer Bahn (`teile`, `bw`, `hv` am Text, `aufBahn` in `effekte.js`): Kreis, Bogen, Welle, selbst gezeichnet oder von einer vorhandenen Form. Bei geschlossenen Bahnen sitzt die Mitte des Texts am Anfangspunkt.
+- Die Bahn aus Photoshop steht im Abschnitt „Txt2“, der nicht öffentlich beschrieben ist. Die App übernimmt sie nur, wenn sie zur Lage des Texts passt, sonst wird er beim Ändern gerade. Nur an einer selbst gebauten Datei geprüft. Nach Photoshop geht so ein Text als Bild.
 - Verkrümmen (`verb`, `KRUMM` in `formen.js`): die 15 Arten aus Photoshop mit Biegung und Verzerrung, für Texte, Bilder und Formen. Adobes Formeln sind nicht öffentlich, die Arten sind nach Augenschein nachgebaut. Nach Photoshop geht nur Art und Wert, dort rechnet Photoshop selbst.
 - Glanz (`glanz`) und Muster (`muster`): Kacheln aus der PSD liegen als Bild im Speicher, dazu fünf eingebaute Muster und eigene Bilder. Die Kachelbreite ist ein Anteil der Bildbreite. Farbflächen können auch ein Muster tragen.
 - Effekte (`fx`): Schlagschatten, Schein außen und innen, Kontur, Farb- und Verlaufsüberlagerung, Schatten nach innen, abgeflachte Kante (nur ungefähr wie Photoshop). „Füllung der Ebene“ blendet den Inhalt aus, die Effekte bleiben. Größen sind Anteile der Bildbreite.
@@ -101,6 +102,11 @@ Diese Datei hält fest, was besprochen und gebaut wurde. Sie ist öffentlich, de
 - 16 Bit und CMYK sind mit selbst gebauten Dateien geprüft. Die Standardschrift der App heißt in Photoshop Helvetica Neue.
 - ag-psd erwartet Maßstab, Stärke und Bereich als Anteil (1 = 100 %), nicht in Prozent. Das war bei Verläufen zuerst falsch (hundertfach zu groß), ohne dass ein Leser es meldete. Nach Änderungen alle `UntF#Prc`-Werte in der Datei prüfen: nur `Scl ` darf über 100 liegen.
 - Geprüft mit psd-tools, ag-psd und dem eigenen Leser, noch nicht im echten Photoshop.
+
+## Selektive Farbkorrektur und Farb-Lookup (`ebenen.js`, `lut.js`)
+- Beides gehört zur Einstellungsebene, in dieser Reihenfolge: Regler, Farbmischung, selektive Farbkorrektur, Kurve, Lookup. Die Stärke regelt die Deckkraft der Ebene.
+- Die selektive Farbkorrektur rechnet wie der gleichnamige Filter von ffmpeg, geprüft mit höchstens einer Stufe Abweichung.
+- Lookups aus .cube und .3dl, auch aus Photoshop-Dateien. Gespeichert als kleines PNG bei den Ebenenbildern, damit Abgleich und Sicherung sie mitnehmen. Nach Photoshop geht eine .cube.
 
 ## Aussehen
 - Gewünscht: mittleres Grau statt fast Schwarz, das wirkte zu düster. Die Farben stehen oben in `foto.css` (`--g0` bis `--g3`). Nur die Diashow bleibt schwarz.
@@ -193,7 +199,7 @@ KI-Masken, Entfernen mit KI, Perspektive, Kameraprofile/Looks, virtuelle Kopien,
 
 ## Ideen für später
 1. Generatives Füllen mit erfundenem Inhalt bräuchte einen fremden Dienst, an den Fotos gehen. Nicht eingebaut, erst nach ausdrücklicher Entscheidung.
-2. Photoshop: selektive Farbkorrektur, Farb-Lookup, Text auf Pfad.
+2. Photoshop: Text auf einer Bahn bearbeitbar schreiben, Lookups aus Farbprofilen, Smartfilter.
 Vereinbarte Reihenfolge der Ausbaupakete: Ordnen (fertig), Zeigen (fertig), bessere Masken (fertig), gerade Linien (fertig).
 
 ## Große Ordner (gewünscht: mit 1400 Hochzeitsfotos flott)

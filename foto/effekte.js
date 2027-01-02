@@ -21,6 +21,12 @@ export function setze(x,e,g){ // Text um die Mitte herum zeichnen
   const S=satz(x,e,g),{Z,w,h}=S,G=e.laeufe&&grundlinien(x,e,g,S),sp=(e.sperr||0)/1000,bunt=!!e.laeufe;let y=-h/2;x.textAlign='left';x.textBaseline=bunt?'alphabetic':'middle';
   for(const [i,z] of Z.entries()){const l=e.ausricht==='links'?-w/2:e.ausricht==='rechts'?w/2-z.w:-z.w/2,Y=bunt?G[i].y:y+z.h/2;for(const q of z.s){x.font=q.f;x.fillStyle=q.farbe;if(!sp) x.fillText(q.t,l+q.x,Y);else{let X=l+q.x;for(const c of q.t){x.fillText(c,X,Y);X+=x.measureText(c).width+sp*q.g}}}y+=z.h}
 }
+export const istBahn=e=>e.art==='text'&&!!e.teile;
+export function aufBahn(x,e,g,Z){ // Zeichen einzeln auf den Linienzug setzen; e.versatz in % der Länge, e.ab Abstand in % der Schriftgröße, e.um andere Seite
+  if(!Z||!Z.l) return;const S=satz(x,{...e,text:(e.text||'').replace(/\n/g,' '),breit:0},g),z=S.Z[0],sp=(e.sperr||0)/1000,L=Z.l,ort=s=>{if(e.um) s=L-s;if(Z.zu) s=(s%L+L)%L;else if(s<0||s>L) return null;let a=0,b=Z.P.length-1;while(b-a>1){const m=a+b>>1;Z.P[m][2]<=s?a=m:b=m}const p=Z.P[a],q=Z.P[b],t=(s-p[2])/Math.max(1e-6,q[2]-p[2]);return [p[0]+(q[0]-p[0])*t,p[1]+(q[1]-p[1])*t]};
+  let s=(e.ausricht==='links'?0:e.ausricht==='rechts'?L-z.w:(Z.zu?0:L/2)-z.w/2)+(e.versatz||0)/100*L;if(Z.zu&&e.ausricht==='rechts') s-=0;x.textAlign='center';x.textBaseline='alphabetic';
+  for(const q of z.s){x.font=q.f;x.fillStyle=q.farbe;const C=[...q.t];let vor='',w0=0;for(const c of C){vor+=c;const w1=x.measureText(vor).width+sp*q.g*vor.length,w=w1-w0,m=s+w0+(w-sp*q.g)/2;w0=w1;if(c===' ') continue;const p=ort(m),d=Math.max(1,w/2),a=ort(m-d)||p,b=ort(m+d)||p;if(!p) continue;x.save();x.translate(...p);x.rotate(Math.atan2(b[1]-a[1],b[0]-a[0]));x.fillText(c,0,-(e.ab||0)/100*g);x.restore()}s+=w0}
+}
 export function aendereText(e,neu){ // Läufe beim Tippen mitführen
   if(e.laeufe){const a=e.text,L=e.laeufe.flatMap((l,i)=>Array(l.n).fill(i));let p=0,s=0;while(p<a.length&&p<neu.length&&a[p]===neu[p]) p++;while(s<a.length-p&&s<neu.length-p&&a[a.length-1-s]===neu[neu.length-1-s]) s++;
     const art=L[Math.max(0,p-1)]??0;L.splice(p,a.length-s-p,...Array(neu.length-s-p).fill(art));const N=[];for(const i of L.slice(0,Math.max(1,neu.length))) N.length&&N.at(-1).i===i?N.at(-1).n++:N.push({...e.laeufe[i],n:1,i});e.laeufe=N.map(({i,...l})=>l);if(!e.laeufe.length) delete e.laeufe}

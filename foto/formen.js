@@ -19,8 +19,14 @@ export function zeichnePfad(x,T,b,h){ // x steht in der Mitte des Rechtecks
 const bez=(a,b,c,d,t)=>{const s=1-t;return s*s*s*a+3*s*s*t*b+3*s*t*t*c+t*t*t*d};
 function grenzen(T){let l=1e9,r=-1e9,o=1e9,u=-1e9;const p=(x,y)=>{l=Math.min(l,x);r=Math.max(r,x);o=Math.min(o,y);u=Math.max(u,y)};for(const {zu,k} of T){k.forEach(q=>p(q[2],q[3]));for(let i=1;i<k.length+(zu?1:0);i++){const a=k[i-1],c=k[i%k.length];for(let t=.05;t<1;t+=.05) p(bez(a[2],a[4],c[0],c[2],t),bez(a[3],a[5],c[1],c[3],t))}}return {l,r,o,u}}
 export function normiere(e,B,H){ // Rechteck eines gezeichneten Pfads genau um die Form legen
-  if(e.maske||verzerrt(e)||!e.teile?.some(t=>t.k.length)) return;const g=grenzen(e.teile),b=e.gr*B,h=b*e.hv,bu=Math.max(g.r-g.l,.004),hu=Math.max(g.u-g.o,.004),cx=((g.l+g.r)/2-.5)*b,cy=((g.o+g.u)/2-.5)*h,w=(e.w||0)*Math.PI/180,rund=v=>+v.toFixed(5);
-  const l=(g.l+g.r)/2-bu/2,o=(g.o+g.u)/2-hu/2;for(const t of e.teile) t.k=t.k.map(q=>q.map((v,i)=>rund(i%2?(v-o)/hu:(v-l)/bu)));e.x+=(cx*Math.cos(w)-cy*Math.sin(w))/B;e.y+=(cx*Math.sin(w)+cy*Math.cos(w))/H;e.gr=bu*b/B;e.hv=hu*h/(bu*b);
+  if(e.maske||verzerrt(e)||!e.teile?.some(t=>t.k.length)) return;const W=e.bw===undefined?'gr':'bw',g=grenzen(e.teile),b=e[W]*B,h=b*e.hv,bu=Math.max(g.r-g.l,.004),hu=Math.max(g.u-g.o,.004),cx=((g.l+g.r)/2-.5)*b,cy=((g.o+g.u)/2-.5)*h,w=(e.w||0)*Math.PI/180,rund=v=>+v.toFixed(5);
+  const l=(g.l+g.r)/2-bu/2,o=(g.o+g.u)/2-hu/2;for(const t of e.teile) t.k=t.k.map(q=>q.map((v,i)=>rund(i%2?(v-o)/hu:(v-l)/bu)));e.x+=(cx*Math.cos(w)-cy*Math.sin(w))/B;e.y+=(cx*Math.sin(w)+cy*Math.cos(w))/H;e[W]=bu*b/B;e.hv=hu*h/(bu*b);
+}
+// Bahnen für Texte: e.teile wie beim Pfad, e.bw Breite des Rechtecks als Anteil der Bildbreite, e.hv Höhe durch Breite
+export const BAHNEN={kreis:['Kreis',1,()=>[{zu:true,k:[[.5-K/2,0,.5,0,.5+K/2,0],[1,.5-K/2,1,.5,1,.5+K/2],[.5+K/2,1,.5,1,.5-K/2,1],[0,.5+K/2,0,.5,0,.5-K/2]]}]],bogen:['Bogen',.3,()=>[{zu:false,k:[[0,1,0,1,.22,.3],[.28,0,.5,0,.72,0],[.78,.3,1,1,1,1]]}]],welle:['Welle',.25,()=>[{zu:false,k:[[0,.5,0,.5,.12,0],[.13,0,.25,0,.37,0],[.38,1,.75,1,.87,1],[.88,.5,1,.5,1,.5]]}]]};
+export function linienzug(T,b,h){ // {P:[[x,y,Strecke]], l Länge, zu}, von der Mitte aus gemessen
+  const P=[];let l=0,zu=false;const {k,zu:z}=T[0]||{k:[]};zu=!!z;const dazu=(x,y)=>{const a=P.at(-1);if(a) l+=Math.hypot(x-a[0],y-a[1]);P.push([x,y,l])};if(k.length<2) return null;dazu((k[0][2]-.5)*b,(k[0][3]-.5)*h);
+  for(let i=1;i<k.length+(zu?1:0);i++){const a=k[i-1],c=k[i%k.length];for(let t=1;t<=32;t++) dazu((bez(a[2],a[4],c[0],c[2],t/32)-.5)*b,(bez(a[3],a[5],c[1],c[3],t/32)-.5)*h)}return {P,l,zu};
 }
 // ---- Verzerren. e.netz: 4×4 Stützpunkte einer Bézierfläche, e.ecken: die vier Ecken (oben links, oben rechts, unten rechts, unten links), beides in 0..1
 export const verzerrt=e=>!!(e.netz||e.ecken||e.verb);

@@ -45,14 +45,21 @@ function pmaschine(b){
 function pschrift(n){ // PostScript-Name → Familie, fett, kursiv
   n=(n||'').replace(/\0/g,'');const [f,...r]=n.split('-'),art=r.join('-');let s=f.replace(/(PSMT|PS|MT)$/,'').replace(/([a-zäöü])([A-Z])/g,'$1 $2').replace(/([A-Z])([A-Z][a-z])/g,'$1 $2').replace(/_/g,' ').trim();return {schrift:s||'system-ui',fett:/bold|black|heavy|semi|demi/i.test(art)&&!/^light/i.test(art),kursiv:/ital|obli/i.test(art)||/^It$/.test(art)};
 }
-function psdText(z,W){
+// Text auf einem Pfad: Die Bahnen aller Texte stehen gemeinsam im Abschnitt „Txt2“, Schlüssel dort sind Ziffern.
+function pbahnen(b){try{const o=pmaschine(b),F=(o['0']||o)['8'],l=F&&(F['0']??F);return (Array.isArray(l)?l:[]).map(f=>{f=f?.['0']||f;const P=f?.['1']?.['0'],d=f?.['2']||{};return Array.isArray(P)&&P.length>=8&&P.length%8===0?{P,art:d['0'],bereich:d['6'],um:!!d['11']?.['0']}:null})}catch(e){console.warn('Textbahnen',e);return []}}
+function pbahn(q,M,W,H,R){ // Stützpunkte → Pfad im Rechteck der Bahn; null, wenn die Lage nicht zum Bild des Texts passt
+  const n=q.P.length/8;for(const T of [M,[1,0,0,1,0,0],[1,0,0,1,M[4],M[5]]]){const p=i=>[T[0]*q.P[i]+T[2]*q.P[i+1]+T[4],T[1]*q.P[i]+T[3]*q.P[i+1]+T[5]],S=Array.from({length:n},(_,i)=>[p(i*8),p(i*8+2),p(i*8+4),p(i*8+6)]),X=S.flat().map(a=>a[0]),Y=S.flat().map(a=>a[1]),l=Math.min(...X),r=Math.max(...X),o=Math.min(...Y),u=Math.max(...Y),rb=Math.max(R[2],R[3])*.35;
+    if(l>R[0]+rb||r<R[0]+R[2]-rb||o>R[1]+R[3]||u<R[1]||Math.max(r-l,u-o)>Math.max(W,H)*4) continue;const w=Math.max(2,r-l),h=Math.max(2,u-o),uv=a=>[(a[0]-l)/w,(a[1]-o)/h],zu=Math.hypot(S[0][0][0]-S[n-1][3][0],S[0][0][1]-S[n-1][3][1])<1,k=S.map((s,i)=>[...uv(i?S[i-1][2]:zu?S[n-1][2]:s[0]),...uv(s[0]),...uv(s[1])]);if(!zu) k.push([...uv(S[n-1][2]),...uv(S[n-1][3]),...uv(S[n-1][3])]);
+    return {teile:[{zu,k:k.map(a=>a.map(v=>+v.toFixed(5)))}],bw:w/W,hv:h/w,w:0,...(q.um?{um:true}:{}),versatz:+(Math.max(0,q.bereich?.[0]||0)/n*100).toFixed(2)}}return null;
+}
+function psdText(z,W,H,R,bahnen){
   const d=z.TySh;if(!d) return null;try{const v=new DataView(d.buffer,d.byteOffset,d.byteLength),M=[0,1,2,3,4,5].map(i=>v.getFloat64(2+i*8)),{o,p:danach}=pbeschreibung(d,56),krumm=(()=>{try{return pkrumm(pbeschreibung(d,danach+6).o)}catch{return null}})(),E=pmaschine(o.EngineData),D=E.EngineDict,Q=E.ResourceDict||E.DocumentResources||{},grund=(Q.StyleSheetSet?.[Q.TheNormalStyleSheet||0]||Q.StyleSheetSet?.[0])?.StyleSheetData||{};let text=(D.Editor.Text||o.Txt||'').replace(/\r\n?|\x03/g,'\n');if(text.endsWith('\n')) text=text.slice(0,-1);if(!text.trim()) return null;
     const mass=Math.hypot(M[2],M[3]),R=D.StyleRun.RunArray.map((r,i)=>{const s={...grund,...r.StyleSheet.StyleSheetData},c=s.FillColor?.Values,f=Q.FontSet?.[s.Font||0],p=pschrift(f?.Name);return {ps:[f?.Name?.replace(/\0/g,''),p.schrift,p.fett||!!s.FauxBold,p.kursiv||!!s.FauxItalic],n:D.StyleRun.RunLengthArray[i],px:(s.FontSize||12)*mass,farbe:c?'#'+(c.length>=4?c.slice(1,4):[c.at(-1),c.at(-1),c.at(-1)]).map(x=>Math.max(0,Math.min(255,Math.round(x*255))).toString(16).padStart(2,'0')).join(''):'#000000',schrift:p.schrift,fett:p.fett||!!s.FauxBold,kursiv:p.kursiv||!!s.FauxItalic,sperr:s.Tracking||0,zeile:s.AutoLeading===false&&s.Leading?s.Leading/(s.FontSize||12):1.2,gross:s.FontCaps===2}});
     let n=0,t='';for(const r of R){const a=text.slice(n,n+r.n);t+=r.gross?a.toUpperCase():a;n+=r.n}if(t.length===text.length) text=t;
-    const sicht=new Map();let k=0;for(const r of R){const a=[r.px.toFixed(2),r.farbe,r.schrift,r.fett,r.kursiv,r.zeile.toFixed(2)].join('|'),m=Math.max(0,Math.min(r.n,text.length-k));r.n=m;k+=m;sicht.set(a,(sicht.get(a)||0)+m);r.a=a}const haupt=[...sicht].sort((a,b)=>b[1]-a[1])[0][0],h=R.find(r=>r.a===haupt),P=D.ParagraphRun?.RunArray?.[0]?.ParagraphSheet?.Properties?.Justification||0,foto=D.Rendered?.Shapes?.Children?.[0]?.Cookie?.Photoshop;
+    const auf=bahnen?.[o.TextIndex],bahn=auf&&pbahn(auf,M,W,H,R);const sicht=new Map();let k=0;for(const r of R){const a=[r.px.toFixed(2),r.farbe,r.schrift,r.fett,r.kursiv,r.zeile.toFixed(2)].join('|'),m=Math.max(0,Math.min(r.n,text.length-k));r.n=m;k+=m;sicht.set(a,(sicht.get(a)||0)+m);r.a=a}const haupt=[...sicht].sort((a,b)=>b[1]-a[1])[0][0],h=R.find(r=>r.a===haupt),P=D.ParagraphRun?.RunArray?.[0]?.ParagraphSheet?.Properties?.Justification||0,foto=D.Rendered?.Shapes?.Children?.[0]?.Cookie?.Photoshop;
     const e={text,...(krumm?{verb:krumm}:{}),ps:h.ps,anker:[M[4],M[5]],gr:h.px/W,w:+(Math.atan2(M[1],M[0])*180/Math.PI).toFixed(3),farbe:h.farbe,schrift:h.schrift,fett:h.fett,kursiv:h.kursiv,zeile:+h.zeile.toFixed(3),...(h.sperr?{sperr:h.sperr}:{}),...(P===0||P===3?{ausricht:'links'}:P===1||P===4?{ausricht:'rechts'}:{})};
     if(sicht.size>1) e.laeufe=R.filter(r=>r.n).map(r=>({n:r.n,...(r.a===haupt?{}:{g:+(r.px/h.px).toFixed(4),...(Math.abs(r.zeile-h.zeile)>.004?{z:+r.zeile.toFixed(4)}:{}),farbe:r.farbe,ps:r.ps,schrift:r.schrift,fett:r.fett,kursiv:r.kursiv})}));
-    if(foto?.ShapeType===1&&foto.BoxBounds) e.breit=+((foto.BoxBounds[2]-foto.BoxBounds[0])*Math.hypot(M[0],M[1])/h.px).toFixed(4);return e;
+    if(bahn){delete e.verb;Object.assign(e,bahn)}else if(foto?.ShapeType===1&&foto.BoxBounds) e.breit=+((foto.BoxBounds[2]-foto.BoxBounds[0])*Math.hypot(M[0],M[1])/h.px).toFixed(4);return e;
   }catch(x){console.warn('Text nicht lesbar',x);return null}
 }
 const pkrumm=w=>{const a=(w?.warpStyle||'').replace(/^warp/,'');if(!a||a==='None'||a==='Custom') return null;return {art:a[0].toLowerCase()+a.slice(1),wert:Math.round(w.warpValue||0),h:Math.round(w.warpPerspective||0),v:Math.round(w.warpPerspectiveOther||0),...(w.warpRotate==='Vrtc'?{hoch:true}:{})}};
@@ -95,6 +102,8 @@ function pform(z){ // Formebene mit einfarbiger Füllung oder Kontur
 function peinstellung(z){
   const dv=k=>new DataView(z[k].buffer,z[k].byteOffset,z[k].byteLength),kl=(v,a=-100,b=100)=>Math.max(a,Math.min(b,Math.round(v))),gerade=()=>[[0,0],[255,255]],namen=['rgb','r','g','b'],leer=()=>({rgb:gerade(),r:gerade(),g:gerade(),b:gerade()});
   if(z.SoCo){const c=['Rd  ','Grn ','Bl  '].map(k=>pdoppel(z.SoCo,k));if(c.includes(null)) return null;return {art:'flaeche',farbe:'#'+c.map(v=>kl(v,0,255).toString(16).padStart(2,'0')).join(''),farbe2:'#ffffff',verlauf:''}}
+  if(z.selc){const v=dv('selc');return {art:'farbe',werte:{selektiv:{...(v.getUint16(2)?{abs:true}:{}),l:Array.from({length:9},(_,i)=>[0,1,2,3].map(j=>kl(v.getInt16(12+i*8+j*2))))}}}}
+  if(z.clrL){const o=pangaben(z.clrL,6);return o?.LUT3DFileData?{art:'farbe',werte:{lut:{roh:o.LUT3DFileData.slice(),name:o.LUT3DFileName||o.Nm||'Farb-Lookup'}}}:null}
   if(z.PtFl){const o=pangaben(z.PtFl,4);if(!o?.Ptrn?.Idnt) return null;return {art:'flaeche',farbe:'#808080',farbe2:'#ffffff',verlauf:'muster',muster:{id:o.Ptrn.Idnt,skala:o.Scl??100},...(o.Angl?{ungefaehr:true}:{})}}
   if(z.GdFl){const o=pangaben(z.GdFl,4),S=o&&pstufen(o);if(!S) return null;const t=(o.Type||'').trim();return {art:'flaeche',farbe:S[0][1],farbe2:S.at(-1)[1],verlauf:t==='Rdl'?'kreis':'gerade',winkel:((-(o.Angl??90))%360+360)%360,...(S.length>2||S.some(s=>s[2]<1)?{stufen:S}:{}),...(t!=='Lnr'&&t!=='Rdl'||(o.Scl??100)!==100?{ungefaehr:true}:{})}}
   const punkte=(f,n=16)=>Array.from({length:n+1},(_,i)=>{const x=Math.min(255,Math.round(i*256/n));return [x,kl(f(x/255)*255,0,255)]}),GRAU=[.3,.59,.11],grau=[...GRAU,...GRAU,...GRAU,0,0,0];
@@ -115,7 +124,7 @@ function peinstellung(z){
   if(z.blwh) return {art:'farbe',ungefaehr:true,werte:{saett:-100}};
   return null;
 }
-const PNICHT={GdFl:'Verlaufsfüllung',mixr:'Kanalmixer',clrL:'Farb-Lookup',phfl:'Fotofilter',post:'Tontrennung',selc:'Selektive Farbkorrektur',grdm:'Verlaufsumsetzung'};
+const PNICHT={GdFl:'Verlaufsfüllung',mixr:'Kanalmixer',clrL:'Farb-Lookup',phfl:'Fotofilter',post:'Tontrennung',grdm:'Verlaufsumsetzung'};
 function psaetze(R,gross){ // Ebenensätze; wirft RangeError, wenn das gelesene Stück zu kurz ist
   const v=new DataView(R.buffer,R.byteOffset,R.byteLength),n=Math.abs(v.getInt16(0));let p=2;const L=[];
   for(let i=0;i<n;i++){const e={t:v.getInt32(p),l:v.getInt32(p+4),b:v.getInt32(p+8),r:v.getInt32(p+12),kan:[],z:{}};const nk=v.getUint16(p+16);p+=18;for(let k=0;k<nk;k++){e.kan.push({id:v.getInt16(p),len:gross?Number(v.getBigUint64(p+2)):v.getUint32(p+2)});p+=gross?10:6}
@@ -135,7 +144,7 @@ async function psdEbenen(f,grenze){
   if(ganz&&!lang){ // 16 und 32 Bit liegen in einem eigenen Abschnitt weiter hinten
     ort+=4+await u(ort);while(ort+12<schluss){const b=await teil(f,ort,16),s=ptext(b,0,4);if(s!=='8BIM'&&s!=='8B64'){ort++;if(ort>schluss-12) break;continue}const key=ptext(b,4,4),z=gross&&PLANG.has(key),l=z?Number(new DataView(b.buffer).getBigUint64(8)):new DataView(b.buffer).getUint32(8),a=ort+(z?16:12);if(/^(Lr16|Lr32|Layr)$/.test(key)){ort=a;lang=l;break}ort=a+Math.ceil(l/4)*4}}
   if(!lang) throw new Error('Diese Datei enthält keine einzelnen Ebenen.');
-  const verweise=[],kacheln=[];{let o=p+g+g+await u(p+g,g);o+=4+await u(o);while(o+12<schluss){const b=await teil(f,o,16),s=ptext(b,0,4);if(s!=='8BIM'&&s!=='8B64'){o++;continue}const key=ptext(b,4,4),z=gross&&PLANG.has(key)||s==='8B64',v=new DataView(b.buffer),l=z?Number(v.getBigUint64(8)):v.getUint32(8),a=o+(z?16:12);if(/^(lnk[23D]|lnkE)$/.test(key)) verweise.push({a,l});if(/^Pat[t23]$/.test(key)) kacheln.push({a,l});o=a+Math.ceil(l/4)*4}}
+  const verweise=[],kacheln=[];let bahnen=null;{let o=p+g+g+await u(p+g,g);o+=4+await u(o);while(o+12<schluss){const b=await teil(f,o,16),s=ptext(b,0,4);if(s!=='8BIM'&&s!=='8B64'){o++;continue}const key=ptext(b,4,4),z=gross&&PLANG.has(key)||s==='8B64',v=new DataView(b.buffer),l=z?Number(v.getBigUint64(8)):v.getUint32(8),a=o+(z?16:12);if(/^(lnk[23D]|lnkE)$/.test(key)) verweise.push({a,l});if(/^Pat[t23]$/.test(key)) kacheln.push({a,l});if(key==='Txt2'&&l<4e7) bahnen=pbahnen(await teil(f,a,l));o=a+Math.ceil(l/4)*4}}
   let S;for(let n=Math.min(lang,4e6);;n=Math.min(lang,n*4)){try{S=psaetze(await teil(f,ort,n),gross);break}catch(e){if(!(e instanceof RangeError)||n>=lang) throw e}}
   const L=S.L;let q=ort+S.ende;for(const e of L) for(const c of e.kan){c.ort=q;q+=c.len}
   // Gruppen von oben nach unten auflösen
@@ -164,7 +173,7 @@ async function psdEbenen(f,grenze){
       for(let j=0,t=0;j<w*h;j++,t+=4){for(let c=0;c<n;c++){const s=E[c]?E[c][j]:0;px[c]=foto===5?voll-s:s}farbe(px,rgb);d[t]=rgb[0];d[t+1]=rgb[1];d[t+2]=rgb[2];d[t+3]=A?A[j]/voll*255:255;if(d[t+3]<255) dicht=false}
       let [c,x]=leinen(w,h);x.putImageData(I,0,0);if(z<1){const [c2,x2]=leinen(Math.max(1,Math.round(w*z)),Math.max(1,Math.round(h*z)));x2.imageSmoothingQuality='high';x2.drawImage(c,0,0,c2.width,c2.height);c=c2}
       const M=await maske(i);if(erste&&dicht&&aussen===undefined&&!o.aus&&o.deck===100&&!o.fx&&o.misch==='source-over'&&!M.length&&e.l<=0&&e.t<=0&&e.r>=W&&e.b>=H) o.grund=true;
-      Object.assign(o,{art:'bild',bild:await png(c),x:(e.l+w/2)/W,y:(e.t+h/2)/H,gr:w/W});R=[e.l,e.t,w,h];const tx=!o.grund&&psdText(e.z,W);if(tx){tx.anker=[tx.anker[0]/W,tx.anker[1]/H,o.x,o.y,H/W];o.ptext=tx}
+      Object.assign(o,{art:'bild',bild:await png(c),x:(e.l+w/2)/W,y:(e.t+h/2)/H,gr:w/W});R=[e.l,e.t,w,h];const tx=!o.grund&&psdText(e.z,W,H,R,bahnen);if(tx){tx.anker=[tx.anker[0]/W,tx.anker[1]/H,o.x,o.y,H/W];o.ptext=tx}
       const sm=!o.grund&&psmart(e.z),dt=sm&&drin.get(sm.id);if(dt){const k=await teil(f,dt.ab,16);if(plesbar(k)) o.smart={id:sm.id,netz:sm.netz,name:dt.name,psd:ptext(k,0,4)==='8BPS',ecken:[0,1,2,3].map(j=>[sm.t[j*2]/W,sm.t[j*2+1]/H]),datei:f.slice(dt.ab,dt.ab+dt.n)}}if(o.grund) Object.assign(o,{l:e.l*z,t:e.t*z,b:w*z,h:h*z})}
     else{const a=peinstellung(e.z);if(!a){for(const k in PNICHT) if(e.z[k]) nicht.add(`${PNICHT[k]} („${e.name}“)`);postMessage({schritt:1});continue}if(a.ungefaehr) nicht.add(`„${e.name}“ wirkt nur ungefähr gleich`);delete a.ungefaehr;Object.assign(o,a);R=[0,0,W,H]}
     erste=false;const M=[];for(const j of [...(eigene?[]:[i]),...e.eltern]) M.push(...await maske(j));

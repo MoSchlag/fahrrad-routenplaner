@@ -5,6 +5,7 @@ import {legeEbenen,hatHinter,zerlege,bilderVon} from './ebenen.js';
 import {Schreiber,ebenenLesen} from './psd.js';
 import {Angaben} from './psdangaben.js';
 import {normiere} from './formen.js';
+import {lies as lutLies,alsBild as lutBild} from './lut.js';
 import {finde as findeObjektiv,werte as objektivWerte} from './objektiv.js';
 import {fertige,gesamtfaktor,hatSchluss,brauchtMotiv} from './allerlei.js';
 import {Labor,$,el,kopie} from './werkzeuge.js';
@@ -274,7 +275,7 @@ const bildIds=s=>[...new Set([...bilderVon(s.ebenen,s.smart),...(s.streifen?.bil
 async function ebenenbilder(f){const m=new Map();for(const e of bildIds(f.settings).map(id=>({id}))){const b=labor?.bilder.get(e.id);if(b) m.set(e.id,b);else{const a=await sp.hole('ebenen',e.id);if(a) m.set(e.id,await createImageBitmap(new Blob([a])));else abgleich.will([['ebenen',e.id]])}}return m}
 function begrenze(q,max){const z=max/Math.max(q.width,q.height);if(z>=1) return q;const c=el('canvas',{width:Math.round(q.width*z),height:Math.round(q.height*z)}),x=c.getContext('2d');x.imageSmoothingQuality='high';x.drawImage(q,0,0,c.width,c.height);q.close?.();return c}
 async function oeffne(f){
-  try{labor??=new Labor({zu:()=>ansicht.zu,zuGeaendert:()=>ansicht.r.merkeZu([...ansicht.zu]),schritt:()=>ansicht.linksLabor(),stile:alleStile,stilMerken,geaendert,melde,fehler,info,bildEbene,psdOeffnen,motivAblegen,motivAblage:()=>motivAblage,ladeBild:async id=>{const a=await sp.hole('ebenen',id);if(a) labor.bilder.set(id,await createImageBitmap(new Blob([a])))},neuLaden:()=>offen&&oeffne(offen)})}catch(e){return fehler('Die Bearbeitung startet nicht.',e)}
+  try{labor??=new Labor({zu:()=>ansicht.zu,zuGeaendert:()=>ansicht.r.merkeZu([...ansicht.zu]),schritt:()=>ansicht.linksLabor(),stile:alleStile,stilMerken,geaendert,melde,fehler,info,bildEbene,lutLaden,psdOeffnen,motivAblegen,motivAblage:()=>motivAblage,ladeBild:async id=>{const a=await sp.hole('ebenen',id);if(a) labor.bilder.set(id,await createImageBitmap(new Blob([a])))},neuLaden:()=>offen&&oeffne(offen)})}catch(e){return fehler('Die Bearbeitung startet nicht.',e)}
   const marke=oeffne.m=Symbol(),aktuell=()=>oeffne.m===marke&&!$('#labor').hidden;offen=f;if(!$('#labor').hidden||$('#bibliothek').hidden===false) oeffne.y??=scrollY;$('#bibliothek').hidden=true;$('#labor').hidden=false;$('#titel').textContent=f.name;bewertung();labor.umstellen(ansicht.an);labor.oeffne(f);ansicht.modul();
   const lage=t=>{if(aktuell()) $('#lage').textContent=t};
   if(!da(f)){const g=await sp.hole('bilder',f.key),eb=await ebenenbilder(f);if(!aktuell()) return;labor.bilder=eb;if(g) labor.lade(await createImageBitmap(new Blob([g])));return lage('Nur kleine Vorschau: Original ist nicht verbunden')}
@@ -563,6 +564,9 @@ function katalogNimm(paar,S,o){
   const neu_={};if(o.s) for(const s of S){const id='lr'+s.id+'_'+s.name.length,t=ordnung.sammlungen[id]??={name:s.name.slice(0,80),z:Date.now(),fotos:{}};if(t.weg){t.weg=false;t.z=spaeter(t.z)}for(const [f,k] of paar) if(k.in.includes(s.id)&&!(t.fotos[f.key]>0)) t.fotos[f.key]=spaeter(t.fotos[f.key]);neu_[id]=t}
   if(Object.keys(neu_).length) ordnungNeu({sammlungen:neu_});zeige();hinweis();melde([o.s&&S.length?`${S.length===1?'Eine Sammlung':S.length+' Sammlungen'} übernommen`:'',n?`${n===1?'ein Foto':n+' Fotos'} ergänzt`:''].filter(Boolean).join(', ')+'.',6000);
 }
+// ---- Farb-Lookup: als kleines Bild bei den Ebenenbildern ablegen, dann geht es beim Abgleich und in der Sicherung mit
+async function lutAblegen(text,lege){const b=await new Promise(r=>lutBild(lutLies(text)).toBlob(r,'image/png')),a=await b.arrayBuffer();if(lege) return lege(a,'l');const id='l'+Date.now().toString(36)+Math.random().toString(36).slice(2,7);await sp.setze('ebenen',id,a);labor.bilder.set(id,await createImageBitmap(new Blob([a])));return id}
+async function lutLaden(){const d=await waehleDatei('.cube,.3dl');if(!d) return null;if(d.size>6e7) {melde('Diese Datei ist zu groß.');return null}try{return {bild:await lutAblegen(await d.text()),name:d.name}}catch(e){fehler('Dieser Farb-Lookup lässt sich nicht laden.',e);return null}}
 // ---- Photoshop-Datei mit ihren Ebenen als neues Foto öffnen: die unterste deckende Ebene wird das Foto, der Rest liegt darüber
 // vier Ecken (Bildanteile) → Lage, Größe und Drehung; nur wenn nötig mit Verzerrung
 function ausEcken(q,W,H){
@@ -588,6 +592,7 @@ async function psdOeffnen(f){
       const {bild,maske,gruppe,schnitt,aus,grund,smart:q,l:_l,t:_t,b:_b,h:_h,...e}=o;let S=null;if(q&&!maske) try{S=await inhaltVon(q,tief)}catch(x){console.warn(q.name,x)}
       if(S) Object.assign(e,{smart:q.id,w:0},ausEcken(q.ecken,K.W,K.H),q.netz?{netz:q.netz}:{});else if(bild) e.id=await lege(bild,'p');
       await fxMuster(e,M,K.W/K.z,e.name);if(e.muster){const q=await nimmMuster(e.muster,M,K.W/K.z);if(!q){nicht.add(`Muster („${e.name}“)`);return}e.muster=q}
+      if(e.werte?.lut){const q=e.werte.lut;try{e.werte.lut={bild:await lutAblegen(new TextDecoder('latin1').decode(q.roh),lege),name:String(q.name).split(/[\\/]/).pop()}}catch(x){console.warn(x);nicht.add(`Farb-Lookup („${e.name}“)`);return}}
       if(e.ptext){if(S) delete e.ptext;else e.ptext.g0=e.gr}if(e.art==='vektor') normiere(e,K.W,K.H);if(maske) e.maske={bild:await lege(maske,'q')};if(aus) e.aus=true;if(e.misch==='source-over') delete e.misch;if(e.art==='bild') e.w??=0;if(gruppe!==undefined) e.in='g'+gruppe;if(schnitt&&E.length&&E.at(-1).in===e.in) e.schnitt=true;E.push(e)});
       for(const g of r.gruppen){await fxMuster(g,M,K.W/K.z,g.name);const l=E.findLastIndex(e=>e.in==='g'+g.i);if(l>=0) E.splice(l+1,0,{art:'gruppe',id:'g'+g.i,name:g.name,deck:g.deck,...(g.fx?{fx:g.fx}:{}),...(g.aus?{aus:true}:{})})}r.nicht.forEach(t=>nicht.add(t));return {E,K}};
     const {E,K}=await lies(await datei(f),0),r={nicht:[...nicht]};

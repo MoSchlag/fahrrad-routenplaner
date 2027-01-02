@@ -3,6 +3,7 @@
 import {zerlege,ebenenmass,istVoll,umfang} from './ebenen.js';
 import {Schreiber} from './psd.js';
 import {satz,grundlinien,kachel} from './effekte.js';
+import {alsCube} from './lut.js';
 import {verzerrt,abbildung,durch} from './formen.js';
 const MISCH={'source-over':'normal','soft-light':'soft light','hard-light':'hard light','color-dodge':'color dodge','color-burn':'color burn',lighter:'linear dodge'};
 const rgb=f=>({r:parseInt(f.slice(1,3),16),g:parseInt(f.slice(3,5),16),b:parseInt(f.slice(5,7),16)}),px=v=>({units:'Pixels',value:Math.max(0,+v.toFixed(2))});
@@ -48,7 +49,7 @@ function textAusBild(x,e,B,H){ // noch ungeänderter Text aus Photoshop: gleiche
 }
 const H0=(A,B,H)=>A[4]?A[4]*B:H;
 const png=async(c)=>new Uint8Array(await(await new Promise(r=>c.toBlob(r,'image/png'))).arrayBuffer());
-const nurKrumm=e=>e.art==='text'&&!!e.verb&&!e.ecken&&!e.netz; // das kann ein Photoshop-Text selbst
+const nurKrumm=e=>!e.teile&&e.art==='text'&&!!e.verb&&!e.ecken&&!e.netz; // das kann ein Photoshop-Text selbst
 export class Angaben{
   // holeDatei(id): ursprüngliche Bytes eines eingefügten Bilds
   static async neu(s,bilder,holeDatei){const {writePsd}=await import('./vendor/agpsd/agpsd.js');return Object.assign(new Angaben(),{writePsd,s,bilder,holeDatei,dateien:new Map(),muster:new Map(),tiefe:0})}
@@ -56,6 +57,11 @@ export class Angaben{
     const q=kachel(f,this.bilder);if(!q) return null;const w=f.kachel*B,z=Math.min(1,2000/w),W=Math.max(1,Math.round(w*z)),H=Math.max(1,Math.round(w*z*q.height/q.width)),k=(f.bild||f.art+f.farbe)+W;let M=this.muster.get(k);if(!M){const c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');x.imageSmoothingQuality='high';x.drawImage(q,0,0,W,H);this.muster.set(k,M={id:crypto.randomUUID(),name:'Muster '+(this.muster.size+1),x:0,y:0,bounds:{x:0,y:0,w:W,h:H},data:new Uint8Array(x.getImageData(0,0,W,H).data.buffer)})}return {...M,skala:+(1/z).toFixed(4)}}
   hilfsdatei(ebene,mehr={}){return bloecke(this.writePsd({width:1,height:1,children:[{name:'x',...ebene}],...mehr},{invalidateTextLayers:false,generateThumbnail:false}))}
   gruppe(e,B){return bloecke(this.writePsd({width:1,height:1,children:[{name:'x',opened:true,children:[],effects:effekte(e,B,this)}]},{generateThumbnail:false}),1).ebene.filter(([k])=>k==='lfxs'||k==='lfx2')}
+  schritt(q){ // ein Schritt aus alsSchritte() als Einstellungsebene
+    if(q.matrix) return this.mixer(q.matrix);
+    if(q.selektiv){const N=['reds','yellows','greens','cyans','blues','magentas','whites','neutrals','blacks'];return this.hilfsdatei({adjustment:{type:'selective color',mode:q.selektiv.abs?'absolute':'relative',...Object.fromEntries(N.map((n,i)=>{const [c,m,y,k]=q.selektiv.l[i].map(Math.round);return [n,{c,m,y,k}]}))}}).ebene.filter(([k])=>k==='selc')}
+    const b=this.bilder.get(q.lut.bild);if(!b) return [];const name=(q.lut.name||'Farb-Lookup').replace(/\.\w+$/,'')+'.cube';return this.hilfsdatei({adjustment:{type:'color lookup',lookupType:'3dlut',name,dither:true,lutFormat:'cube',dataOrder:'rgb',tableOrder:'bgr',lut3DFileData:new TextEncoder().encode(alsCube(b,q.lut.name)),lut3DFileName:name}}).ebene.filter(([k])=>k==='clrL');
+  }
   mixer(M){const z=v=>Math.max(-200,Math.min(200,Math.round(v*100))),k=i=>({red:z(M[i*3]),green:z(M[i*3+1]),blue:z(M[i*3+2]),constant:z(M[9+i])});return this.hilfsdatei({adjustment:{type:'channel mixer',monochrome:false,red:k(0),green:k(1),blue:k(2)}}).ebene.filter(([k])=>k==='mixr')}
   alsSmart(e){return (e.art==='bild'&&!e.rahmen&&(!!e.smart||verzerrt(e))||/^(text|vektor)$/.test(e.art)&&verzerrt(e)&&!nurKrumm(e))&&this.tiefe<4}
   async inhalt(e,x,bb,hh){ // eingebettete Datei: das Originalbild, sonst eine eigene Photoshop-Datei mit den Ebenen des Smart Objects
@@ -67,7 +73,7 @@ export class Angaben{
   }
   // alle Zusatzblöcke einer Ebene; B,H: Größe der Datei in Pixeln
   async fuer(x,e,B,H){
-    const q={},U=e.fx?.muster?umfang(x,e,this.bilder,B,H):null,fx=effekte(e,B,this,U?[U.l,U.o]:undefined);if(fx) q.effects=fx;const text_=e.art==='text'&&(!verzerrt(e)||nurKrumm(e))&&e.text.trim()?text(x,e,B,H):e.ptext?.anker&&!verzerrt(e)&&!e.spiegel&&!e.rahmen&&!e.maske?textAusBild(x,e,B,H):null;if(text_) q.text=text_;
+    const q={},U=e.fx?.muster?umfang(x,e,this.bilder,B,H):null,fx=effekte(e,B,this,U?[U.l,U.o]:undefined);if(fx) q.effects=fx;const text_=e.teile&&e.art==='text'||e.ptext?.teile?null:e.art==='text'&&(!verzerrt(e)||nurKrumm(e))&&e.text.trim()?text(x,e,B,H):e.ptext?.anker&&!verzerrt(e)&&!e.spiegel&&!e.rahmen&&!e.maske?textAusBild(x,e,B,H):null;if(text_) q.text=text_;
     else if(this.alsSmart(e)){const D=await this.inhalt(e,x,B,H);if(D){const [b,h]=ebenenmass(x,e,this.bilder,B,H),w=(e.w||0)*Math.PI/180,M=e.ecken&&abbildung(e.ecken),P=(u,v)=>{if(e.spiegel) u=1-u;const [a,c]=M?durch(M,u,v):[u,v],X=(a-.5)*b,Y=(c-.5)*h;return [e.x*B+X*Math.cos(w)-Y*Math.sin(w),e.y*H+X*Math.sin(w)+Y*Math.cos(w)]};
       const N=e.netz&&[...Array(16).keys()].map(i=>{const [u,v]=e.netz[e.spiegel?(i&12)+3-(i&3):i];return {x:(e.spiegel?1-u:u)*D.W,y:v*D.H}}),bounds={top:px(0),left:px(0),bottom:px(D.H),right:px(D.W)};
       q.placedLayer={id:D.id,placed:crypto.randomUUID(),type:'raster',transform:[P(0,0),P(1,0),P(1,1),P(0,1)].flat(),width:D.W,height:D.H,warp:{style:N?'custom':'none',value:0,perspective:0,perspectiveOther:0,rotate:'horizontal',...(e.verb?verkruemmt(e.verb):{}),bounds,uOrder:4,vOrder:4,...(N?{customEnvelopeWarp:{meshPoints:N}}:{})}}}}
