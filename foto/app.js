@@ -1,7 +1,8 @@
 import {lies,schreibe,neu,ZAHLEN,WIRKUNG} from './xmp.js';
 import {TIF,RAW,istFoto,infos,vorschau,bitmap,ungedreht,rohdaten,exifBlock} from './datei.js';
 import {Werkbank,geometrie,umkehr} from './entwickeln.js';
-import {legeEbenen,hatHinter} from './ebenen.js';
+import {legeEbenen,hatHinter,zerlege} from './ebenen.js';
+import {PSD,Schreiber,ebenenLesen} from './psd.js';
 import {fertige,gesamtfaktor,hatSchluss,brauchtMotiv} from './allerlei.js';
 import {Labor,$,el,kopie} from './werkzeuge.js';
 import {STILE} from './stile.js';
@@ -264,11 +265,11 @@ async function zieheUm(l){
 
 // ---- Entwickeln
 // alle Bilder, die in den Einstellungen eines Fotos vorkommen
-const bildIds=s=>[...new Set([...s.ebenen.filter(e=>e.art==='bild').map(e=>e.id),...(s.streifen?.bilder||[]),s.plakat?.bild,s.plakat?.motivId].filter(Boolean))];
+const bildIds=s=>[...new Set([...s.ebenen.flatMap(e=>[e.art==='bild'&&e.id,e.maske?.bild]),...(s.streifen?.bilder||[]),s.plakat?.bild,s.plakat?.motivId].filter(Boolean))];
 async function ebenenbilder(f){const m=new Map();for(const e of bildIds(f.settings).map(id=>({id}))){const b=labor?.bilder.get(e.id);if(b) m.set(e.id,b);else{const a=await sp.hole('ebenen',e.id);if(a) m.set(e.id,await createImageBitmap(new Blob([a])));else abgleich.will([['ebenen',e.id]])}}return m}
 function begrenze(q,max){const z=max/Math.max(q.width,q.height);if(z>=1) return q;const c=el('canvas',{width:Math.round(q.width*z),height:Math.round(q.height*z)}),x=c.getContext('2d');x.imageSmoothingQuality='high';x.drawImage(q,0,0,c.width,c.height);q.close?.();return c}
 async function oeffne(f){
-  try{labor??=new Labor({zu:()=>ansicht.zu,zuGeaendert:()=>ansicht.r.merkeZu([...ansicht.zu]),schritt:()=>ansicht.linksLabor(),stile:alleStile,stilMerken,geaendert,melde,fehler,info,bildEbene,motivAblegen,motivAblage:()=>motivAblage,ladeBild:async id=>{const a=await sp.hole('ebenen',id);if(a) labor.bilder.set(id,await createImageBitmap(new Blob([a])))},neuLaden:()=>offen&&oeffne(offen)})}catch(e){return fehler('Die Bearbeitung startet nicht.',e)}
+  try{labor??=new Labor({zu:()=>ansicht.zu,zuGeaendert:()=>ansicht.r.merkeZu([...ansicht.zu]),schritt:()=>ansicht.linksLabor(),stile:alleStile,stilMerken,geaendert,melde,fehler,info,bildEbene,psdOeffnen,motivAblegen,motivAblage:()=>motivAblage,ladeBild:async id=>{const a=await sp.hole('ebenen',id);if(a) labor.bilder.set(id,await createImageBitmap(new Blob([a])))},neuLaden:()=>offen&&oeffne(offen)})}catch(e){return fehler('Die Bearbeitung startet nicht.',e)}
   const marke=oeffne.m=Symbol(),aktuell=()=>oeffne.m===marke&&!$('#labor').hidden;offen=f;if(!$('#labor').hidden||$('#bibliothek').hidden===false) oeffne.y??=scrollY;$('#bibliothek').hidden=true;$('#labor').hidden=false;$('#titel').textContent=f.name;bewertung();labor.umstellen(ansicht.an);labor.oeffne(f);ansicht.modul();
   const lage=t=>{if(aktuell()) $('#lage').textContent=t};
   if(!da(f)){const g=await sp.hole('bilder',f.key);if(g&&aktuell()) labor.lade(await createImageBitmap(new Blob([g])));return lage('Nur kleine Vorschau: Original ist nicht verbunden')}
@@ -277,7 +278,7 @@ async function oeffne(f){
     if(!f.gelesen||veraltet(f)) await lese(f);if(!aktuell()) return;labor.bilder=await ebenenbilder(f);
     const D=await datei(f),v=await vorschau(D,await infos(D));
     const lr=f.raw&&ausLightroom(f);if(lr&&v){} // fertige Lightroom-Vorschau nicht als Ausgangsbild nehmen, sonst wirkt alles doppelt
-    else if(v){try{const b0=await bitmap(v,undefined,4096),q=begrenze(b0,4096);if(b0.nurMini) setTimeout(()=>aktuell()&&melde('Photoshop hat hier nur eine Miniatur abgelegt. Speichere die Datei dort mit „Kompatibilität maximieren“, dann siehst du sie groß.',9000),300);if(!aktuell()) return;labor.oeffne(f);labor.lade(q);q.close?.()}catch(e){if(!f.raw) throw e}}
+    else if(v){try{const b0=await bitmap(v,undefined,4096),q=begrenze(b0,4096);if(b0.nurMini) setTimeout(()=>aktuell()&&melde('Photoshop hat hier nur eine Miniatur abgelegt. Groß siehst du sie unter „Ebenen“ mit „Photoshop-Ebenen öffnen“.',9000),300);if(!aktuell()) return;labor.oeffne(f);labor.lade(q);q.close?.()}catch(e){if(!f.raw) throw e}}
     else if(!f.raw) throw new Error('keine Bilddaten');
     if(f.raw){lage('RAW wird entwickelt …');try{const r=await rohdaten(D,true);if(!aktuell()) return;labor.lade(r);lage('')}catch(e){console.warn(e);if(!v) throw e;if(!aktuell()) return;if(lr){const q=begrenze(await bitmap(v),4096);f.info={...f.info,aufBild:1};f.settings=neu();f.hat=false;labor.oeffne(f);labor.lade(q);q.close?.();return lage('Fertiges Bild aus Lightroom: Dieses RAW kann die App nicht entwickeln')}lage('Kamera-Vorschau: dieses RAW lässt sich nicht entwickeln')}}
     else lage('');
@@ -315,9 +316,10 @@ const stapel=(...k)=>el('div',{className:'stapel'},...k.map(([t,f,c])=>el('butto
 function exportDialog(l){
   const ohneDatei=l.filter(f=>!da(f)).length;l=l.filter(da);if(!l.length) return melde('Bitte zuerst den Ordner mit den Originalen verbinden.');
   dialog(l.length>1?`${l.length} Fotos exportieren`:'Foto exportieren',d=>{
-    const g=el('select',{},...[[0,'Volle Größe'],[4096,'Groß, 4096 Pixel'],[2048,'Mittel, 2048 Pixel'],[1200,'Klein zum Verschicken, 1200 Pixel']].map(([v,t])=>el('option',{value:v,textContent:t}))),q=el('select',{},...[['.92','JPEG, sehr gut'],['.98','JPEG, höchste Qualität'],['.8','JPEG, kleine Datei'],['png','PNG, verlustfrei']].map(([v,t])=>el('option',{value:v,textContent:t})));
+    const g=el('select',{},...[[0,'Volle Größe'],[4096,'Groß, 4096 Pixel'],[2048,'Mittel, 2048 Pixel'],[1200,'Klein zum Verschicken, 1200 Pixel']].map(([v,t])=>el('option',{value:v,textContent:t}))),q=el('select',{},...[['.92','JPEG, sehr gut'],['.98','JPEG, höchste Qualität'],['.8','JPEG, kleine Datei'],['png','PNG, verlustfrei'],['psd','Photoshop-Datei mit Ebenen']].map(([v,t])=>el('option',{value:v,textContent:t})));
+    const ph=el('p',{className:'klein',hidden:true,textContent:'Foto und Ebenen kommen einzeln in die Datei, mit Masken, Gruppen und Mischmodi. Texte und Einstellungen werden dabei zu Bildern, reine Gradationskurven bleiben einstellbar. Rahmen, Effekte aus „Allerlei“ und Wasserzeichen sind nicht dabei.'});q.onchange=()=>ph.hidden=q.value!=='psd';
     const ws=el('select',{},el('option',{value:'',textContent:'Ohne'}),...(wzDa()?[el('option',{value:'an',textContent:'Mit '+(wz.bild?'Logo':`„${wz.text}“`)})]:[]),el('option',{value:'neu',textContent:wzDa()?'Ändern …':'Einrichten …'}));ws.value=wz.an&&wzDa()?'an':'';ws.onchange=()=>{if(ws.value==='neu') return wasserzeichen(()=>exportDialog(l),l[0]);wz.an=ws.value==='an';sp.setze('sonst','wasserzeichen',wz).catch(()=>{})};
-    d.append(el('label',{},'Größe',g),el('label',{},'Format',q),el('label',{},'Wasserzeichen',ws));if(ohneDatei) d.append(el('p',{className:'warn',textContent:`${ohneDatei} Fotos fehlen, weil ihr Original nicht verbunden ist.`}));d.append(stapel(['Exportieren',()=>laufExport(l,+g.value,q.value,ws.value==='an'),'go']));
+    d.append(el('label',{},'Größe',g),el('label',{},'Format',q),ph,el('label',{},'Wasserzeichen',ws));if(ohneDatei) d.append(el('p',{className:'warn',textContent:`${ohneDatei} Fotos fehlen, weil ihr Original nicht verbunden ist.`}));d.append(stapel(['Exportieren',()=>laufExport(l,+g.value,q.value,ws.value==='an'),'go']));
   });
 }
 async function laufExport(l,max,q,mitWz){
@@ -328,19 +330,23 @@ async function laufExport(l,max,q,mitWz){
   const d=fertig.length>1?await zip(fertig):fertig[0],teilbar=fertig.length<=20&&navigator.canShare?.({files:fertig});
   dialog(fertig.length>1?`${fertig.length} Fotos sind fertig`:'Foto ist fertig',m=>{if(schief.length) m.append(el('p',{className:'warn',textContent:'Nicht geklappt: '+schief.join(', ')}));m.append(stapel([fertig.length>1?`Alle als ZIP sichern (${(d.size/1e6).toFixed(1)} MB)`:`Sichern (${(d.size/1e6).toFixed(1)} MB)`,()=>sichere(d),'go'],...(teilbar?[['Teilen oder in „Fotos“ sichern',()=>navigator.share({files:fertig}).catch(e=>{if(e.name!=='AbortError') fehler('Teilen klappt nicht.',e)})]]:[])))});
 }
-async function ausentwickelt(f,max,leer){
+async function ausentwickelt(f,max,leer,inPsd){
   const D=await datei(f),i=await infos(D);let quelle,w=klein??=new Werkbank();
   if(f.raw) try{quelle=await rohdaten(D,!!max&&max<=2048)}catch(e){console.warn(e)}
   let S=f.settings;if(!quelle){const v=await vorschau(D,i);if(!v) throw new Error('keine Bilddaten');quelle=await bitmap(v);if(ausLightroom(f)) S=neu()}
   const ebenen=await ebenenbilder(f);w.lade(quelle);quelle.close?.();quelle=null;
-  const G=geometrie(S.crop,w.w,w.h,f.drehung);if(hatSchluss(S)) max=Math.min(max||Infinity,7000);if(max) max/=gesamtfaktor(S,G.w,G.h);const z=max?Math.min(1,max/Math.max(G.w,G.h)):1,B=Math.round(G.w*z),H=Math.round(G.h*z),c=el('canvas',{width:B,height:H}),x=c.getContext('2d');if(!x) throw new Error('zu groß für dieses Gerät, bitte kleinere Größe wählen');
+  const G=geometrie(S.crop,w.w,w.h,f.drehung);if(hatSchluss(S)&&!inPsd) max=Math.min(max||Infinity,7000);if(max&&!inPsd) max/=gesamtfaktor(S,G.w,G.h);const z=max?Math.min(1,max/Math.max(G.w,G.h)):1,B=Math.round(G.w*z),H=Math.round(G.h*z),c=el('canvas',{width:B,height:H}),x=c.getContext('2d');if(!x) throw new Error('zu groß für dieses Gerät, bitte kleinere Größe wählen');
   // in Kacheln rechnen, das schont den Speicher auf dem iPad
   const K=2048,male=(frei,ziel=x)=>{for(let b=0;b<H;b+=K)for(let a=0;a<B;a+=K){const k=Math.min(K,B-a),h=Math.min(K,H-b);w.zeichne(S,{breite:k,hoehe:h,dreh:f.drehung,frei,sicht:{x:a/B,y:b/H,w:k/B,h:h/H}});ziel.drawImage(w.c,a,b)}};
-  male(0);if(hatHinter(S)){legeEbenen(x,S,ebenen,B,H,'hinten');male(1)}
+  male(0);
+  if(inPsd){const P=new Schreiber(B,H),nimm=o=>P.dazu(o);await nimm({name:'Foto',c});if(hatHinter(S)){await zerlege(x,S,ebenen,B,H,'hinten',nimm);const m=el('canvas',{width:B,height:H});male(1,m.getContext('2d'));await nimm({name:'Motiv',c:m});x.drawImage(m,0,0);m.width=m.height=1}
+    w.lade(el('canvas',{width:2,height:2}));await zerlege(x,S,ebenen,B,H,'vorn',nimm);return P.fertig(c,ohne(f.name)+'-Ebenen.psd')}
+  if(hatHinter(S)){legeEbenen(x,S,ebenen,B,H,'hinten');male(1)}
   let motiv;if(brauchtMotiv(S)){motiv=el('canvas',{width:B,height:H});male(1,motiv.getContext('2d'))}
   w.lade(el('canvas',{width:2,height:2}));legeEbenen(x,S,ebenen,B,H,'vorn');return {c:fertige(c,S,{leer,bilder:ebenen,motiv}),i};
 }
 export async function exportiere(f,max,q,wz){
+  if(q==='psd') return ausentwickelt(f,max,false,true);
   const {c,i}=await ausentwickelt(f,max,q==='png');if(wz) praege(c.getContext('2d'),c.width,c.height,wz,wz.logo);
   const png=q==='png',j=await new Promise(r=>c.toBlob(r,png?'image/png':'image/jpeg',png?undefined:+q));c.width=c.height=1;if(!j) throw new Error('zu groß für dieses Gerät, bitte kleinere Größe wählen');
   const name=ohne(f.name)+'-bearbeitet'+(png?'.png':'.jpg');if(png) return new File([j],name,{type:'image/png'});
@@ -519,11 +525,29 @@ const werkstatt=new Werkstatt({dialog,stapel,melde,fehler,merke,merkeOrdner,umbe
 const alleReihen=()=>reihen(fotos.values());
 // gesucht wird in dem, was gerade zu sehen ist
 function zeigReihen(){const da0=new Set(liste),l=reihen(da0);if(l.some(g=>g.some(f=>!da(f)))) return melde('Bitte zuerst den Ordner mit den Originalen verbinden.');serie.reihen(l,async(f,p)=>{try{if(f.url){p.append(el('img',{src:f.url,alt:f.name}));return}const c=await kleinbild(f.key),k=el('canvas',{width:120,height:Math.max(1,Math.round(120*c.height/c.width))});k.getContext('2d').drawImage(c,0,0,k.width,k.height);p.append(k)}catch{}})}
-const serie=new Serie({dialog,stapel,melde,fehler,da,neu,grossbild:(f,m)=>grossbild(f,m),async ablegen(name,blob,ordner,look,leise){
+const serie=new Serie({dialog,stapel,melde,fehler,da,neu,grossbild:(f,m)=>grossbild(f,m),ablegen:neuAblegen});
+async function neuAblegen(name,blob,ordner,look,leise,einst){
   const key=name+'|'+blob.size;if(!await werkstatt.platz(blob.size)) throw new Error('Zu wenig Speicherplatz.');navigator.storage?.persist?.().catch(()=>{});await werkstatt.lege(key,name,await blob.arrayBuffer(),'image/jpeg');
   if(entfernt.delete(key)) merkeEntfernt();const f=neuesFoto(name,blob.size);f.lokal=key;f.pfad=ordner+'/'+name;f.alt=true;await lese(f);if(look){f.settings=mitStil(f.settings,ordner==='HDR'?{...STILE['HDR-Look'],Exposure2012:0,Highlights2012:-22,Shadows2012:12,Whites2012:12,Blacks2012:-16,Clarity2012:16,Dehaze:5,Vibrance:16}:STILE['HDR-Look']); // der Tonumfang ist beim HDR schon ausgeglichen
-geaendert(f)}await merke(f);if(offen||leise) return ordnerliste();
-  ordnerliste();for(const q of ['#fordner','#fsammlung','#fstatus','#ffarbe','#suche']) $(q).value='';$('#fsammlung').alt='';$('#fsterne').value='0';if(waehlen) setzeWaehlen(false);zeige();hinweis();if(ansicht.an){ansicht.setze(f);ansicht.stelle('lupe')}else oeffne(f)}});
+geaendert(f)}if(einst){Object.assign(f.settings,einst);geaendert(f)}await merke(f);if(offen||leise){ordnerliste();return f}
+  ordnerliste();for(const q of ['#fordner','#fsammlung','#fstatus','#ffarbe','#suche']) $(q).value='';$('#fsammlung').alt='';$('#fsterne').value='0';if(waehlen) setzeWaehlen(false);zeige();hinweis();if(ansicht.an){ansicht.setze(f);ansicht.stelle('lupe')}else oeffne(f)}
+// ---- Photoshop-Datei mit ihren Ebenen als neues Foto öffnen: die unterste deckende Ebene wird das Foto, der Rest liegt darüber
+async function psdOeffnen(f){
+  if(psdOeffnen.an) return;if(!da(f)) return melde('Bitte zuerst den Ordner mit den Originalen verbinden.');psdOeffnen.an=true;const ids=[];let fertig=false;
+  try{
+    melde('Öffnet die Ebenen …',600000);const E=[];let K,n=0,c,x,voll=false;const lege=async(a,v)=>{const id=v+Date.now().toString(36)+Math.random().toString(36).slice(2,7);if(!await werkstatt.platz(a.byteLength)) throw new Error('Zu wenig Speicherplatz.');await sp.setze('ebenen',id,a);ids.push(id);return id};
+    const r=await ebenenLesen(await datei(f),matchMedia('(pointer:coarse)').matches?7e7:28e7,async m=>{
+      if(m.kopf){K=m.kopf;c=el('canvas',{width:K.W,height:K.H});x=c.getContext('2d');if(!x) throw new Error('zu groß für dieses Gerät');x.fillStyle='#fff';x.fillRect(0,0,K.W,K.H);return}
+      melde(`Öffnet Ebene ${Math.min(++n,K.zahl)} von ${K.zahl} …`,600000);const o=m.ebene;if(!o) return;
+      if(o.grund){const b=await createImageBitmap(new Blob([o.bild]));x.drawImage(b,o.l,o.t,o.b,o.h);b.close();voll=true;return}
+      const {bild,maske,gruppe,schnitt,aus,...e}=o;if(bild) e.id=await lege(bild,'p');if(maske) e.maske={bild:await lege(maske,'q')};if(aus) e.aus=true;if(e.misch==='source-over') delete e.misch;if(e.art==='bild') e.w=0;if(gruppe!==undefined) e.in='g'+gruppe;if(schnitt&&E.length&&E.at(-1).in===e.in) e.schnitt=true;E.push(e)});
+    for(const g of r.gruppen){const l=E.findLastIndex(e=>e.in==='g'+g.i);if(l>=0) E.splice(l+1,0,{art:'gruppe',id:'g'+g.i,name:g.name,deck:g.deck,...(g.aus?{aus:true}:{})})}
+    const j=await new Promise(k=>c.toBlob(k,'image/jpeg',.97));c.width=c.height=1;if(!j) throw new Error('zu groß für dieses Gerät');
+    const neuF=await neuAblegen(ohne(f.name)+'-Ebenen.jpg',new Blob([j],{type:'image/jpeg'}),'Photoshop',false,true,{ebenen:E});fertig=true;zeige();await oeffne(neuF);labor.reiter='ebenen';labor.panel();
+    const l=E.filter(e=>e.art!=='gruppe').length,t=`${l===1?'Eine Ebene ist':l+' Ebenen sind'} offen, zu finden im Ordner „Photoshop“.`;melde(t,5000);
+    if(r.nicht.length||K.z<1) dialog('Ebenen geöffnet',d=>d.append(el('p',{textContent:t}),...(K.z<1?[el('p',{textContent:`Die Datei ist sehr groß, deshalb sind die Ebenen auf ${Math.round(K.z*100)} % verkleinert. Die Photoshop-Datei bleibt, wie sie ist.`})]:[]),...(r.nicht.length?[el('p',{textContent:'Das kann die App nicht oder nicht genau übernehmen:'}),el('ul',{},...r.nicht.slice(0,20).map(t=>el('li',{textContent:t})))]:[])));
+  }catch(e){fehler('Die Ebenen lassen sich nicht öffnen.',e)}finally{psdOeffnen.an=false;if(!fertig&&ids.length) sp.wegViele('ebenen',ids).catch(()=>{})}
+}
 // ---- Zielordner für gesendete Fotos: einmal einstellen, gilt bis zum nächsten Wechsel
 const fremdeOrdner=new Set();let ziel=STANDARD,eigeneZiele=[];
 const meineOrdner=()=>[...new Set([...fotos.values()].filter(f=>(f.pfad||'').includes('/')&&da(f)).map(ordnerVon))].slice(0,60);

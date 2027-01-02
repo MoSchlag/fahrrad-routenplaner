@@ -63,6 +63,17 @@ Diese Datei hält fest, was besprochen und gebaut wurde. Sie ist öffentlich, de
 - „Hinter das Motiv“ bei einer Einstellung ändert nur den Hintergrund. „Hintergrund austauschen“ legt ein Bild bildfüllend hinter das angetippte Motiv.
 - Maske und Papierrand schließen sich bei einem Bild gegenseitig aus.
 
+## Photoshop-Dateien mit Ebenen (`psd.js`, `psdlesen.js`)
+- Gewünscht: PSD mit ihren Ebenen öffnen. Zu finden unter „Ebenen“, wenn eine PSD oder PSB offen ist. Es entsteht ein neues Foto im Ordner „Photoshop“: Die unterste deckende Ebene wird das Foto (sonst Weiß), der Rest liegt als Ebenen darüber. Die Datei selbst bleibt unverändert.
+- Übernommen werden Bildebenen, Masken (auch Vektormasken und die von Gruppen), Gruppen, Schnittmasken, Deckkraft, Mischmodi, Farbflächen, Kurven, Tonwertkorrektur und Umkehren. Helligkeit/Kontrast, Farbton/Sättigung und Schwarzweiß nur ungefähr. Was fehlt, sagt die App nach dem Öffnen. Texte und Smart Objects kommen als Bild.
+- Verschachtelte Gruppen werden zu einer Ebene von Gruppen zusammengefasst.
+- Auf iPad und iPhone werden sehr große Dateien verkleinert (zusammen höchstens 70 Millionen Bildpunkte), sonst reicht der Speicher nicht.
+- Export „Photoshop-Datei mit Ebenen“: Einstellungen gehen als fertig gerechnetes Bild mit, nur reine Kurven bleiben einstellbar. Ohne Rahmen, Effekte und Wasserzeichen.
+- Geprüft gegen psd-tools und mit einer Datei aus Photoshop (8 Bit, RGB). Mit 16 Bit, CMYK und im echten Photoshop noch nicht geprüft.
+
+## Aussehen
+- Gewünscht: mittleres Grau statt fast Schwarz, das wirkte zu düster. Die Farben stehen oben in `foto.css` (`--g0` bis `--g3`). Nur die Diashow bleibt schwarz.
+
 ## Gerade Linien (`linien.js`)
 - Unter „Zuschnitt“: Senkrechte automatisch aufrichten, auf Wunsch auch Waagerechte, dazu Regler für Kippen, Drehen, Wölbung und Größe sowie ein Raster.
 - Gerechnet wird wie bei einer echten Kamera (drehen, neigen, schief halten). Für „Senkrecht und waagerecht“ schätzt die Automatik die Brennweite mit (`form.b`).
@@ -135,7 +146,7 @@ Pinsel-, KI- und zusammengesetzte Masken, Bereichsreparatur, Objektivprofile, Pe
    Geprüfter Weg: eine kleine PHP-Datei auf dem Webserver des NAS bewahrt den verschlüsselten Stand auf, das NAS braucht dafür eine HTTPS-Adresse mit gültigem Zertifikat. Nur im Heimnetz, ohne Freigabe ins Internet. WebDAV scheidet aus, weil es Zugriffe von fremden Webseiten (CORS) ab Werk offenbar nicht erlaubt. Safari auf dem iPad zuerst mit einer Testseite prüfen. Der direkte Abgleich bleibt zusätzlich.
 2. Lightroom-Katalog (.lrcat) direkt lesen, samt Sammlungen.
 3. Pinselmasken und Bereichsreparatur aus Lightroom.
-4. PSD mit Ebenen schreiben und lesen (bisher nur das Gesamtbild). Generatives Füllen mit erfundenem Inhalt bräuchte einen fremden Dienst und ist nicht eingebaut.
+4. Texte aus PSD änderbar übernehmen, Smart Objects, Formen und Pfade, freies Verformen. Generatives Füllen mit erfundenem Inhalt bräuchte einen fremden Dienst und ist nicht eingebaut.
 5. Objektivprofile (Verzeichnung, Randabschattung und Farbsäume automatisch nach Objektiv).
 Vereinbarte Reihenfolge der Ausbaupakete: Ordnen (fertig), Zeigen (fertig), bessere Masken (fertig), gerade Linien (fertig).
 

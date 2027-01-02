@@ -1,7 +1,7 @@
 // Liest TIFF-Dateien, läuft als Worker. Chrome kann dieses Format nicht von sich aus.
 // Kann: 1, 8, 16 und 32 Bit, Grau, RGB, Palette, CMYK, Lab; ohne Packung, LZW, ZIP, PackBits und JPEG; Streifen und Kacheln; Farbprofile aus Lightroom und Photoshop.
 'use strict';
-onmessage=async e=>{try{const k=await e.data.f.slice(0,12).text(),r=await (k.startsWith('8BPS')?psd:k.slice(4,8)==='ftyp'?heic:lies)(e.data.f,e.data.max||1e9);postMessage(r,[r.d.buffer])}catch(x){postMessage({fehler:x.message})}};
+onmessage=async e=>{try{if(e.data.ebenen){importScripts('./psdlesen.js');return postMessage({ende:await psdEbenen(e.data.f,e.data.ebenen)})}const k=await e.data.f.slice(0,12).text(),r=await (k.startsWith('8BPS')?psd:k.slice(4,8)==='ftyp'?heic:lies)(e.data.f,e.data.max||1e9);postMessage(r,[r.d.buffer])}catch(x){postMessage({fehler:x.message})}};
 const GR={1:1,2:1,3:2,4:4,5:8,6:1,7:1,8:2,9:4,10:8,11:4,12:8,13:4,16:8,17:8,18:8};
 const teil=async(f,a,n)=>new Uint8Array(await f.slice(a,a+n).arrayBuffer());
 async function lies(f,max){

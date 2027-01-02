@@ -1,7 +1,8 @@
 // Entwickeln-Ansicht: Bühne mit Zoom, Regler, Zuschnitt, Masken, Retusche und Ebenen.
 import {FARBEN,ZAHLEN,neu,MASKENREGLER} from './xmp.js';
 import {Werkbank,geometrie,punkt,umkehr,kurve,ohneBearbeitung,MAXMASKEN,MAXFLECKEN} from './entwickeln.js';
-import {legeEbenen,hatHinter,ebenenmass,MISCHEN,ARTEN,EINSTELLUNG,istVoll,ebenenname,ordne,schiebe,mitglieder} from './ebenen.js';
+import {PSD} from './psd.js';
+import {neueKurven,legeEbenen,hatHinter,ebenenmass,MISCHEN,ARTEN,EINSTELLUNG,istVoll,ebenenname,ordne,schiebe,mitglieder} from './ebenen.js';
 import {entferne} from './entfernen.js';
 import {mitStil,istStil} from './ordnung.js';
 import {istMensch,dinge,tippe,motiv,himmel,packe,entpacke} from './auswahl.js';
@@ -301,9 +302,9 @@ export class Labor{
       el('p',{className:'klein',textContent:'Tippen setzt einen Punkt, zum Entfernen aus dem Feld ziehen.'}),
       this.reg('ParametricHighlights',-100,100,1,'Lichter (Kurve)'),this.reg('ParametricLights',-100,100,1,'Helle Töne'),this.reg('ParametricDarks',-100,100,1,'Dunkle Töne'),this.reg('ParametricShadows',-100,100,1,'Tiefen (Kurve)')];
   }
-  kurvenfeld(){
-    const c=el('canvas',{id:'kurve',width:512,height:512,'aria-label':'Gradationskurve'}),x=c.getContext('2d'),P=()=>this.s.kurven[this.kanal];let i=-1;
-    const mal=()=>{x.clearRect(0,0,512,512);x.strokeStyle='#3a3a3d';x.lineWidth=2;x.beginPath();for(let k=1;k<4;k++){x.moveTo(k*128,0);x.lineTo(k*128,512);x.moveTo(0,k*128);x.lineTo(512,k*128)}x.moveTo(0,512);x.lineTo(512,0);x.stroke();
+  kurvenfeld(K=()=>this.s.kurven){
+    const c=el('canvas',{id:'kurve',width:512,height:512,'aria-label':'Gradationskurve'}),x=c.getContext('2d'),P=()=>K()[this.kanal];let i=-1;
+    const mal=()=>{x.clearRect(0,0,512,512);x.strokeStyle='#626266';x.lineWidth=2;x.beginPath();for(let k=1;k<4;k++){x.moveTo(k*128,0);x.lineTo(k*128,512);x.moveTo(0,k*128);x.lineTo(512,k*128)}x.moveTo(0,512);x.lineTo(512,0);x.stroke();
       const f=kurve(P());x.strokeStyle=x.fillStyle={rgb:'#eee',r:'#f2655c',g:'#62c466',b:'#6a93ff'}[this.kanal];x.lineWidth=4;x.beginPath();for(let k=0;k<=128;k++) x.lineTo(k*4,512-klemm(f(k/128),0,255)*2.008);x.stroke();for(const q of P()){x.beginPath();x.arc(q[0]*2.008,512-q[1]*2.008,10,0,7);x.fill()}};
     const ort=e=>{const r=c.getBoundingClientRect();return [(e.clientX-r.left)/r.width*255,255-(e.clientY-r.top)/r.height*255]};
     c.onpointerdown=e=>{c.setPointerCapture(e.pointerId);const q=ort(e),p=P();i=p.findIndex(a=>Math.hypot(a[0]-q[0],a[1]-q[1])<20);if(i<0){const n=q.map(v=>klemm(Math.round(v),0,255));if(p.some(a=>Math.abs(a[0]-n[0])<4)) return;p.push(n);p.sort((a,b)=>a[0]-b[0]);i=p.indexOf(n)}mal();this.mal()};
@@ -380,6 +381,7 @@ export class Labor{
     const r=[this.kopf('Ebenen'),this.reihe(this.knopf('+ Text',()=>dazu({art:'text',text:'Dein Text',x:.5,y:.5,gr:.07,w:0,farbe:'#ffffff',deck:100,fett:true,schatten:true})),this.knopf('+ Bild',async()=>{const n=await this.rufe.bildEbene();if(n) dazu({art:'bild',id:n.id,name:n.name,x:.5,y:.5,gr:.4,w:0,deck:100})}),
       this.knopf('+ Einstellung',()=>dazu({art:'farbe',deck:100,werte:{}})),this.knopf('+ Pinsel',()=>dazu({art:'pinsel',deck:100,striche:[]},'pinsel')),this.knopf('+ Farbfläche',()=>dazu({art:'flaeche',farbe:'#e08a3c',farbe2:'#24408e',deck:50,misch:'soft-light',verlauf:'gerade',winkel:90})),
       ...(this.rufe.motivAblage()?[this.knopf('+ Kopiertes Motiv',async()=>{const a=this.rufe.motivAblage();await this.ladeAblage(a);dazu({art:'bild',id:a.id,name:'Motiv aus '+a.name,x:.5,y:.6,gr:.4,w:0,deck:100})})]:[]),this.knopf('Hintergrund austauschen',()=>this.neuerHintergrund()))];
+    if(PSD.test(this.foto.name)) r.splice(1,0,el('p',{className:'klein',textContent:'Das ist eine Photoshop-Datei. Hier siehst du das fertige Gesamtbild. Mit ihren einzelnen Ebenen öffnet sie sich als neues Foto, die Datei selbst bleibt unverändert.'}),this.reihe(Object.assign(this.knopf('Photoshop-Ebenen öffnen',()=>this.rufe.psdOeffnen(this.foto)),{className:'go'})));
     if(!E.length) r.push(el('p',{className:'klein',textContent:'Ebenen liegen über dem Foto oder hinter dem Motiv. Jede lässt sich ausblenden, mischen und mit einer Maske teilweise verdecken. Das Foto selbst bleibt unverändert.'}));
     for(let i=E.length-1;i>=0;i--){const k=E[i];r.push(el('div',{className:'eintrag'+(k.in?' innen':'')+(k.schnitt?' schnitt':'')},this.knopf(ebenenname(k)+(k.maske?' (Maske)':''),()=>{w.ebene=w.ebene===i?-1:i;this.ebmal=null;this.panel()},{an:w.ebene===i}),this.knopf(k.aus?'Ein':'Aus',()=>{k.aus=!k.aus;this.fest();this.panel()})))}
     if(e) r.push(...this.ebenenregler(e));
@@ -412,6 +414,7 @@ export class Labor{
     if(e.art==='text'){const t=el('textarea',{value:e.text,'aria-label':'Text'});t.oninput=()=>{e.text=t.value;this.mal()};t.onchange=()=>{this.fest();const k=$('#regler .eintrag button[aria-pressed=true]');if(k) k.textContent=ebenenname(e)};
       r.push(t,this.reihe(farbe('farbe','Textfarbe'),this.waehl([['system-ui','Standard'],['Georgia','Georgia'],['Helvetica Neue','Helvetica'],['Futura','Futura'],['Snell Roundhand','Schreibschrift'],['American Typewriter','Schreibmaschine']],e.schrift||'system-ui',v=>{e.schrift=v;this.fest();this.mal()},'Schrift'),this.knopf('Fett',()=>{e.fett=!e.fett;neu()},{an:!!e.fett}),this.knopf('Schatten',()=>{e.schatten=!e.schatten;neu()},{an:!!e.schatten})))}
     if(e.art==='farbe') for(const [k,t] of Object.entries(EINSTELLUNG)) r.push(this.schieber(t,e.werte[k]||0,-100,100,1,0,v=>e.werte[k]=v,k==='warm'?{bahn:WARM}:k==='toen'?{bahn:TOEN}:{}));
+    if(e.art==='farbe') r.push(this.kopf('Gradationskurve',()=>{delete e.werte.kurven}),this.reihe(...[['rgb','Alle'],['r','Rot'],['g','Grün'],['b','Blau']].map(([k,t])=>this.knopf(t,()=>{this.kanal=k;this.panel()},{an:this.kanal===k}))),this.kurvenfeld(()=>e.werte.kurven??=neueKurven()));
     if(e.art==='flaeche') r.push(this.reihe(farbe('farbe','Farbe'),...(e.verlauf&&!e.durchsichtig?[farbe('farbe2','Zweite Farbe')]:[]),this.waehl([['','Eine Farbe'],['gerade','Verlauf'],['kreis','Verlauf im Kreis']],e.verlauf||'',v=>{e.verlauf=v;neu()},'Füllung'),...(e.verlauf?[this.knopf('Ins Durchsichtige',()=>{e.durchsichtig=!e.durchsichtig;neu()},{an:!!e.durchsichtig})]:[])),...(e.verlauf==='gerade'?[this.schieber('Richtung',e.winkel??90,0,360,1,90,v=>e.winkel=v)]:[]));
     const malregler=()=>{const P=this.strich;return [this.schieber('Pinselgröße',P.r*100,.1,30,.1,4,v=>P.r=v/100),this.schieber('Weiche Kante',P.weich*100,0,100,1,50,v=>P.weich=v/100)]},malt=this.ebmal;
     if(e.art==='pinsel'){const P=this.strich;r.push(this.reihe(this.knopf('Malen',()=>{this.ebmal=malt==='pinsel'&&!P.weg?null:'pinsel';P.weg=false;this.panel()},{an:malt==='pinsel'&&!P.weg}),this.knopf('Radieren',()=>{this.ebmal=malt==='pinsel'&&P.weg?null:'pinsel';P.weg=true;this.panel()},{an:malt==='pinsel'&&P.weg}),this.farbfeld(P,'farbe','Pinselfarbe')),...(malt==='pinsel'?malregler():[]))}
