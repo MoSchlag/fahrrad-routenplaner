@@ -22,7 +22,7 @@ const LINEAR=()=>[[0,0],[255,255]];
 // alles, was zum Reiter „Allerlei“ gehört
 export const WIRKUNG=['effekt','puzzle','marke','karte','streifen','plakat','zeitung','zeichnung','steckbrief','comic','kugel','magazin','sammel','gemaelde','kalender','platte','fenster'];
 export const neu=()=>({...ZAHLEN,Temperature:null,Tint:null,ConvertToGrayscale:false,
-  kurven:{rgb:LINEAR(),r:LINEAR(),g:LINEAR(),b:LINEAR()},crop:null,form:null,motiv:null,rahmen:null,alter:null,...Object.fromEntries(WIRKUNG.map(k=>[k,null])),masken:[],entfernt:[],flecken:[],ebenen:[]});
+  kurven:{rgb:LINEAR(),r:LINEAR(),g:LINEAR(),b:LINEAR()},crop:null,form:null,motiv:null,rahmen:null,alter:null,...Object.fromEntries(WIRKUNG.map(k=>[k,null])),masken:[],entfernt:[],flecken:[],ebenen:[],smart:null});
 export const MASKENREGLER={Exposure2012:4,Contrast2012:100,Highlights2012:100,Shadows2012:100,Temperature:100,Tint:100,Saturation:100,Texture:100,Clarity2012:100,Dehaze:100};
 
 const zahl=v=>{const n=parseFloat(v);return Number.isFinite(n)?n:null};

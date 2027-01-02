@@ -3,21 +3,22 @@
 import {rahme,mass} from './rahmen.js';
 import {kurve} from './entwickeln.js';
 import {entpacke} from './auswahl.js';
+import {knoten,zeichnePfad,verzerrt,verzerre,FORMEN} from './formen.js';
 // Ebenen (Text und Bilder) über das entwickelte Foto legen. B/H: Ausgabegröße in Pixeln des Zielfelds
 export const MISCHEN={'source-over':'Normal',multiply:'Multiplizieren',screen:'Negativ multiplizieren',overlay:'Ineinanderkopieren','soft-light':'Weiches Licht','hard-light':'Hartes Licht',darken:'Abdunkeln',lighten:'Aufhellen','color-dodge':'Farbig abwedeln','color-burn':'Farbig nachbelichten',luminosity:'Luminanz',color:'Farbe',hue:'Farbton',saturation:'Sättigung',difference:'Differenz',exclusion:'Ausschluss',lighter:'Linear abwedeln'};
 // eingefügtes Bild mit Rand; die letzten fertigen bleiben liegen, damit Verschieben flüssig ist
 const fertige=new Map();
 function gerahmt(b,e,w){
-  const px=Math.min(b.width,2**Math.ceil(Math.log2(Math.max(64,w)))),k=JSON.stringify([e.id,px,!!e.spiegel,e.rahmen]);let c=fertige.get(k);if(c){fertige.delete(k);fertige.set(k,c);return c}
+  const px=Math.min(b.width,2**Math.ceil(Math.log2(Math.max(64,w)))),k=JSON.stringify([e.id,b.nr||0,px,!!e.spiegel,e.rahmen]);let c=fertige.get(k);if(c){fertige.delete(k);fertige.set(k,c);return c}
   const q=document.createElement('canvas');q.width=Math.round(px);q.height=Math.max(1,Math.round(px*b.height/b.width));const x=q.getContext('2d');x.imageSmoothingQuality='high';if(e.spiegel){x.translate(q.width,0);x.scale(-1,1)}x.drawImage(b,0,0,q.width,q.height);
   c=rahme(q,e.rahmen,{leer:true});fertige.set(k,c);if(fertige.size>8) fertige.delete(fertige.keys().next().value);return c;
 }
 export const hatHinter=s=>!!s.motiv&&s.ebenen.some(e=>e.hinter&&!e.aus&&e.art!=='gruppe');
 // Ebenen, die immer das ganze Foto bedecken
 export const istVoll=e=>/^(farbe|flaeche|pinsel)$/.test(e.art);
-export const ARTEN={text:'Text',bild:'Bild',farbe:'Einstellung',flaeche:'Farbfläche',pinsel:'Pinsel',gruppe:'Gruppe'};
+export const ARTEN={text:'Text',bild:'Bild',farbe:'Einstellung',flaeche:'Farbfläche',pinsel:'Pinsel',vektor:'Form',gruppe:'Gruppe'};
 export const EINSTELLUNG={hell:'Helligkeit',kontrast:'Kontrast',saett:'Sättigung',warm:'Temperatur',toen:'Tönung',farbton:'Farbton'};
-export const ebenenname=e=>e.art==='text'?`Text: ${e.text}`:e.art==='bild'?`Bild: ${e.name}`:e.name||ARTEN[e.art];
+export const ebenenname=e=>e.art==='text'?`Text: ${e.text}`:e.art==='bild'?`${e.smart?'Smart Object':'Bild'}: ${e.name}`:e.name||(e.art==='vektor'&&FORMEN[e.form])||ARTEN[e.art];
 
 // ---- Reihenfolge: Gruppen bleiben mit ihren Mitgliedern zusammen
 const bloecke=E=>{const B=[],ids=new Set(E.filter(e=>e.art==='gruppe').map(e=>e.id));for(const e of E){if(e.in&&!ids.has(e.in)) delete e.in;if(e.art==='gruppe') B.push([...E.filter(k=>k.in===e.id),e]);else if(!e.in) B.push([e])}return B};
@@ -52,22 +53,38 @@ function maske(e,b,h,bilder){
 export function ebenenmass(x,e,bilder,B,H=B){ // Breite und Höhe einer Ebene
   if(istVoll(e)) return [B,H];
   if(e.art==='text'){x.save();const g=e.gr*B;x.font=`${e.fett?700:400} ${g}px ${e.schrift||'system-ui'}, sans-serif`;const z=(e.text||' ').split('\n'),w=Math.max(...z.map(t=>x.measureText(t).width));x.restore();return [w+g*.3,z.length*g*1.15]}
+  if(e.hv) return [e.gr*B,e.gr*B*e.hv];
   const b=bilder.get(e.id),w=e.gr*B,h=b?w*b.height/b.width:w;if(e.rahmen){const m=mass(e.rahmen,w,h);return [m.dw*m.k,m.dh*m.k]}return [w,h];
 }
 const lage=(x,e,B,H)=>{if(istVoll(e)) x.translate(B/2,H/2);else{x.translate(e.x*B,e.y*H);x.rotate((e.w||0)*Math.PI/180)}};
-function inhalt(x,e,bilder,B,H){ // Ebene selbst, ohne Maske; x steht in Fotolage
-  x.save();lage(x,e,B,H);
+// Smart Object: eigene kleine Ebenenliste in s.smart, die beliebig viele Ebenen gemeinsam zeigen
+export function bilderVon(E,smart,tief=0){return E.flatMap(e=>[e.art==='bild'&&e.id,e.maske?.bild,...(e.smart&&smart?.[e.smart]&&tief<6?bilderVon(smart[e.smart].ebenen,smart,tief+1):[])]).filter(Boolean)}
+export function raeumeSmart(s){if(!s.smart) return;const da=new Set(),geh=E=>{for(const e of E) if(e.smart&&!da.has(e.smart)&&s.smart[e.smart]){da.add(e.smart);geh(s.smart[e.smart].ebenen)}};geh(s.ebenen);for(const k in s.smart) if(!da.has(k)) delete s.smart[k];if(!da.size) s.smart=null}
+const smarte=new Map();let zaehler=0,tiefe=0;
+function smartbild(e,s,bilder,w){
+  const S=s.smart?.[e.smart];if(!S||tiefe>5) return null;const px=Math.min(4096,2**Math.ceil(Math.log2(Math.max(64,w)))),f=Math.min(1,4096/(px*S.H/S.W)),W=Math.round(px*f),H=Math.max(1,Math.round(W*S.H/S.W)),k=JSON.stringify([e.smart,W,bilderVon(S.ebenen,s.smart).map(i=>bilder.has(i)?1:0).join(''),S.ebenen.some(k=>k.smart)?s.smart:S]);
+  let c=smarte.get(k);if(!c){c=neueFlaeche(W,H);c.nr=++zaehler;const y=c.getContext('2d');tiefe++;try{legeEbenen(y,{ebenen:S.ebenen,smart:s.smart},bilder,W,H)}finally{tiefe--}}smarte.delete(k);smarte.set(k,c);while(smarte.size>6) smarte.delete(smarte.keys().next().value);return c;
+}
+function innen(x,e,s,bilder,B,H){ // Inhalt um die Mitte herum, ohne Lage und Verzerrung
   if(e.art==='text'){const g=e.gr*B;x.font=`${e.fett?700:400} ${g}px ${e.schrift||'system-ui'}, sans-serif`;x.fillStyle=e.farbe||'#fff';x.textAlign='center';x.textBaseline='middle';const z=(e.text||'').split('\n');
     if(e.schatten){x.shadowColor='rgba(0,0,0,.6)';x.shadowBlur=g*.15;x.shadowOffsetY=g*.03}
     z.forEach((t,i)=>x.fillText(t,0,(i-(z.length-1)/2)*g*1.15))}
+  else if(e.art==='vektor'){const w=e.gr*B,h=w*e.hv;zeichnePfad(x,knoten(e),w,h);if(e.schatten){x.shadowColor='rgba(0,0,0,.55)';x.shadowBlur=B*.015;x.shadowOffsetY=B*.005}x.lineJoin=x.lineCap=e.form==='rechteck'&&!e.rund?'miter':'round';if(x.lineCap!=='round') x.lineCap='butt';
+    if(e.fuell){x.fillStyle=e.farbe;x.fill('evenodd');x.shadowColor='transparent'}if(e.rand){x.strokeStyle=e.randfarbe;x.lineWidth=e.rand*B;x.stroke()}}
   else if(e.art==='flaeche'){const a=(e.winkel??90)*Math.PI/180,c=Math.cos(a),s=Math.sin(a),l=(Math.abs(c)*B+Math.abs(s)*H)/2;let f=e.farbe;
     if(e.verlauf){f=e.verlauf==='kreis'?x.createRadialGradient(0,0,0,0,0,Math.hypot(B,H)/2):x.createLinearGradient(-c*l,-s*l,c*l,s*l);const klar=e.farbe+'00';f.addColorStop(0,e.farbe);f.addColorStop(1,e.durchsichtig?klar:e.farbe2)}
     x.fillStyle=f;x.fillRect(-B/2,-H/2,B,H)}
   else if(e.art==='pinsel'){x.translate(-B/2,-H/2);for(const z of e.striche||[]) strich(x,z,B,H,z.weg?'destination-out':'source-over',z.farbe||'#fff')}
-  else if(e.art==='bild'){const b=bilder.get(e.id);if(b){const w=e.gr*B,h=w*b.height/b.width;x.imageSmoothingQuality='high';if(e.rahmen){const m=mass(e.rahmen,w,h),g=gerahmt(b,e,w);x.drawImage(g,-m.W*m.k/2,-m.H*m.k/2,m.W*m.k,m.H*m.k)}else{x.scale(e.spiegel?-1:1,1);x.drawImage(b,-w/2,-h/2,w,h)}}}
+  else if(e.art==='bild'){const w=e.gr*B,b=e.smart?smartbild(e,s,bilder,w):bilder.get(e.id);if(b){const h=w*(e.hv||b.height/b.width);x.imageSmoothingQuality='high';if(e.rahmen){const m=mass(e.rahmen,w,h),g=gerahmt(b,e,w);x.drawImage(g,-m.W*m.k/2,-m.H*m.k/2,m.W*m.k,m.H*m.k)}else{x.scale(e.spiegel?-1:1,1);x.drawImage(b,-w/2,-h/2,w,h)}}}
+}
+function inhalt(x,e,s,bilder,B,H){ // Ebene selbst, ohne Maske (bei Verzerrung schon mit); x steht in Fotolage
+  x.save();lage(x,e,B,H);
+  if(!verzerrt(e)||istVoll(e)) innen(x,e,s,bilder,B,H);
+  else{const [b,h]=ebenenmass(x,e,bilder,B,H),z=Math.min(1,3000/Math.max(b,h)),c=neueFlaeche(Math.ceil(b*z),Math.ceil(h*z)),y=c.getContext('2d');y.scale(c.width/b,c.height/h);y.translate(b/2,h/2);y.save();innen(y,e,s,bilder,B,H);y.restore();
+    if(e.maske&&!e.maske.aus){y.globalCompositeOperation='destination-in';if(e.spiegel) y.scale(-1,1);y.drawImage(maske(e,b,h,bilder),-b/2,-h/2,b,h)}verzerre(x,c,e,b,h);c.width=c.height=1}
   x.restore();
 }
-const hatMaske=e=>!!e.maske&&!e.maske.aus;
+const hatMaske=e=>!!e.maske&&!e.maske.aus&&!(verzerrt(e)&&!istVoll(e));
 function maskiere(x,e,bilder,B,H){x.save();x.globalCompositeOperation='destination-in';const [b,h]=ebenenmass(x,e,bilder,B,H);lage(x,e,B,H);if(e.spiegel) x.scale(-1,1);x.imageSmoothingQuality='high';x.drawImage(maske(e,b,h,bilder),-b/2,-h/2,b,h);x.restore()}
 
 // Einstellungsebene: rechnet die Farben einer Leinwand auf der Grafikkarte um
@@ -101,7 +118,7 @@ function faerbe(von,zu,w){ // von und zu: gleich große Leinwände, in Kacheln w
 
 // Zwischenflächen in der Größe des Ziels; große werden danach wieder freigegeben
 const vorrat=[];
-function zwischen(x,i){const c=vorrat[i]??=document.createElement('canvas'),q=x.canvas;if(c.width!==q.width||c.height!==q.height){c.width=q.width;c.height=q.height}const y=c.getContext('2d');y.setTransform(1,0,0,1,0,0);y.globalAlpha=1;y.globalCompositeOperation='source-over';y.clearRect(0,0,c.width,c.height);y.setTransform(x.getTransform());return y}
+function zwischen(x,i){const c=vorrat[i+tiefe*3]??=document.createElement('canvas'),q=x.canvas;if(c.width!==q.width||c.height!==q.height){c.width=q.width;c.height=q.height}const y=c.getContext('2d');y.setTransform(1,0,0,1,0,0);y.globalAlpha=1;y.globalCompositeOperation='source-over';y.clearRect(0,0,c.width,c.height);y.setTransform(x.getTransform());return y}
 const lege=(x,c,deck,misch)=>{x.save();x.setTransform(1,0,0,1,0,0);x.globalAlpha=deck;x.globalCompositeOperation=misch||'source-over';x.drawImage(c,0,0);x.restore()};
 // halb durchsichtige Stellen deckend machen, Farbe bleibt: mehrfach unter sich selbst legen
 function deckend(c,y){const x=c.getContext('2d');for(let i=0;i<7;i++){y.save();y.setTransform(1,0,0,1,0,0);y.globalAlpha=1;y.globalCompositeOperation='copy';y.drawImage(c,0,0);y.restore();lege(x,y.canvas,1,'destination-over')}}
@@ -114,29 +131,31 @@ export function legeEbenen(x,s,bilder,B,H,teil){
     // Schnittmasken: alle direkt darüberliegenden Ebenen mit „schnitt“ gehören zu dieser
     const oben=[];let j=i+1;while(e.art!=='farbe'&&E[j]?.schnitt&&E[j].art!=='gruppe'&&E[j].in===e.in) oben.push(E[j++]);i=j-1;if(!an(e)) continue;const o=oben.filter(k=>!k.aus);
     if(e.art==='farbe'){const y=zwischen(x,0);faerbe(x.canvas,y.canvas,e.werte);if(hatMaske(e)) maskiere(y,e,bilder,B,H);lege(x,y.canvas,deck(e),e.misch);continue}
-    if(!o.length&&!hatMaske(e)&&!(e.art==='pinsel'&&e.striche?.length)){x.save();x.globalAlpha=deck(e);x.globalCompositeOperation=e.misch||'source-over';inhalt(x,e,bilder,B,H);x.restore();continue}
-    const y=zwischen(x,0);inhalt(y,e,bilder,B,H);if(hatMaske(e)) maskiere(y,e,bilder,B,H);
+    if(!o.length&&!hatMaske(e)&&!(e.art==='pinsel'&&e.striche?.length)){x.save();x.globalAlpha=deck(e);x.globalCompositeOperation=e.misch||'source-over';inhalt(x,e,s,bilder,B,H);x.restore();continue}
+    const y=zwischen(x,0);inhalt(y,e,s,bilder,B,H);if(hatMaske(e)) maskiere(y,e,bilder,B,H);
     if(o.length){const form=zwischen(x,1);lege(form,y.canvas,1);deckend(y.canvas,zwischen(x,2));
-      for(const k of o){const z=zwischen(x,2);if(k.art==='farbe') faerbe(y.canvas,z.canvas,k.werte);else inhalt(z,k,bilder,B,H);if(hatMaske(k)) maskiere(z,k,bilder,B,H);lege(y,z.canvas,(k.deck??100)/100,k.misch)}
+      for(const k of o){const z=zwischen(x,2);if(k.art==='farbe') faerbe(y.canvas,z.canvas,k.werte);else inhalt(z,k,s,bilder,B,H);if(hatMaske(k)) maskiere(z,k,bilder,B,H);lege(y,z.canvas,(k.deck??100)/100,k.misch)}
       lege(y,form.canvas,1,'destination-in')}
     lege(x,y.canvas,deck(e),e.misch);
   }
-  for(const c of vorrat) if(c&&c.width*c.height>9e6) c.width=c.height=1;if(filter&&x.canvas.width*x.canvas.height>9e6) filter.c.width=filter.c.height=1;
+  if(!tiefe) for(const c of vorrat) if(c&&c.width*c.height>9e6) c.width=c.height=1;if(filter&&x.canvas.width*x.canvas.height>9e6) filter.c.width=filter.c.height=1;
 }
 
 // Ebenen einzeln für eine Photoshop-Datei ausgeben und dabei auf x zum Gesamtbild zusammenlegen. nimm({name,c,…}) von unten nach oben.
 // Einstellungen ohne Gegenstück in Photoshop gehen als fertig gerechnetes Bild mit, reine Kurven als echte Kurvenebene.
 export async function zerlege(x,s,bilder,B,H,teil,nimm){
   const E=s.ebenen,G=E.filter(e=>e.art==='gruppe'),dran=e=>e.art!=='gruppe'&&!(teil&&(teil==='hinten')!==!!(e.hinter&&s.motiv)),leinen=()=>neueFlaeche(B,H),offen=new Set();
-  const gib=async(e,c,mehr)=>{let m=null;if(e.maske){m=leinen();const y=m.getContext('2d');y.fillRect(0,0,B,H);maskiere(y,e,bilder,B,H)}await nimm({name:e.art==='text'?e.text.replace(/\n/g,' '):e.name||ARTEN[e.art],c,maske:m,maskeAus:e.maske?.aus,deck:(e.deck??100)/100,misch:e.misch,aus:e.aus,...mehr});if(m) m.width=m.height=1;if(c) c.width=c.height=1};
+  const gib=async(e,c,mehr)=>{let m=null;if(e.maske&&!(verzerrt(e)&&!istVoll(e))){m=leinen();const y=m.getContext('2d');y.fillRect(0,0,B,H);maskiere(y,e,bilder,B,H)}await nimm({name:e.art==='text'?e.text.replace(/\n/g,' '):e.name||(e.art==='vektor'&&FORMEN[e.form])||ARTEN[e.art],c,maske:m,maskeAus:e.maske?.aus,deck:(e.deck??100)/100,misch:e.misch,aus:e.aus,...mehr});if(m) m.width=m.height=1;if(c) c.width=c.height=1};
   const farbe=async(e,von,mehr)=>{const w=e.werte||{},nurKurve=w.kurven&&!Object.keys(EINSTELLUNG).some(k=>w[k]);if(nurKurve) return gib(e,null,{...mehr,kurven:w.kurven});const c=leinen();faerbe(von,c,w);await gib(e,c,mehr)};
   for(let i=0;i<E.length;i++){const e=E[i];
     if(e.art==='gruppe'){if(offen.has(e.id)) await nimm({name:ebenenname(e),teiler:1,deck:(e.deck??100)/100,aus:e.aus});continue}
     const oben=[];let j=i+1;while(e.art!=='farbe'&&E[j]?.schnitt&&E[j].art!=='gruppe'&&E[j].in===e.in) oben.push(E[j++]);i=j-1;if(!dran(e)) continue;
     if(e.in&&!offen.has(e.in)){offen.add(e.in);await nimm({name:'</Layer group>',teiler:3})}
-    if(e.art==='farbe') await farbe(e,x.canvas);else{const c=leinen();inhalt(c.getContext('2d'),e,bilder,B,H);await gib(e,c)}
-    for(const [n,k] of oben.entries()){if(k.art!=='farbe'){const c=leinen();inhalt(c.getContext('2d'),k,bilder,B,H);await gib(k,c,{schnitt:true});continue}
-      const u=leinen(),b={...e,deck:100,aus:false};delete b.in;delete b.misch;legeEbenen(u.getContext('2d'),{ebenen:[b,...oben.slice(0,n).map(({in:_,...q})=>q)]},bilder,B,H);deckend(u,leinen().getContext('2d'));await farbe(k,u,{schnitt:true});u.width=u.height=1}
+    if(e.art==='farbe') await farbe(e,x.canvas);else if(e.art==='vektor'&&e.fuell&&!e.rand&&!e.schatten&&!verzerrt(e)) await gib(e,null,{form:{farbe:e.farbe,teile:imFoto(e,B,H)}});else{const c=leinen();inhalt(c.getContext('2d'),e,s,bilder,B,H);await gib(e,c)}
+    for(const [n,k] of oben.entries()){if(k.art!=='farbe'){const c=leinen();inhalt(c.getContext('2d'),k,s,bilder,B,H);await gib(k,c,{schnitt:true});continue}
+      const u=leinen(),b={...e,deck:100,aus:false};delete b.in;delete b.misch;legeEbenen(u.getContext('2d'),{smart:s.smart,ebenen:[b,...oben.slice(0,n).map(({in:_,...q})=>q)]},bilder,B,H);deckend(u,leinen().getContext('2d'));await farbe(k,u,{schnitt:true});u.width=u.height=1}
     legeEbenen(x,{...s,ebenen:[...G,e,...oben]},bilder,B,H,teil);
   }
 }
+// Knoten einer Form in Bildanteilen, für echte Formebenen in Photoshop
+function imFoto(e,B,H){const b=e.gr*B,h=b*e.hv,w=(e.w||0)*Math.PI/180,C=Math.cos(w),S=Math.sin(w);return knoten(e).map(t=>({zu:t.zu,k:t.k.map(q=>[0,2,4].flatMap(i=>{const X=(q[i]-.5)*b,Y=(q[i+1]-.5)*h;return [e.x+(X*C-Y*S)/B,e.y+(X*S+Y*C)/H]}))}))}

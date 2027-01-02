@@ -1,8 +1,9 @@
 import {lies,schreibe,neu,ZAHLEN,WIRKUNG} from './xmp.js';
 import {TIF,RAW,istFoto,infos,vorschau,bitmap,ungedreht,rohdaten,exifBlock} from './datei.js';
 import {Werkbank,geometrie,umkehr} from './entwickeln.js';
-import {legeEbenen,hatHinter,zerlege} from './ebenen.js';
-import {PSD,Schreiber,ebenenLesen} from './psd.js';
+import {legeEbenen,hatHinter,zerlege,bilderVon} from './ebenen.js';
+import {Schreiber,ebenenLesen} from './psd.js';
+import {normiere} from './formen.js';
 import {fertige,gesamtfaktor,hatSchluss,brauchtMotiv} from './allerlei.js';
 import {Labor,$,el,kopie} from './werkzeuge.js';
 import {STILE} from './stile.js';
@@ -265,7 +266,7 @@ async function zieheUm(l){
 
 // ---- Entwickeln
 // alle Bilder, die in den Einstellungen eines Fotos vorkommen
-const bildIds=s=>[...new Set([...s.ebenen.flatMap(e=>[e.art==='bild'&&e.id,e.maske?.bild]),...(s.streifen?.bilder||[]),s.plakat?.bild,s.plakat?.motivId].filter(Boolean))];
+const bildIds=s=>[...new Set([...bilderVon(s.ebenen,s.smart),...(s.streifen?.bilder||[]),s.plakat?.bild,s.plakat?.motivId].filter(Boolean))];
 async function ebenenbilder(f){const m=new Map();for(const e of bildIds(f.settings).map(id=>({id}))){const b=labor?.bilder.get(e.id);if(b) m.set(e.id,b);else{const a=await sp.hole('ebenen',e.id);if(a) m.set(e.id,await createImageBitmap(new Blob([a])));else abgleich.will([['ebenen',e.id]])}}return m}
 function begrenze(q,max){const z=max/Math.max(q.width,q.height);if(z>=1) return q;const c=el('canvas',{width:Math.round(q.width*z),height:Math.round(q.height*z)}),x=c.getContext('2d');x.imageSmoothingQuality='high';x.drawImage(q,0,0,c.width,c.height);q.close?.();return c}
 async function oeffne(f){
@@ -291,7 +292,7 @@ for(let n=1;n<=5;n++) $('#sterne').append(el('button',{textContent:'★','aria-l
 function bewertung(){ansicht.zellenstand();[...$('#sterne').children].forEach((b,i)=>b.classList.toggle('an',i<offen.sterne));$('#gut').setAttribute('aria-pressed',offen.flagge>0);$('#schlecht').setAttribute('aria-pressed',offen.flagge<0);$('#marken').replaceChildren(...markenknoepfe(offen,bewertung))}
 const flagge=n=>{offen.flagge=offen.flagge===n?0:n;geaendert(offen);bewertung()};$('#gut').onclick=()=>flagge(1);$('#schlecht').onclick=()=>flagge(-1);
 // Zuschnitt, Masken, Retusche und Ebenen gehören zum einzelnen Foto und werden nicht mitkopiert
-const OHNE=['crop','form','motiv','alter',...WIRKUNG,'masken','entfernt','flecken','ebenen'];
+const OHNE=['crop','form','motiv','alter',...WIRKUNG,'masken','entfernt','flecken','ebenen','smart'];
 function fuegeEin(f,q=ablage.s,raw=ablage.raw){const s={...kopie(q)};for(const k of OHNE) s[k]=f.settings[k];if(f.raw!==raw){s.Temperature=s.Tint=null;s.IncrementalTemperature=s.IncrementalTint=0}if(offen===f) labor.ersetze(s);else{f.settings=s;geaendert(f)}}
 const kopiere=()=>{ablage={s:kopie(offen.settings),raw:offen.raw};melde('Einstellungen kopiert.')},einfuegen=()=>ablage?fuegeEin(offen):melde('Noch nichts kopiert.');$('#kopieren').onclick=kopiere;$('#einfuegen').onclick=einfuegen;
 $('#exportknopf').onclick=()=>exportDialog([offen]);
@@ -532,18 +533,32 @@ async function neuAblegen(name,blob,ordner,look,leise,einst){
 geaendert(f)}if(einst){Object.assign(f.settings,einst);geaendert(f)}await merke(f);if(offen||leise){ordnerliste();return f}
   ordnerliste();for(const q of ['#fordner','#fsammlung','#fstatus','#ffarbe','#suche']) $(q).value='';$('#fsammlung').alt='';$('#fsterne').value='0';if(waehlen) setzeWaehlen(false);zeige();hinweis();if(ansicht.an){ansicht.setze(f);ansicht.stelle('lupe')}else oeffne(f)}
 // ---- Photoshop-Datei mit ihren Ebenen als neues Foto öffnen: die unterste deckende Ebene wird das Foto, der Rest liegt darüber
+// vier Ecken (Bildanteile) → Lage, Größe und Drehung; nur wenn nötig mit Verzerrung
+function ausEcken(q,W,H){
+  const P=q.map(([x,y])=>[x*W,y*H]),[a,b,c,d]=P,l=(p,q)=>Math.hypot(q[0]-p[0],q[1]-p[1]),bw=l(a,b),hh=l(a,d),par=Math.hypot(a[0]+c[0]-b[0]-d[0],a[1]+c[1]-b[1]-d[1]),kreuz=(b[0]-a[0])*(d[1]-a[1])-(b[1]-a[1])*(d[0]-a[0]),skal=(b[0]-a[0])*(d[0]-a[0])+(b[1]-a[1])*(d[1]-a[1]);
+  if(par<1&&kreuz>0&&Math.abs(skal)<bw*hh*.002) return {x:(a[0]+c[0])/2/W,y:(a[1]+c[1])/2/H,gr:bw/W,hv:hh/bw,w:+(Math.atan2(b[1]-a[1],b[0]-a[0])*180/Math.PI).toFixed(3)};
+  const X=P.map(p=>p[0]),Y=P.map(p=>p[1]),x0=Math.min(...X),x1=Math.max(...X),y0=Math.min(...Y),y1=Math.max(...Y);return {x:(x0+x1)/2/W,y:(y0+y1)/2/H,gr:(x1-x0)/W,hv:(y1-y0)/(x1-x0),w:0,ecken:P.map(p=>[(p[0]-x0)/(x1-x0),(p[1]-y0)/(y1-y0)])};
+}
 async function psdOeffnen(f){
   if(psdOeffnen.an) return;if(!da(f)) return melde('Bitte zuerst den Ordner mit den Originalen verbinden.');psdOeffnen.an=true;const ids=[];let fertig=false;
   try{
-    melde('Öffnet die Ebenen …',600000);const E=[];let K,n=0,c,x,voll=false;const lege=async(a,v)=>{const id=v+Date.now().toString(36)+Math.random().toString(36).slice(2,7);if(!await werkstatt.platz(a.byteLength)) throw new Error('Zu wenig Speicherplatz.');await sp.setze('ebenen',id,a);ids.push(id);return id};
-    const r=await ebenenLesen(await datei(f),matchMedia('(pointer:coarse)').matches?7e7:28e7,async m=>{
-      if(m.kopf){K=m.kopf;c=el('canvas',{width:K.W,height:K.H});x=c.getContext('2d');if(!x) throw new Error('zu groß für dieses Gerät');x.fillStyle='#fff';x.fillRect(0,0,K.W,K.H);return}
-      melde(`Öffnet Ebene ${Math.min(++n,K.zahl)} von ${K.zahl} …`,600000);const o=m.ebene;if(!o) return;
-      if(o.grund){const b=await createImageBitmap(new Blob([o.bild]));x.drawImage(b,o.l,o.t,o.b,o.h);b.close();voll=true;return}
-      const {bild,maske,gruppe,schnitt,aus,...e}=o;if(bild) e.id=await lege(bild,'p');if(maske) e.maske={bild:await lege(maske,'q')};if(aus) e.aus=true;if(e.misch==='source-over') delete e.misch;if(e.art==='bild') e.w=0;if(gruppe!==undefined) e.in='g'+gruppe;if(schnitt&&E.length&&E.at(-1).in===e.in) e.schnitt=true;E.push(e)});
-    for(const g of r.gruppen){const l=E.findLastIndex(e=>e.in==='g'+g.i);if(l>=0) E.splice(l+1,0,{art:'gruppe',id:'g'+g.i,name:g.name,deck:g.deck,...(g.aus?{aus:true}:{})})}
+    melde('Öffnet die Ebenen …',600000);const smart={},grenze=matchMedia('(pointer:coarse)').matches?7e7:28e7,nicht=new Set(),lege=async(a,v)=>{const id=v+Date.now().toString(36)+Math.random().toString(36).slice(2,7);if(!await werkstatt.platz(a.byteLength)) throw new Error('Zu wenig Speicherplatz.');await sp.setze('ebenen',id,a);ids.push(id);return id};let c;
+    // Inhalt eines Smart Objects: Bilddatei oder wieder eine Photoshop-Datei. Klappt das nicht, bleibt das fertige Bild aus der Datei
+    const inhaltVon=async(q,tief)=>{if(smart[q.id]) return smart[q.id];let S;
+      if(q.psd){if(tief>2) return null;const t=await lies(q.datei,tief+1);if(!t.E.length) return null;S={name:q.name,W:t.K.W,H:t.K.H,ebenen:t.E}}
+      else{const b=await createImageBitmap(q.datei),W=b.width,H=b.height;let a=await q.datei.arrayBuffer();if(W*H>grenze/3){const z=Math.sqrt(grenze/3/W/H),k=el('canvas',{width:Math.round(W*z),height:Math.round(H*z)});k.getContext('2d').drawImage(b,0,0,k.width,k.height);a=await(await new Promise(r=>k.toBlob(r,'image/png'))).arrayBuffer()}b.close();S={name:q.name,W,H,ebenen:[{art:'bild',id:await lege(a,'s'),name:q.name||'Inhalt',x:.5,y:.5,gr:1,w:0,deck:100}]}}
+      return smart[q.id]=S};
+    const lies=async(datei,tief)=>{const E=[];let K,n=0,x;const r=await ebenenLesen(datei,grenze/(tief+1),async m=>{
+      if(m.kopf){K=m.kopf;if(!tief){c=el('canvas',{width:K.W,height:K.H});x=c.getContext('2d');if(!x) throw new Error('zu groß für dieses Gerät');x.fillStyle='#fff';x.fillRect(0,0,K.W,K.H)}return}
+      if(!tief) melde(`Öffnet Ebene ${Math.min(++n,K.zahl)} von ${K.zahl} …`,600000);const o=m.ebene;if(!o) return;
+      if(o.grund&&!tief){const b=await createImageBitmap(new Blob([o.bild]));x.drawImage(b,o.l,o.t,o.b,o.h);b.close();return}
+      const {bild,maske,gruppe,schnitt,aus,grund,smart:q,l:_l,t:_t,b:_b,h:_h,...e}=o;let S=null;if(q&&!maske) try{S=await inhaltVon(q,tief)}catch(x){console.warn(q.name,x)}
+      if(S) Object.assign(e,{smart:q.id,w:0},ausEcken(q.ecken,K.W,K.H),q.netz?{netz:q.netz}:{});else if(bild) e.id=await lege(bild,'p');
+      if(e.art==='vektor') normiere(e,K.W,K.H);if(maske) e.maske={bild:await lege(maske,'q')};if(aus) e.aus=true;if(e.misch==='source-over') delete e.misch;if(e.art==='bild') e.w??=0;if(gruppe!==undefined) e.in='g'+gruppe;if(schnitt&&E.length&&E.at(-1).in===e.in) e.schnitt=true;E.push(e)});
+      for(const g of r.gruppen){const l=E.findLastIndex(e=>e.in==='g'+g.i);if(l>=0) E.splice(l+1,0,{art:'gruppe',id:'g'+g.i,name:g.name,deck:g.deck,...(g.aus?{aus:true}:{})})}r.nicht.forEach(t=>nicht.add(t));return {E,K}};
+    const {E,K}=await lies(await datei(f),0),r={nicht:[...nicht]};
     const j=await new Promise(k=>c.toBlob(k,'image/jpeg',.97));c.width=c.height=1;if(!j) throw new Error('zu groß für dieses Gerät');
-    const neuF=await neuAblegen(ohne(f.name)+'-Ebenen.jpg',new Blob([j],{type:'image/jpeg'}),'Photoshop',false,true,{ebenen:E});fertig=true;zeige();await oeffne(neuF);labor.reiter='ebenen';labor.panel();
+    const neuF=await neuAblegen(ohne(f.name)+'-Ebenen.jpg',new Blob([j],{type:'image/jpeg'}),'Photoshop',false,true,{ebenen:E,...(Object.keys(smart).length?{smart}:{})});fertig=true;zeige();await oeffne(neuF);labor.reiter='ebenen';labor.panel();
     const l=E.filter(e=>e.art!=='gruppe').length,t=`${l===1?'Eine Ebene ist':l+' Ebenen sind'} offen, zu finden im Ordner „Photoshop“.`;melde(t,5000);
     if(r.nicht.length||K.z<1) dialog('Ebenen geöffnet',d=>d.append(el('p',{textContent:t}),...(K.z<1?[el('p',{textContent:`Die Datei ist sehr groß, deshalb sind die Ebenen auf ${Math.round(K.z*100)} % verkleinert. Die Photoshop-Datei bleibt, wie sie ist.`})]:[]),...(r.nicht.length?[el('p',{textContent:'Das kann die App nicht oder nicht genau übernehmen:'}),el('ul',{},...r.nicht.slice(0,20).map(t=>el('li',{textContent:t})))]:[])));
   }catch(e){fehler('Die Ebenen lassen sich nicht öffnen.',e)}finally{psdOeffnen.an=false;if(!fertig&&ids.length) sp.wegViele('ebenen',ids).catch(()=>{})}

@@ -65,11 +65,20 @@ Diese Datei hält fest, was besprochen und gebaut wurde. Sie ist öffentlich, de
 
 ## Photoshop-Dateien mit Ebenen (`psd.js`, `psdlesen.js`)
 - Gewünscht: PSD mit ihren Ebenen öffnen. Zu finden unter „Ebenen“, wenn eine PSD oder PSB offen ist. Es entsteht ein neues Foto im Ordner „Photoshop“: Die unterste deckende Ebene wird das Foto (sonst Weiß), der Rest liegt als Ebenen darüber. Die Datei selbst bleibt unverändert.
-- Übernommen werden Bildebenen, Masken (auch Vektormasken und die von Gruppen), Gruppen, Schnittmasken, Deckkraft, Mischmodi, Farbflächen, Kurven, Tonwertkorrektur und Umkehren. Helligkeit/Kontrast, Farbton/Sättigung und Schwarzweiß nur ungefähr. Was fehlt, sagt die App nach dem Öffnen. Texte und Smart Objects kommen als Bild.
+- Übernommen werden Bildebenen, Masken (auch Vektormasken und die von Gruppen), Gruppen, Schnittmasken, Deckkraft, Mischmodi, Farbflächen, Kurven, Tonwertkorrektur und Umkehren. Helligkeit/Kontrast, Farbton/Sättigung und Schwarzweiß nur ungefähr. Was fehlt, sagt die App nach dem Öffnen. Texte kommen als Bild.
 - Verschachtelte Gruppen werden zu einer Ebene von Gruppen zusammengefasst.
 - Auf iPad und iPhone werden sehr große Dateien verkleinert (zusammen höchstens 70 Millionen Bildpunkte), sonst reicht der Speicher nicht.
 - Export „Photoshop-Datei mit Ebenen“: Einstellungen gehen als fertig gerechnetes Bild mit, nur reine Kurven bleiben einstellbar. Ohne Rahmen, Effekte und Wasserzeichen.
 - Geprüft gegen psd-tools und mit einer Datei aus Photoshop (8 Bit, RGB). Mit 16 Bit, CMYK und im echten Photoshop noch nicht geprüft.
+
+## Formen, Verformen, Smart Objects (`formen.js`, `ebenen.js`)
+- Gewünscht: Smart Objects, Formen und freies Verformen wie in Photoshop.
+- Formen (`vektor`) bestehen immer aus Bézier-Knoten im Rechteck der Ebene. „In Pfad umwandeln“ macht jede Form frei bearbeitbar, „Pfad zeichnen“ beginnt von vorn.
+- Verformen: vier Ecken mit Perspektive (`ecken`) und ein Netz aus 4×4 Punkten (`netz`), beides zusammen möglich und jederzeit zurücknehmbar. Die Maske einer Ebene verzerrt sich mit. Geht nicht zusammen mit einem Papierrand.
+- Smart Object: eigene Ebenenliste in `settings.smart`, auf die beliebig viele Ebenen zeigen (`smart`). „Verdoppeln“ teilt den Inhalt, „Eigenständig machen“ trennt ihn. Unbenutzte Inhalte räumt `fest()` weg. Im Inhalt arbeitet dasselbe Ebenenfeld (`this.E`).
+- Aus Photoshop kommen eingebettete Bilder und PSD/PSB als bearbeitbares Smart Object mit Lage, Perspektive und freier Verkrümmung, einfarbige Formen als Pfad. Mit Smartfiltern, fertigen Verkrümmungsarten, eigener Maske oder verknüpfter Datei bleibt es ein Bild.
+- Nach Photoshop gehen Formen ohne Kontur, Schatten und Verformung als echte Formebenen, Smart Objects als Bild.
+- In die .xmp kommen Smart Objects wie eingefügte Bilder nicht mit.
 
 ## Aussehen
 - Gewünscht: mittleres Grau statt fast Schwarz, das wirkte zu düster. Die Farben stehen oben in `foto.css` (`--g0` bis `--g3`). Nur die Diashow bleibt schwarz.
@@ -146,7 +155,7 @@ Pinsel-, KI- und zusammengesetzte Masken, Bereichsreparatur, Objektivprofile, Pe
    Geprüfter Weg: eine kleine PHP-Datei auf dem Webserver des NAS bewahrt den verschlüsselten Stand auf, das NAS braucht dafür eine HTTPS-Adresse mit gültigem Zertifikat. Nur im Heimnetz, ohne Freigabe ins Internet. WebDAV scheidet aus, weil es Zugriffe von fremden Webseiten (CORS) ab Werk offenbar nicht erlaubt. Safari auf dem iPad zuerst mit einer Testseite prüfen. Der direkte Abgleich bleibt zusätzlich.
 2. Lightroom-Katalog (.lrcat) direkt lesen, samt Sammlungen.
 3. Pinselmasken und Bereichsreparatur aus Lightroom.
-4. Texte aus PSD änderbar übernehmen, Smart Objects, Formen und Pfade, freies Verformen. Generatives Füllen mit erfundenem Inhalt bräuchte einen fremden Dienst und ist nicht eingebaut.
+4. Texte aus PSD änderbar übernehmen, Smart Objects als solche nach Photoshop schreiben, Ebeneneffekte. Generatives Füllen mit erfundenem Inhalt bräuchte einen fremden Dienst und ist nicht eingebaut.
 5. Objektivprofile (Verzeichnung, Randabschattung und Farbsäume automatisch nach Objektiv).
 Vereinbarte Reihenfolge der Ausbaupakete: Ordnen (fertig), Zeigen (fertig), bessere Masken (fertig), gerade Linien (fertig).
 
