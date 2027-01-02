@@ -84,10 +84,12 @@ Diese Datei hält fest, was besprochen und gebaut wurde. Sie ist öffentlich, de
 - Gewünscht: Texte aus PSD änderbar. Wie in Photoshop selbst bleibt zuerst das fertige Bild der Datei stehen (`ptext`), damit es auch ohne die Schrift stimmt. Erst „Text ändern“ macht echten Text daraus, an derselben Stelle. Fehlt die Schrift, sagt es die App.
 - Ein Text kann Läufe mit abweichender Größe, Farbe und Schrift haben (`laeufe`), sie wandern beim Tippen mit. Farbe, Schrift, Fett und Kursiv in der Leiste gelten für den ganzen Text.
 - Hat der Text eine Maske oder Verformung, kommt er beim Ändern in ein Smart Object, sonst passte beides nicht mehr.
-- Verbogener Text (Textverkrümmung) und Text auf einem Pfad werden beim Ändern gerade.
+- Text auf einem Pfad wird beim Ändern gerade.
+- Verkrümmen (`verb`, `KRUMM` in `formen.js`): die 15 Arten aus Photoshop mit Biegung und Verzerrung, für Texte, Bilder und Formen. Adobes Formeln sind nicht öffentlich, die Arten sind nach Augenschein nachgebaut. Nach Photoshop geht nur Art und Wert, dort rechnet Photoshop selbst.
+- Glanz (`glanz`) und Muster (`muster`): Kacheln aus der PSD liegen als Bild im Speicher, dazu fünf eingebaute Muster und eigene Bilder. Die Kachelbreite ist ein Anteil der Bildbreite. Farbflächen können auch ein Muster tragen.
 - Effekte (`fx`): Schlagschatten, Schein außen und innen, Kontur, Farb- und Verlaufsüberlagerung, Schatten nach innen, abgeflachte Kante (nur ungefähr wie Photoshop). „Füllung der Ebene“ blendet den Inhalt aus, die Effekte bleiben. Größen sind Anteile der Bildbreite.
 - Gerechnet wird über den Schatten der Leinwand, weil Safari keine Filter auf der Leinwand kennt. Danach die Schattenfarbe immer zurücksetzen, sonst löscht das nächste Zuschneiden alles.
-- Aus Photoshop fehlen Glanz und Muster. Effekte auf Gruppen gehen nur bei der äußersten Gruppe.
+- Effekte auf Gruppen gehen nur bei der äußersten Gruppe.
 
 ## Bearbeitbar nach Photoshop (`psdangaben.js`, `psd.js`)
 - Gewünscht: Texte, Effekte und Smart Objects bleiben in Photoshop bearbeitbar.
@@ -97,6 +99,7 @@ Diese Datei hält fest, was besprochen und gebaut wurde. Sie ist öffentlich, de
 - Verformte Texte und Formen gehen als Smart Object mit dem unverformten Inhalt.
 - Einstellungen gehen als Kurven und Kanalmixer hinaus (`alsSchritte`): Helligkeit, Kontrast, Temperatur und Tönung sind reine Kurven, Farbton und Sättigung lineare Mischungen. Bei weichen Masken und zwei Schritten ist der Übergang minimal anders.
 - 16 Bit und CMYK sind mit selbst gebauten Dateien geprüft. Die Standardschrift der App heißt in Photoshop Helvetica Neue.
+- ag-psd erwartet Maßstab, Stärke und Bereich als Anteil (1 = 100 %), nicht in Prozent. Das war bei Verläufen zuerst falsch (hundertfach zu groß), ohne dass ein Leser es meldete. Nach Änderungen alle `UntF#Prc`-Werte in der Datei prüfen: nur `Scl ` darf über 100 liegen.
 - Geprüft mit psd-tools, ag-psd und dem eigenen Leser, noch nicht im echten Photoshop.
 
 ## Aussehen
@@ -190,7 +193,7 @@ KI-Masken, Entfernen mit KI, Perspektive, Kameraprofile/Looks, virtuelle Kopien,
 
 ## Ideen für später
 1. Generatives Füllen mit erfundenem Inhalt bräuchte einen fremden Dienst, an den Fotos gehen. Nicht eingebaut, erst nach ausdrücklicher Entscheidung.
-2. Photoshop: Glanz, Muster, selektive Farbkorrektur, Farb-Lookup, Text auf Pfad und Textverkrümmung.
+2. Photoshop: selektive Farbkorrektur, Farb-Lookup, Text auf Pfad.
 Vereinbarte Reihenfolge der Ausbaupakete: Ordnen (fertig), Zeigen (fertig), bessere Masken (fertig), gerade Linien (fertig).
 
 ## Große Ordner (gewünscht: mit 1400 Hochzeitsfotos flott)

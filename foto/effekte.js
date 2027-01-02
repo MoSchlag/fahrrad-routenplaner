@@ -43,11 +43,13 @@ export const EFFEKT={ // Name und Ausgangswerte
   verlauf:['Verlaufsüberlagerung',{farbe:'#ffd75e',farbe2:'#c4471d',deck:100,misch:'source-over',winkel:90}],
   innen:['Schatten nach innen',{farbe:'#000000',deck:60,misch:'multiply',winkel:120,abstand:.004,groesse:.006,dicht:0}],
   glut:['Schein nach innen',{farbe:'#fff2b0',deck:75,misch:'screen',groesse:.012,dicht:0}],
+  glanz:['Glanz',{farbe:'#000000',deck:50,misch:'multiply',winkel:19,abstand:.008,groesse:.01,um:true}],
+  muster:['Musterüberlagerung',{art:'punkte',farbe:'#ffffff',deck:100,misch:'source-over',kachel:.02}],
   kante:['Abgeflachte Kante',{farbe:'#ffffff',farbe2:'#000000',deck:65,winkel:120,groesse:.006}]};
 export const hatFx=e=>!!e.fx&&Object.values(e.fx).some(f=>f&&!f.aus)||(e.fuellung??100)<100;
 const an=(e,k)=>e.fx?.[k]&&!e.fx[k].aus?e.fx[k]:null;
 export const fxRand=e=>{let r=0;for(const k of ['schatten','schein','kontur','innen','glut','kante']){const f=an(e,k);if(f) r=Math.max(r,(f.abstand||0)+f.groesse*1.6)}return r};
-export const skaliereFx=(e,z)=>{for(const f of Object.values(e.fx||{})) if(f) for(const k of ['abstand','groesse']) if(f[k]) f[k]*=z};
+export const skaliereFx=(e,z)=>{if(e.muster) e.muster.kachel*=z;for(const f of Object.values(e.fx||{})) if(f) for(const k of ['abstand','groesse','kachel','px','py']) if(f[k]) f[k]*=z};
 const flaeche=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c};
 // eingefärbter, weicher Umriss. Der Weg über den Schatten der Leinwand geht auch in Safari, das keine Filter kennt
 function riss(q,farbe,weich=0,dx=0,dy=0){const c=flaeche(q.width,q.height),x=c.getContext('2d'),f=q.width*2+50;x.shadowColor=farbe;x.shadowBlur=weich;x.shadowOffsetX=f+dx;x.shadowOffsetY=dy;x.drawImage(q,-f,0);x.shadowColor='transparent';x.shadowBlur=x.shadowOffsetX=x.shadowOffsetY=0;return c}
@@ -57,17 +59,31 @@ const gegen=q=>{const c=flaeche(q.width,q.height),x=c.getContext('2d');x.fillRec
 const schnitt=(c,q,art='destination-in')=>{const x=c.getContext('2d');x.globalCompositeOperation=art;x.drawImage(q,0,0);return c};
 const halo=(q,f,B,dx=0,dy=0)=>{const g=f.groesse*B,d=(f.dicht||0)/100;return riss(dicker(q,g*d),f.farbe,g*(1-d),dx,dy)};
 const weg=(f,B)=>{const a=(f.winkel??120)*Math.PI/180;return [-Math.cos(a)*(f.abstand??f.groesse/2)*B,Math.sin(a)*(f.abstand??f.groesse/2)*B]};
+// ---- Muster: eingebautes oder eigenes Bild als Kachel. f = {art oder bild, farbe, kachel Breite als Anteil der Bildbreite, px, py}
+export const MUSTER={punkte:'Punkte',streifen:'Streifen',karo:'Karo',gitter:'Gitter',zickzack:'Zickzack'};
+const fertig=new Map();export function kachel(f,bilder){
+  if(f.bild) return bilder.get(f.bild)||null;const k=f.art+f.farbe;let c=fertig.get(k);if(c) return c;c=flaeche(256,256);const x=c.getContext('2d');x.fillStyle=x.strokeStyle=f.farbe||'#ffffff';
+  if(f.art==='streifen'){x.lineWidth=90.5;for(const d of [-256,0,256]){x.beginPath();x.moveTo(d-64,320);x.lineTo(d+320,-64);x.stroke()}}else if(f.art==='karo'){x.fillRect(0,0,128,128);x.fillRect(128,128,128,128)}else if(f.art==='gitter'){x.fillRect(0,0,256,24);x.fillRect(0,0,24,256)}
+  else if(f.art==='zickzack'){x.lineWidth=46;x.lineJoin='miter';for(const d of [-256,0,256]){x.beginPath();x.moveTo(-64,d+256);x.lineTo(64,d+128);x.lineTo(192,d+256);x.lineTo(320,d+128);x.stroke()}}else for(const [a,b] of [[64,64],[192,192]]){x.beginPath();x.arc(a,b,40,0,7);x.fill()}
+  fertig.set(k,c);if(fertig.size>12) fertig.delete(fertig.keys().next().value);return c}
+export function kachele(x,f,bilder,B,ox,oy,l,o,w,h){ // Rechteck l,o,w,h füllen, Kacheln beginnen bei ox,oy
+  let q=kachel(f,bilder);if(!q) return;const W=Math.max(1,f.kachel*B),H=W*q.height/q.width;if(W<q.width){const c=flaeche(Math.max(1,Math.round(W)),Math.max(1,Math.round(H))),y=c.getContext('2d');y.imageSmoothingQuality='high';y.drawImage(q,0,0,c.width,c.height);q=c}
+  const a=W/q.width,b=H/q.height;ox+=(f.px||0)*B;oy+=(f.py||0)*B;x.save();x.translate(ox,oy);x.scale(a,b);x.fillStyle=x.createPattern(q,'repeat');x.fillRect((l-ox)/a,(o-oy)/b,w/a,h/b);x.restore();
+}
 // c: Ebene samt Maske auf eigener Fläche, innen: gleiche Fläche mit dem Zugeschnittenen. B: Bildbreite in Pixeln, R: Rechteck der Form.
 // Ergebnis: Teile unter der Ebene und die Ebene selbst mit allem, was innerhalb ihrer Form liegt
-export function wende(e,c,inhalt,B,durchscheinend,R){
+export function wende(e,c,inhalt,B,durchscheinend,R,bilder){
   const unten=[],fuell=(e.fuellung??100)/100,loch=durchscheinend||fuell<1;let f;
   const u=(name,k,f)=>{if(loch) schnitt(k,c,'destination-out');unten.push({name,c:k,deck:f.deck/100,misch:f.misch})};
   if(f=an(e,'schatten')) u('Schatten',halo(c,f,B,...weg(f,B)),f);
   if(f=an(e,'schein')) u('Schein',halo(c,f,B),f);
   const K=an(e,'kontur'),kr=K?K.groesse*B:0;if(K&&K.lage!=='innen') u('Kontur',riss(dicker(c,K.lage==='mitte'?kr/2:kr),K.farbe),K);
   const oben=[],o=(k,f,deck=f.deck,misch=f.misch)=>oben.push({c:schnitt(k,c),deck:deck/100,misch}),I=()=>I.c??=gegen(c);
-  if(f=an(e,'farbe')) o(riss(c,f.farbe),f);
+  if(f=an(e,'muster')){const k=flaeche(c.width,c.height);kachele(k.getContext('2d'),f,bilder,B,f.an==='foto'?R.fx:R.x,f.an==='foto'?R.fy:R.y,0,0,k.width,k.height);o(k,f)}
   if(f=an(e,'verlauf')){const k=flaeche(c.width,c.height),x=k.getContext('2d'),a=(f.winkel??90)*Math.PI/180,C=Math.cos(a),S=-Math.sin(a),mx=R.x+R.w/2,my=R.y+R.h/2,l=(Math.abs(C)*R.w+Math.abs(S)*R.h)/2,g=f.kreis?x.createRadialGradient(mx,my,0,mx,my,Math.max(R.w,R.h)/2):x.createLinearGradient(mx-C*l,my-S*l,mx+C*l,my+S*l);stufe(g,f.stufen||[[0,f.farbe2],[1,f.farbe]]);x.fillStyle=g;x.fillRect(0,0,k.width,k.height);o(k,f)}
+  if(f=an(e,'farbe')) o(riss(c,f.farbe),f);
+  if(f=an(e,'glanz')){ // zwei versetzte, weiche Umrisse; was nur in einem liegt, glänzt
+    const [dx,dy]=weg(f,B),k=riss(c,f.farbe,f.groesse*B,dx,dy),b=riss(c,f.farbe,f.groesse*B,-dx,-dy);let x=k.getContext('2d');x.globalCompositeOperation='xor';x.drawImage(b,0,0);let q=k;if(f.um){q=flaeche(c.width,c.height);x=q.getContext('2d');x.fillStyle=f.farbe;x.fillRect(0,0,q.width,q.height);x.globalCompositeOperation='destination-out';x.drawImage(k,0,0)}o(q,f)}
   if(f=an(e,'glut')) o(halo(I(),f,B),f);
   if(f=an(e,'innen')) o(halo(I(),f,B,...weg(f,B)),f);
   if(f=an(e,'kante')){const [dx,dy]=weg(f,B);o(riss(I(),f.farbe,f.groesse*B,dx,dy),f,f.deck,'screen');o(riss(I(),f.farbe2,f.groesse*B,-dx,-dy),f,f.deck,'multiply')}

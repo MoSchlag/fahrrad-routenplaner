@@ -46,14 +46,24 @@ function pschrift(n){ // PostScript-Name → Familie, fett, kursiv
   n=(n||'').replace(/\0/g,'');const [f,...r]=n.split('-'),art=r.join('-');let s=f.replace(/(PSMT|PS|MT)$/,'').replace(/([a-zäöü])([A-Z])/g,'$1 $2').replace(/([A-Z])([A-Z][a-z])/g,'$1 $2').replace(/_/g,' ').trim();return {schrift:s||'system-ui',fett:/bold|black|heavy|semi|demi/i.test(art)&&!/^light/i.test(art),kursiv:/ital|obli/i.test(art)||/^It$/.test(art)};
 }
 function psdText(z,W){
-  const d=z.TySh;if(!d) return null;try{const v=new DataView(d.buffer,d.byteOffset,d.byteLength),M=[0,1,2,3,4,5].map(i=>v.getFloat64(2+i*8)),{o}=pbeschreibung(d,56),E=pmaschine(o.EngineData),D=E.EngineDict,Q=E.ResourceDict||E.DocumentResources||{},grund=(Q.StyleSheetSet?.[Q.TheNormalStyleSheet||0]||Q.StyleSheetSet?.[0])?.StyleSheetData||{};let text=(D.Editor.Text||o.Txt||'').replace(/\r\n?|\x03/g,'\n');if(text.endsWith('\n')) text=text.slice(0,-1);if(!text.trim()) return null;
+  const d=z.TySh;if(!d) return null;try{const v=new DataView(d.buffer,d.byteOffset,d.byteLength),M=[0,1,2,3,4,5].map(i=>v.getFloat64(2+i*8)),{o,p:danach}=pbeschreibung(d,56),krumm=(()=>{try{return pkrumm(pbeschreibung(d,danach+6).o)}catch{return null}})(),E=pmaschine(o.EngineData),D=E.EngineDict,Q=E.ResourceDict||E.DocumentResources||{},grund=(Q.StyleSheetSet?.[Q.TheNormalStyleSheet||0]||Q.StyleSheetSet?.[0])?.StyleSheetData||{};let text=(D.Editor.Text||o.Txt||'').replace(/\r\n?|\x03/g,'\n');if(text.endsWith('\n')) text=text.slice(0,-1);if(!text.trim()) return null;
     const mass=Math.hypot(M[2],M[3]),R=D.StyleRun.RunArray.map((r,i)=>{const s={...grund,...r.StyleSheet.StyleSheetData},c=s.FillColor?.Values,f=Q.FontSet?.[s.Font||0],p=pschrift(f?.Name);return {ps:[f?.Name?.replace(/\0/g,''),p.schrift,p.fett||!!s.FauxBold,p.kursiv||!!s.FauxItalic],n:D.StyleRun.RunLengthArray[i],px:(s.FontSize||12)*mass,farbe:c?'#'+(c.length>=4?c.slice(1,4):[c.at(-1),c.at(-1),c.at(-1)]).map(x=>Math.max(0,Math.min(255,Math.round(x*255))).toString(16).padStart(2,'0')).join(''):'#000000',schrift:p.schrift,fett:p.fett||!!s.FauxBold,kursiv:p.kursiv||!!s.FauxItalic,sperr:s.Tracking||0,zeile:s.AutoLeading===false&&s.Leading?s.Leading/(s.FontSize||12):1.2,gross:s.FontCaps===2}});
     let n=0,t='';for(const r of R){const a=text.slice(n,n+r.n);t+=r.gross?a.toUpperCase():a;n+=r.n}if(t.length===text.length) text=t;
     const sicht=new Map();let k=0;for(const r of R){const a=[r.px.toFixed(2),r.farbe,r.schrift,r.fett,r.kursiv,r.zeile.toFixed(2)].join('|'),m=Math.max(0,Math.min(r.n,text.length-k));r.n=m;k+=m;sicht.set(a,(sicht.get(a)||0)+m);r.a=a}const haupt=[...sicht].sort((a,b)=>b[1]-a[1])[0][0],h=R.find(r=>r.a===haupt),P=D.ParagraphRun?.RunArray?.[0]?.ParagraphSheet?.Properties?.Justification||0,foto=D.Rendered?.Shapes?.Children?.[0]?.Cookie?.Photoshop;
-    const e={text,ps:h.ps,anker:[M[4],M[5]],gr:h.px/W,w:+(Math.atan2(M[1],M[0])*180/Math.PI).toFixed(3),farbe:h.farbe,schrift:h.schrift,fett:h.fett,kursiv:h.kursiv,zeile:+h.zeile.toFixed(3),...(h.sperr?{sperr:h.sperr}:{}),...(P===0||P===3?{ausricht:'links'}:P===1||P===4?{ausricht:'rechts'}:{})};
+    const e={text,...(krumm?{verb:krumm}:{}),ps:h.ps,anker:[M[4],M[5]],gr:h.px/W,w:+(Math.atan2(M[1],M[0])*180/Math.PI).toFixed(3),farbe:h.farbe,schrift:h.schrift,fett:h.fett,kursiv:h.kursiv,zeile:+h.zeile.toFixed(3),...(h.sperr?{sperr:h.sperr}:{}),...(P===0||P===3?{ausricht:'links'}:P===1||P===4?{ausricht:'rechts'}:{})};
     if(sicht.size>1) e.laeufe=R.filter(r=>r.n).map(r=>({n:r.n,...(r.a===haupt?{}:{g:+(r.px/h.px).toFixed(4),...(Math.abs(r.zeile-h.zeile)>.004?{z:+r.zeile.toFixed(4)}:{}),farbe:r.farbe,ps:r.ps,schrift:r.schrift,fett:r.fett,kursiv:r.kursiv})}));
     if(foto?.ShapeType===1&&foto.BoxBounds) e.breit=+((foto.BoxBounds[2]-foto.BoxBounds[0])*Math.hypot(M[0],M[1])/h.px).toFixed(4);return e;
   }catch(x){console.warn('Text nicht lesbar',x);return null}
+}
+const pkrumm=w=>{const a=(w?.warpStyle||'').replace(/^warp/,'');if(!a||a==='None'||a==='Custom') return null;return {art:a[0].toLowerCase()+a.slice(1),wert:Math.round(w.warpValue||0),h:Math.round(w.warpPerspective||0),v:Math.round(w.warpPerspectiveOther||0),...(w.warpRotate==='Vrtc'?{hoch:true}:{})}};
+// Musterkacheln der Datei: Kennung → {w, h, png}
+async function pmuster(f,bl){
+  const m=new Map();for(const {a,l} of bl){let p=a;while(p+30<a+l){const n=(await teil(f,p,4)).reduce((s,b)=>s*256+b,0);if(!n||n>2e8) break;try{const k=await teil(f,p+4,n),v=new DataView(k.buffer),art=v.getUint32(4);let q=12;const nl=v.getUint32(q);q+=4+nl*2;const id=ptext(k,q+1,k[q]);q+=1+k[q];let pal=null;if(art===2){pal=k.subarray(q,q+768);q+=768;if(v.getUint32(q)!==3) q+=4}
+        if(v.getUint32(4)&&![1,2,3].includes(art)) throw new Error('Farbart '+art);q+=8;const t=v.getUint32(q),li=v.getUint32(q+4),h=v.getUint32(q+8)-t,w=v.getUint32(q+12)-li,nk=v.getUint32(q+16);q+=20;if(!w||!h||w*h>6e7) throw new Error('Größe');const E=[];
+        for(let i=0;i<nk+2&&q+4<=k.length;i++){const da=v.getUint32(q);q+=4;if(!da) continue;const g=v.getUint32(q);q+=4;if(!g) continue;const ende=q+g,tief=v.getUint16(q+20),pack=k[q+22],ct=v.getUint32(q+4)-t,cl=v.getUint32(q+8)-li,ch=v.getUint32(q+12)-v.getUint32(q+4),cw=v.getUint32(q+16)-v.getUint32(q+8),zb=cw*tief/8;let d=k.subarray(q+23,ende);
+          if(pack===1){let o=ch*2;const r=new Uint8Array(zb*ch);for(let y=0;y<ch;y++){const z=d[y*2]<<8|d[y*2+1];r.set(entpacke(32773,d.subarray(o,o+z),zb),y*zb);o+=z}d=r}const W=new Uint8Array(w*h).fill(E.length===(art===3?3:1)?0:0);for(let y=0;y<ch;y++)for(let x=0;x<cw;x++) W[(y+ct)*w+x+cl]=d[y*zb+x*tief/8];E.push(W);q=ende}
+        const nf=art===3?3:1;if(E.length<nf) throw new Error('unvollständig');const c=new OffscreenCanvas(w,h),x=c.getContext('2d'),I=new ImageData(w,h);for(let i=0;i<w*h;i++){for(let j=0;j<3;j++) I.data[i*4+j]=pal?pal[E[0][i]*3+j]:E[nf===3?j:0][i];I.data[i*4+3]=E[nf]?E[nf][i]:255}x.putImageData(I,0,0);m.set(id,{w,h,png:await (await c.convertToBlob({type:'image/png'})).arrayBuffer()})}catch(e){console.warn('Muster',e)}p+=4+Math.ceil(n/4)*4}}
+  return m;
 }
 // Ebeneneffekte
 const PFXMISCH={Nrml:'source-over',Dslv:'source-over',Mltp:'multiply',Scrn:'screen',Ovrl:'overlay',SftL:'soft-light',HrdL:'hard-light',Drkn:'darken',Lghn:'lighten',CDdg:'color-dodge',CBrn:'color-burn',linearDodge:'lighter',Dfrn:'difference',Xclu:'exclusion',H:'hue',Strt:'saturation',Clr:'color',Lmns:'luminosity'};
@@ -67,7 +77,8 @@ function psdEffekte(z,W,licht,melde){
   if(f=q('SoFi','solidFillMulti')) fx.farbe={farbe:farbe(f.Clr),deck:f.Opct,misch:m(f)};
   if(f=q('GrFl','gradientFillMulti')){const S=pstufen(f);if(S){fx.verlauf={farbe:S.at(-1)[1],farbe2:S[0][1],...(S.length>2||S.some(s=>s[2]<1)?{stufen:S}:{}),deck:f.Opct,misch:m(f),winkel:f.Angl??90,...((f.Type||'').trim()==='Rdl'?{kreis:true}:{})};}else melde('Verlaufsüberlagerung')}
   if(f=q('ebbl')){fx.kante={farbe:farbe(f.hglC),farbe2:farbe(f.sdwC),deck:Math.round(((f.hglO??75)+(f.sdwO??75))/2),winkel:win(f),groesse:r(g(f.blur))};melde('abgeflachte Kante, nur ungefähr')}
-  if(q('ChFX')) melde('Glanz');if(q('patternFill')) melde('Musterüberlagerung');return Object.keys(fx).length?fx:null;
+  if(f=q('ChFX')) fx.glanz={farbe:farbe(f.Clr),deck:f.Opct,misch:m(f),winkel:f.lagl??19,abstand:r(g(f.Dstn)),groesse:r(g(f.blur)),um:f.Invr!==false};
+  if(f=q('patternFill')){const id=f.Ptrn?.Idnt;if(id) fx.muster={id,skala:f.Scl??100,deck:f.Opct??100,misch:m(f),an:f.Algn===false?'foto':'ebene',px:r(g(f.phase?.Hrzn)),py:r(g(f.phase?.Vrtc))};else melde('Musterüberlagerung')}return Object.keys(fx).length?fx:null;
 }
 function pstufen(f){ // Farb- und Deckungsstufen eines Verlaufs zusammenführen: [[Stelle, Farbe, Deckung]]
   const C=(f.Grad?.Clrs||[]).map(c=>[c.Lctn/4096,phex(c.Clr)]).filter(c=>c[1]).sort((a,b)=>a[0]-b[0]);if(!C.length) return null;const A=(f.Grad.Trns||[]).map(t=>[t.Lctn/4096,(t.Opct??100)/100]).sort((a,b)=>a[0]-b[0]);if(!A.length) A.push([0,1]);
@@ -84,6 +95,7 @@ function pform(z){ // Formebene mit einfarbiger Füllung oder Kontur
 function peinstellung(z){
   const dv=k=>new DataView(z[k].buffer,z[k].byteOffset,z[k].byteLength),kl=(v,a=-100,b=100)=>Math.max(a,Math.min(b,Math.round(v))),gerade=()=>[[0,0],[255,255]],namen=['rgb','r','g','b'],leer=()=>({rgb:gerade(),r:gerade(),g:gerade(),b:gerade()});
   if(z.SoCo){const c=['Rd  ','Grn ','Bl  '].map(k=>pdoppel(z.SoCo,k));if(c.includes(null)) return null;return {art:'flaeche',farbe:'#'+c.map(v=>kl(v,0,255).toString(16).padStart(2,'0')).join(''),farbe2:'#ffffff',verlauf:''}}
+  if(z.PtFl){const o=pangaben(z.PtFl,4);if(!o?.Ptrn?.Idnt) return null;return {art:'flaeche',farbe:'#808080',farbe2:'#ffffff',verlauf:'muster',muster:{id:o.Ptrn.Idnt,skala:o.Scl??100},...(o.Angl?{ungefaehr:true}:{})}}
   if(z.GdFl){const o=pangaben(z.GdFl,4),S=o&&pstufen(o);if(!S) return null;const t=(o.Type||'').trim();return {art:'flaeche',farbe:S[0][1],farbe2:S.at(-1)[1],verlauf:t==='Rdl'?'kreis':'gerade',winkel:((-(o.Angl??90))%360+360)%360,...(S.length>2||S.some(s=>s[2]<1)?{stufen:S}:{}),...(t!=='Lnr'&&t!=='Rdl'||(o.Scl??100)!==100?{ungefaehr:true}:{})}}
   const punkte=(f,n=16)=>Array.from({length:n+1},(_,i)=>{const x=Math.min(255,Math.round(i*256/n));return [x,kl(f(x/255)*255,0,255)]}),GRAU=[.3,.59,.11],grau=[...GRAU,...GRAU,...GRAU,0,0,0];
   if(z.mixr){const v=dv('mixr'),mono=v.getUint16(2),K=i=>[0,1,2,4].map(j=>v.getInt16(4+i*10+j*2)/100),Z=mono?[K(0),K(0),K(0)]:[K(0),K(1),K(2)];return {art:'farbe',werte:{matrix:[...Z.flatMap(k=>k.slice(0,3)),...Z.map(k=>k[3])]}}}
@@ -103,7 +115,7 @@ function peinstellung(z){
   if(z.blwh) return {art:'farbe',ungefaehr:true,werte:{saett:-100}};
   return null;
 }
-const PNICHT={GdFl:'Verlaufsfüllung',PtFl:'Musterfüllung',mixr:'Kanalmixer',clrL:'Farb-Lookup',phfl:'Fotofilter',post:'Tontrennung',selc:'Selektive Farbkorrektur',grdm:'Verlaufsumsetzung'};
+const PNICHT={GdFl:'Verlaufsfüllung',mixr:'Kanalmixer',clrL:'Farb-Lookup',phfl:'Fotofilter',post:'Tontrennung',selc:'Selektive Farbkorrektur',grdm:'Verlaufsumsetzung'};
 function psaetze(R,gross){ // Ebenensätze; wirft RangeError, wenn das gelesene Stück zu kurz ist
   const v=new DataView(R.buffer,R.byteOffset,R.byteLength),n=Math.abs(v.getInt16(0));let p=2;const L=[];
   for(let i=0;i<n;i++){const e={t:v.getInt32(p),l:v.getInt32(p+4),b:v.getInt32(p+8),r:v.getInt32(p+12),kan:[],z:{}};const nk=v.getUint16(p+16);p+=18;for(let k=0;k<nk;k++){e.kan.push({id:v.getInt16(p),len:gross?Number(v.getBigUint64(p+2)):v.getUint32(p+2)});p+=gross?10:6}
@@ -123,7 +135,7 @@ async function psdEbenen(f,grenze){
   if(ganz&&!lang){ // 16 und 32 Bit liegen in einem eigenen Abschnitt weiter hinten
     ort+=4+await u(ort);while(ort+12<schluss){const b=await teil(f,ort,16),s=ptext(b,0,4);if(s!=='8BIM'&&s!=='8B64'){ort++;if(ort>schluss-12) break;continue}const key=ptext(b,4,4),z=gross&&PLANG.has(key),l=z?Number(new DataView(b.buffer).getBigUint64(8)):new DataView(b.buffer).getUint32(8),a=ort+(z?16:12);if(/^(Lr16|Lr32|Layr)$/.test(key)){ort=a;lang=l;break}ort=a+Math.ceil(l/4)*4}}
   if(!lang) throw new Error('Diese Datei enthält keine einzelnen Ebenen.');
-  const verweise=[];{let o=p+g+g+await u(p+g,g);o+=4+await u(o);while(o+12<schluss){const b=await teil(f,o,16),s=ptext(b,0,4);if(s!=='8BIM'&&s!=='8B64'){o++;continue}const key=ptext(b,4,4),z=gross&&PLANG.has(key)||s==='8B64',v=new DataView(b.buffer),l=z?Number(v.getBigUint64(8)):v.getUint32(8),a=o+(z?16:12);if(/^(lnk[23D]|lnkE)$/.test(key)) verweise.push({a,l});o=a+Math.ceil(l/4)*4}}
+  const verweise=[],kacheln=[];{let o=p+g+g+await u(p+g,g);o+=4+await u(o);while(o+12<schluss){const b=await teil(f,o,16),s=ptext(b,0,4);if(s!=='8BIM'&&s!=='8B64'){o++;continue}const key=ptext(b,4,4),z=gross&&PLANG.has(key)||s==='8B64',v=new DataView(b.buffer),l=z?Number(v.getBigUint64(8)):v.getUint32(8),a=o+(z?16:12);if(/^(lnk[23D]|lnkE)$/.test(key)) verweise.push({a,l});if(/^Pat[t23]$/.test(key)) kacheln.push({a,l});o=a+Math.ceil(l/4)*4}}
   let S;for(let n=Math.min(lang,4e6);;n=Math.min(lang,n*4)){try{S=psaetze(await teil(f,ort,n),gross);break}catch(e){if(!(e instanceof RangeError)||n>=lang) throw e}}
   const L=S.L;let q=ort+S.ende;for(const e of L) for(const c of e.kan){c.ort=q;q+=c.len}
   // Gruppen von oben nach unten auflösen
@@ -140,7 +152,7 @@ async function psdEbenen(f,grenze){
         for(let o=8;o+26<=vek.length;o+=26){const s=v.getUint16(o);if(s===0||s===3){los();zu=s===0}else if([1,2,4,5].includes(s)) K.push([F(o+6)*t.width,F(o+2)*t.height,F(o+14)*t.width,F(o+10)*t.height,F(o+22)*t.width,F(o+18)*t.height])}los();x.fill(weg,'evenodd');if(fl&1){x.globalCompositeOperation='source-out';x.fillRect(0,0,t.width,t.height)}aus.push({c:t,l:0,t:0,r:W,b:H,grund:0})}}
     masken.set(i,aus);return aus};
   const png=async c=>(await c.convertToBlob({type:'image/png'})).arrayBuffer();
-  const drin=verweise.length?await peingebettet(f,verweise):new Map();postMessage({kopf:{W:Math.round(W*z),H:Math.round(H*z),z,zahl:L.filter(e=>!e.teiler).length}});let erste=true;
+  const drin=verweise.length?await peingebettet(f,verweise):new Map();const muster=kacheln.length?await pmuster(f,kacheln):new Map();postMessage({kopf:{W:Math.round(W*z),H:Math.round(H*z),z,zahl:L.filter(e=>!e.teiler).length}});if(muster.size) postMessage({muster:[...muster].map(([id,m])=>({id,...m}))});let erste=true;
   for(const [i,e] of L.entries()){
     if(e.teiler) continue;const aussen=e.eltern[0],o={name:e.name,deck:Math.round(e.deck*1000)/10,misch:PMISCH[e.misch],aus:e.aus,schnitt:e.schnitt};
     if(!o.misch){nicht.add('ein Mischmodus bei „'+e.name+'“');o.misch='source-over'}

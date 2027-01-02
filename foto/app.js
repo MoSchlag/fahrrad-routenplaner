@@ -579,14 +579,17 @@ async function psdOeffnen(f){
       if(q.psd){if(tief>2) return null;const t=await lies(q.datei,tief+1);if(!t.E.length) return null;S={name:q.name,W:t.K.W,H:t.K.H,ebenen:t.E}}
       else{const b=await createImageBitmap(q.datei),W=b.width,H=b.height;let a=await q.datei.arrayBuffer();if(W*H>grenze/3){const z=Math.sqrt(grenze/3/W/H),k=el('canvas',{width:Math.round(W*z),height:Math.round(H*z)});k.getContext('2d').drawImage(b,0,0,k.width,k.height);a=await(await new Promise(r=>k.toBlob(r,'image/png'))).arrayBuffer()}b.close();S={name:q.name,W,H,ebenen:[{art:'bild',id:await lege(a,'s'),name:q.name||'Inhalt',x:.5,y:.5,gr:1,w:0,deck:100}]}}
       return smart[q.id]=S};
-    const lies=async(datei,tief)=>{const E=[];let K,n=0,x;const r=await ebenenLesen(datei,grenze/(tief+1),async m=>{
+    const nimmMuster=async(f,M,W)=>{const q=M.get(f.id),{id,skala,...r}=f;if(!q) return null;q.bild??=await lege(q.png,'k');return {...r,bild:q.bild,kachel:+(q.w*skala/100/W).toFixed(6)}},fxMuster=async(o,M,W,name)=>{if(o.fx?.muster){const m=await nimmMuster(o.fx.muster,M,W);if(m) o.fx.muster=m;else{delete o.fx.muster;nicht.add(`Muster („${name}“)`);if(!Object.keys(o.fx).length) delete o.fx}}};
+    const lies=async(datei,tief)=>{const E=[],M=new Map();let K,n=0,x;const r=await ebenenLesen(datei,grenze/(tief+1),async m=>{
       if(m.kopf){K=m.kopf;if(!tief){c=el('canvas',{width:K.W,height:K.H});x=c.getContext('2d');if(!x) throw new Error('zu groß für dieses Gerät');x.fillStyle='#fff';x.fillRect(0,0,K.W,K.H)}return}
+      if(m.muster){for(const q of m.muster) M.set(q.id,q);return}
       if(!tief) melde(`Öffnet Ebene ${Math.min(++n,K.zahl)} von ${K.zahl} …`,600000);const o=m.ebene;if(!o) return;
       if(o.grund&&!tief){const b=await createImageBitmap(new Blob([o.bild]));x.drawImage(b,o.l,o.t,o.b,o.h);b.close();return}
       const {bild,maske,gruppe,schnitt,aus,grund,smart:q,l:_l,t:_t,b:_b,h:_h,...e}=o;let S=null;if(q&&!maske) try{S=await inhaltVon(q,tief)}catch(x){console.warn(q.name,x)}
       if(S) Object.assign(e,{smart:q.id,w:0},ausEcken(q.ecken,K.W,K.H),q.netz?{netz:q.netz}:{});else if(bild) e.id=await lege(bild,'p');
+      await fxMuster(e,M,K.W/K.z,e.name);if(e.muster){const q=await nimmMuster(e.muster,M,K.W/K.z);if(!q){nicht.add(`Muster („${e.name}“)`);return}e.muster=q}
       if(e.ptext){if(S) delete e.ptext;else e.ptext.g0=e.gr}if(e.art==='vektor') normiere(e,K.W,K.H);if(maske) e.maske={bild:await lege(maske,'q')};if(aus) e.aus=true;if(e.misch==='source-over') delete e.misch;if(e.art==='bild') e.w??=0;if(gruppe!==undefined) e.in='g'+gruppe;if(schnitt&&E.length&&E.at(-1).in===e.in) e.schnitt=true;E.push(e)});
-      for(const g of r.gruppen){const l=E.findLastIndex(e=>e.in==='g'+g.i);if(l>=0) E.splice(l+1,0,{art:'gruppe',id:'g'+g.i,name:g.name,deck:g.deck,...(g.fx?{fx:g.fx}:{}),...(g.aus?{aus:true}:{})})}r.nicht.forEach(t=>nicht.add(t));return {E,K}};
+      for(const g of r.gruppen){await fxMuster(g,M,K.W/K.z,g.name);const l=E.findLastIndex(e=>e.in==='g'+g.i);if(l>=0) E.splice(l+1,0,{art:'gruppe',id:'g'+g.i,name:g.name,deck:g.deck,...(g.fx?{fx:g.fx}:{}),...(g.aus?{aus:true}:{})})}r.nicht.forEach(t=>nicht.add(t));return {E,K}};
     const {E,K}=await lies(await datei(f),0),r={nicht:[...nicht]};
     const j=await new Promise(k=>c.toBlob(k,'image/jpeg',.97));c.width=c.height=1;if(!j) throw new Error('zu groß für dieses Gerät');
     const neuF=await neuAblegen(ohne(f.name)+'-Ebenen.jpg',new Blob([j],{type:'image/jpeg'}),'Photoshop',false,true,{ebenen:E,...(Object.keys(smart).length?{smart}:{})});fertig=true;zeige();await oeffne(neuF);labor.reiter='ebenen';labor.panel();

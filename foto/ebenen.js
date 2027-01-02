@@ -4,7 +4,7 @@ import {rahme,mass} from './rahmen.js';
 import {kurve} from './entwickeln.js';
 import {entpacke} from './auswahl.js';
 import {knoten,zeichnePfad,verzerrt,verzerre,hin,FORMEN} from './formen.js';
-import {stufe,satz,setze,hatFx,fxRand,wende} from './effekte.js';
+import {kachele,stufe,satz,setze,hatFx,fxRand,wende} from './effekte.js';
 // Ebenen (Text und Bilder) über das entwickelte Foto legen. B/H: Ausgabegröße in Pixeln des Zielfelds
 export const MISCHEN={'source-over':'Normal',multiply:'Multiplizieren',screen:'Negativ multiplizieren',overlay:'Ineinanderkopieren','soft-light':'Weiches Licht','hard-light':'Hartes Licht',darken:'Abdunkeln',lighten:'Aufhellen','color-dodge':'Farbig abwedeln','color-burn':'Farbig nachbelichten',luminosity:'Luminanz',color:'Farbe',hue:'Farbton',saturation:'Sättigung',difference:'Differenz',exclusion:'Ausschluss',lighter:'Linear abwedeln'};
 // eingefügtes Bild mit Rand; die letzten fertigen bleiben liegen, damit Verschieben flüssig ist
@@ -59,7 +59,7 @@ export function ebenenmass(x,e,bilder,B,H=B){ // Breite und Höhe einer Ebene
 }
 const lage=(x,e,B,H)=>{if(istVoll(e)) x.translate(B/2,H/2);else{x.translate(e.x*B,e.y*H);x.rotate((e.w||0)*Math.PI/180)}};
 // Smart Object: eigene kleine Ebenenliste in s.smart, die beliebig viele Ebenen gemeinsam zeigen
-export function bilderVon(E,smart,tief=0){return E.flatMap(e=>[e.art==='bild'&&e.id,e.maske?.bild,...(e.smart&&smart?.[e.smart]&&tief<6?bilderVon(smart[e.smart].ebenen,smart,tief+1):[])]).filter(Boolean)}
+export function bilderVon(E,smart,tief=0){return E.flatMap(e=>[e.art==='bild'&&e.id,e.maske?.bild,e.fx?.muster?.bild,e.muster?.bild,...(e.smart&&smart?.[e.smart]&&tief<6?bilderVon(smart[e.smart].ebenen,smart,tief+1):[])]).filter(Boolean)}
 export function raeumeSmart(s){if(!s.smart) return;const da=new Set(),geh=E=>{for(const e of E) if(e.smart&&!da.has(e.smart)&&s.smart[e.smart]){da.add(e.smart);geh(s.smart[e.smart].ebenen)}};geh(s.ebenen);for(const k in s.smart) if(!da.has(k)) delete s.smart[k];if(!da.size) s.smart=null}
 const smarte=new Map();let zaehler=0,tiefe=0;
 function smartbild(e,s,bilder,w){
@@ -70,6 +70,7 @@ function innen(x,e,s,bilder,B,H){ // Inhalt um die Mitte herum, ohne Lage und Ve
   if(e.art==='text'){const g=e.gr*B;if(e.schatten){x.shadowColor='rgba(0,0,0,.6)';x.shadowBlur=g*.15;x.shadowOffsetY=g*.03}setze(x,e,g)}
   else if(e.art==='vektor'){const w=e.gr*B,h=w*e.hv;zeichnePfad(x,knoten(e),w,h);if(e.schatten){x.shadowColor='rgba(0,0,0,.55)';x.shadowBlur=B*.015;x.shadowOffsetY=B*.005}x.lineJoin=x.lineCap=e.form==='rechteck'&&!e.rund?'miter':'round';if(x.lineCap!=='round') x.lineCap='butt';
     if(e.fuell){x.fillStyle=e.farbe;x.fill('evenodd');x.shadowColor='transparent'}if(e.rand){x.strokeStyle=e.randfarbe;x.lineWidth=e.rand*B;x.stroke()}}
+  else if(e.art==='flaeche'&&e.verlauf==='muster') kachele(x,e.muster,bilder,B,-B/2,-H/2,-B/2,-H/2,B,H);
   else if(e.art==='flaeche'){const a=(e.winkel??90)*Math.PI/180,c=Math.cos(a),s=Math.sin(a),l=(Math.abs(c)*B+Math.abs(s)*H)/2;let f=e.farbe;
     if(e.verlauf){f=e.verlauf==='kreis'?x.createRadialGradient(0,0,0,0,0,Math.hypot(B,H)/2):x.createLinearGradient(-c*l,-s*l,c*l,s*l);stufe(f,e.stufen||[[0,e.farbe],[1,e.durchsichtig?e.farbe:e.farbe2,e.durchsichtig?0:1]])}
     x.fillStyle=f;x.fillRect(-B/2,-H/2,B,H)}
@@ -124,7 +125,7 @@ const lege=(x,c,deck,misch)=>{x.save();x.setTransform(1,0,0,1,0,0);x.globalAlpha
 function deckend(c,y){const x=c.getContext('2d');for(let i=0;i<7;i++){y.save();y.setTransform(1,0,0,1,0,0);y.globalAlpha=1;y.globalCompositeOperation='copy';y.drawImage(c,0,0);y.restore();lege(x,y.canvas,1,'destination-over')}}
 // ---- Ebeneneffekte: nur der betroffene Ausschnitt wird gerechnet, mit genug Rand für weiche Schatten
 export function umfang(x,e,bilder,B,H){ // gezeichneter Bereich einer Ebene in Fotolage
-  if(istVoll(e)) return {l:0,o:0,r:B,u:H};const [b,h]=ebenenmass(x,e,bilder,B,H),w=(e.w||0)*Math.PI/180,f=hin(e),d=(e.rand||0)*B/2+(e.schatten?B*.03:0)+(e.rahmen?Math.max(b,h)*.2:0)+(e.art==='text'?e.gr*B*.25:0);let l=1e9,r=-1e9,o=1e9,u=-1e9;
+  if(istVoll(e)) return {l:0,o:0,r:B,u:H};const [b,h]=ebenenmass(x,e,bilder,B,H),w=(e.w||0)*Math.PI/180,f=hin(e,h/b),d=(e.rand||0)*B/2+(e.schatten?B*.03:0)+(e.rahmen?Math.max(b,h)*.2:0)+(e.art==='text'?e.gr*B*.25:0);let l=1e9,r=-1e9,o=1e9,u=-1e9;
   for(let n=0;n<=8;n++)for(let m=0;m<=8;m++){const q=f(n/8,m/8),X=(q[0]-.5)*b,Y=(q[1]-.5)*h,px=e.x*B+X*Math.cos(w)-Y*Math.sin(w),py=e.y*H+X*Math.sin(w)+Y*Math.cos(w);l=Math.min(l,px);r=Math.max(r,px);o=Math.min(o,py);u=Math.max(u,py)}return {l:l-d,o:o-d,r:r+d,u:u+d};
 }
 const fxlager=new Map();
@@ -132,7 +133,7 @@ function fxTeile(x,e,oben,s,bilder,B,H,mit){ // mit: Mitglieder, wenn e eine Gru
   const t=x.getTransform(),U=mit?mit.map(k=>umfang(x,k,bilder,B,H)).reduce((a,b)=>({l:Math.min(a.l,b.l),o:Math.min(a.o,b.o),r:Math.max(a.r,b.r),u:Math.max(a.u,b.u)})):umfang(x,e,bilder,B,H),p=Math.ceil(fxRand(e)*B)+3,l=Math.floor(Math.max(-p,U.l+t.e-p)),o=Math.floor(Math.max(-p,U.o+t.f-p)),w=Math.ceil(Math.min(x.canvas.width+p,U.r+t.e+p))-l,h=Math.ceil(Math.min(x.canvas.height+p,U.u+t.f+p))-o;if(w<2||h<2) return null;
   const L=[e,...(mit||oben)],k=JSON.stringify([L,B,H,l-t.e,o-t.f,w,h,L.some(k=>k.smart)?s.smart:0,bilderVon(L,s.smart).map(i=>bilder.has(i)?1:0).join('')]);let T=fxlager.get(k);
   if(!T){const male=L=>{const c=neueFlaeche(w,h),y=c.getContext('2d');y.translate(t.e-l,t.f-o);tiefe++;try{legeEbenen(y,{ebenen:L,smart:s.smart},bilder,B,H)}finally{tiefe--}return c},b={...e,deck:100};for(const k of ['fx','fuellung','misch','in','aus','hinter','schnitt']) delete b[k];
-    const c=mit?male(mit.map(({in:_,hinter:_h,...q})=>q)):male([b]),i=oben.length?male([b,...oben.map(({in:_,...q})=>q)]):c;T=wende(e,c,i,B,(e.deck??100)<100,{x:U.l+t.e-l,y:U.o+t.f-o,w:U.r-U.l,h:U.u-U.o});
+    const c=mit?male(mit.map(({in:_,hinter:_h,...q})=>q)):male([b]),i=oben.length?male([b,...oben.map(({in:_,...q})=>q)]):c;T=wende(e,c,i,B,(e.deck??100)<100,{x:U.l+t.e-l,y:U.o+t.f-o,w:U.r-U.l,h:U.u-U.o,fx:t.e-l,fy:t.f-o},bilder);
     if(w*h*(2+T.unten.length)<1.6e7){fxlager.set(k,T);while(fxlager.size>5) fxlager.delete(fxlager.keys().next().value)}}
   return {...T,l,o};
 }
@@ -179,6 +180,7 @@ export async function zerlege(x,s,bilder,B,H,teil,nimm,hilfe){
   // Ebene mit allen Angaben: das Bild ohne Effekte, die rechnet Photoshop selbst dazu
   const ganz=async(e,mehr)=>{const bl=await hilfe.fuer(x,e,B,H),p={...e};delete p.fx;delete p.fuellung;if(p.art!=='bild') delete p.schatten;
     if(e.art==='vektor'&&!verzerrt(e)){const c=leinen();if(e.rand||!e.fuell) inhalt(c.getContext('2d'),p,s,bilder,B,H);return gib(e,e.rand||!e.fuell?c:null,{...mehr,bloecke:bl,form:{farbe:e.farbe,teile:imFoto(e,B,H)}})}
+    if(e.art==='flaeche') return gib(e,null,{...mehr,bloecke:bl}); // Füllebenen rechnet Photoshop selbst
     const c=leinen(),y=c.getContext('2d');let maske;if(e.maske&&verzerrt(e)&&hilfe.alsSmart(e)){ // die Maske bleibt auch bei Verformung eine eigene Maske
       maske=leinen();const t=maske.getContext('2d'),[b,h]=ebenenmass(x,e,bilder,B,H),z=Math.min(1,3000/Math.max(b,h)),q=neueFlaeche(Math.ceil(b*z),Math.ceil(h*z)),r=q.getContext('2d');if(e.spiegel){r.translate(q.width,0);r.scale(-1,1)}r.drawImage(masken_(e,b,h,bilder),0,0,q.width,q.height);t.save();lage(t,e,B,H);verzerre(t,q,e,b,h);t.restore();delete p.maske}
     inhalt(y,p,s,bilder,B,H);await gib(e,c,{...mehr,bloecke:bl,...(maske?{maske}:{})})};

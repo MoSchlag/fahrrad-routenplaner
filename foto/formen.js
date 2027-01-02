@@ -23,7 +23,20 @@ export function normiere(e,B,H){ // Rechteck eines gezeichneten Pfads genau um d
   const l=(g.l+g.r)/2-bu/2,o=(g.o+g.u)/2-hu/2;for(const t of e.teile) t.k=t.k.map(q=>q.map((v,i)=>rund(i%2?(v-o)/hu:(v-l)/bu)));e.x+=(cx*Math.cos(w)-cy*Math.sin(w))/B;e.y+=(cx*Math.sin(w)+cy*Math.cos(w))/H;e.gr=bu*b/B;e.hv=hu*h/(bu*b);
 }
 // ---- Verzerren. e.netz: 4×4 Stützpunkte einer Bézierfläche, e.ecken: die vier Ecken (oben links, oben rechts, unten rechts, unten links), beides in 0..1
-export const verzerrt=e=>!!(e.netz||e.ecken);
+export const verzerrt=e=>!!(e.netz||e.ecken||e.verb);
+// Verkrümmen wie in Photoshop: e.verb = {art, wert, h, v, hoch}, Werte -100..100. Die Arten sind nach Augenschein nachgebaut, Adobes Formeln sind nicht öffentlich.
+export const KRUMM={arc:'Torbogen',arcLower:'Bogen unten',arcUpper:'Bogen oben',arch:'Brücke',bulge:'Wulst',shellLower:'Muschel unten',shellUpper:'Muschel oben',flag:'Flagge',wave:'Schwingungen',fish:'Fisch',rise:'Ansteigend',fisheye:'Fischauge',inflate:'Aufblasen',squeeze:'Stauchen',twist:'Wirbel'};
+export function krumm(q,hv=1){ // hv: Höhe durch Breite
+  const b=(q.wert||0)/100,H=(q.h||0)/100,V=(q.v||0)/100;if(q.hoch) hv=1/hv;
+  const f={arc(u,v){const t=b*Math.PI;if(Math.abs(t)<1e-4) return [u,v];const R=1/t,r=R+(.5-v)*hv,p=(u-.5)*t,m=R*(1-Math.cos(t/2))/2;return [.5+Math.sin(p)*r,.5+(R-Math.cos(p)*r-m)/hv]},
+    arcLower:(u,v,s)=>[u,v+b*.5*v*(1-s*s)],arcUpper:(u,v,s)=>[u,v-b*.5*(1-v)*(1-s*s)],arch:(u,v,s)=>[u,v+b*.5*(s*s-.5)],bulge:(u,v,s)=>[u,.5+(v-.5)*(1+b*(1-s*s))],
+    shellLower:(u,v,s)=>[.5+(u-.5)*(1+b*.3*v),v+b*.5*v*(1-s*s)],shellUpper:(u,v,s)=>[.5+(u-.5)*(1+b*.3*(1-v)),v-b*.5*(1-v)*(1-s*s)],
+    flag:(u,v)=>[u,v-b*.3*Math.sin(2*Math.PI*u)],wave:(u,v)=>[u,v-b*.45*Math.sin(2*Math.PI*u)*Math.sin(Math.PI*v)],fish:(u,v)=>[u,.5+(v-.5)*(1+b*.7*Math.sin(2*Math.PI*u))],rise:(u,v)=>[u,v-b*.5*(u*u*(3-2*u)*2-1)],
+    fisheye(u,v,s,t){const k=Math.max(0,1-s*s)*Math.max(0,1-t*t)*b*.45,z=1+k;return [.5+(u-.5)*z,.5+(v-.5)*z]},inflate:(u,v,s,t)=>[.5+(u-.5)*(1+b*.35*(1-t*t)),.5+(v-.5)*(1+b*.35*(1-s*s))],
+    squeeze:(u,v,s,t)=>[.5+(u-.5)*(1-b*.4*(1-t*t)),.5+(v-.5)*(1+b*.4*(1-s*s))],twist(u,v,s,t){const r=Math.min(1,Math.hypot(s,t)/1.414),a=b*Math.PI*(1-r)**2,x=u-.5,y=(v-.5)*hv;return [.5+x*Math.cos(a)-y*Math.sin(a),.5+(x*Math.sin(a)+y*Math.cos(a))/hv]}}[q.art]||((u,v)=>[u,v]);
+  return (u,v)=>{if(q.hoch) [u,v]=[v,u];let [x,y]=f(u,v,2*u-1,2*v-1);const a=1+H*(2*x-1)*.5,c=1+V*(2*y-1)*.5;[x,y]=[.5+(x-.5)*c,.5+(y-.5)*a];return q.hoch?[y,x]:[x,y]};
+}
+const flaeche=(e,hv)=>e.verb?krumm(e.verb,hv):e.netz?(u,v)=>imNetz(e.netz,u,v):null;
 export const geradesNetz=()=>Array.from({length:16},(_,i)=>[i%4/3,(i>>2)/3]);
 export const geradeEcken=()=>[[0,0],[1,0],[1,1],[0,1]];
 export function abbildung(q){ // Einheitsquadrat → Viereck mit Perspektive, als 3×3 zeilenweise
@@ -34,9 +47,9 @@ const mal=(M,x,y)=>{const w=M[6]*x+M[7]*y+M[8];return [(M[0]*x+M[1]*y+M[2])/w,(M
 export const umkehrung=M=>{const [a,b,c,d,e,f,g,h,i]=M;return [e*i-f*h,c*h-b*i,b*f-c*e,f*g-d*i,a*i-c*g,c*d-a*f,d*h-e*g,b*g-a*h,a*e-b*d]};
 export const durch=mal;
 export function imNetz(N,u,v){let x=0,y=0;const B=t=>{const s=1-t;return [s*s*s,3*s*s*t,3*s*t*t,t*t*t]},a=B(u),b=B(v);for(let j=0;j<4;j++)for(let i=0;i<4;i++){const g=a[i]*b[j];x+=g*N[j*4+i][0];y+=g*N[j*4+i][1]}return [x,y]}
-export function hin(e){const M=e.ecken&&abbildung(e.ecken);return (u,v)=>{const p=e.netz?imNetz(e.netz,u,v):[u,v];return M?mal(M,...p):p}}
-export function her(e,p){ // gezeigter Punkt → Punkt im unverzerrten Rechteck
-  const M=e.ecken&&abbildung(e.ecken);if(M) p=mal(umkehrung(M),...p);if(!e.netz) return p;const f=(u,v)=>imNetz(e.netz,u,v);let b=1e9,q=[.5,.5];for(let j=0;j<=16;j++)for(let i=0;i<=16;i++){const a=f(i/16,j/16),d=(a[0]-p[0])**2+(a[1]-p[1])**2;if(d<b){b=d;q=[i/16,j/16]}}
+export function hin(e,hv){const M=e.ecken&&abbildung(e.ecken),F=flaeche(e,hv);return (u,v)=>{const p=F?F(u,v):[u,v];return M?mal(M,...p):p}}
+export function her(e,p,hv){ // gezeigter Punkt → Punkt im unverzerrten Rechteck
+  const M=e.ecken&&abbildung(e.ecken);if(M) p=mal(umkehrung(M),...p);const f=flaeche(e,hv);if(!f) return p;let b=1e9,q=[.5,.5];for(let j=0;j<=16;j++)for(let i=0;i<=16;i++){const a=f(i/16,j/16),d=(a[0]-p[0])**2+(a[1]-p[1])**2;if(d<b){b=d;q=[i/16,j/16]}}
   for(let n=0;n<8;n++){const [u,v]=q,a=f(u,v),h=1e-3,x=f(u+h,v),y=f(u,v+h),A=(x[0]-a[0])/h,C=(x[1]-a[1])/h,B=(y[0]-a[0])/h,D=(y[1]-a[1])/h,det=A*D-B*C;if(Math.abs(det)<1e-6) break;const ex=p[0]-a[0],ey=p[1]-a[1];q=[u+(D*ex-B*ey)/det,v+(A*ey-C*ex)/det].map(t=>Math.max(-.5,Math.min(1.5,t)))}
   return q;
 }
@@ -55,8 +68,8 @@ precision highp float;in vec2 v;out vec4 o;uniform sampler2D t;void main(){o=tex
 }
 // Bild q verzerrt auf x zeichnen; x steht in der Mitte des Rechtecks b×h
 export function verzerre(x,q,e,b,h){
-  if(!gl||gl.g.isContextLost()) gl=bau();const {c,g,n}=gl,M=e.ecken&&abbildung(e.ecken)||[1,0,0,0,1,0,0,0,1],P=[];let l=1e9,r=-1e9,o=1e9,u=-1e9;
-  for(let j=0;j<n;j++)for(let i=0;i<n;i++){const s=i/(n-1),t=j/(n-1),[X,Y]=e.netz?imNetz(e.netz,s,t):[s,t],w=M[6]*X+M[7]*Y+M[8],a=M[0]*X+M[1]*Y+M[2],d=M[3]*X+M[4]*Y+M[5];if(w<.01) return;P.push([s,t,a,d,w]);l=Math.min(l,a/w);r=Math.max(r,a/w);o=Math.min(o,d/w);u=Math.max(u,d/w)}
+  if(!gl||gl.g.isContextLost()) gl=bau();const {c,g,n}=gl,M=e.ecken&&abbildung(e.ecken)||[1,0,0,0,1,0,0,0,1],F=flaeche(e,h/b),P=[];let l=1e9,r=-1e9,o=1e9,u=-1e9;
+  for(let j=0;j<n;j++)for(let i=0;i<n;i++){const s=i/(n-1),t=j/(n-1),[X,Y]=F?F(s,t):[s,t],w=M[6]*X+M[7]*Y+M[8],a=M[0]*X+M[1]*Y+M[2],d=M[3]*X+M[4]*Y+M[5];if(w<.01) return;P.push([s,t,a,d,w]);l=Math.min(l,a/w);r=Math.max(r,a/w);o=Math.min(o,d/w);u=Math.max(u,d/w)}
   const pb=2/b,ph=2/h;l-=pb;r+=pb;o-=ph;u+=ph;const W=(r-l)*b,H=(u-o)*h,z=Math.min(1,4096/Math.max(W,H)),cw=Math.max(1,Math.ceil(W*z)),ch=Math.max(1,Math.ceil(H*z));if(c.width!==cw||c.height!==ch){c.width=cw;c.height=ch}
   const d=new Float32Array(P.length*5);P.forEach(([s,t,X,Y,w],i)=>d.set([s,t,(X-l*w)/(r-l)*2-w,w-(Y-o*w)/(u-o)*2,w],i*5));g.viewport(0,0,cw,ch);g.clearColor(0,0,0,0);g.clear(g.COLOR_BUFFER_BIT);g.texImage2D(g.TEXTURE_2D,0,g.RGBA,g.RGBA,g.UNSIGNED_BYTE,q);g.generateMipmap(g.TEXTURE_2D);g.bufferData(g.ARRAY_BUFFER,d,g.DYNAMIC_DRAW);g.drawElements(g.TRIANGLES,gl.zahl,g.UNSIGNED_SHORT,0);
   x.drawImage(c,(l-.5)*b,(o-.5)*h,W,H);
