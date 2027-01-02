@@ -85,7 +85,8 @@ Diese Datei hält fest, was besprochen und gebaut wurde. Sie ist öffentlich, de
 - Ein Text kann Läufe mit abweichender Größe, Farbe und Schrift haben (`laeufe`), sie wandern beim Tippen mit. Farbe, Schrift, Fett und Kursiv in der Leiste gelten für den ganzen Text.
 - Hat der Text eine Maske oder Verformung, kommt er beim Ändern in ein Smart Object, sonst passte beides nicht mehr.
 - Text auf einer Bahn (`teile`, `bw`, `hv` am Text, `aufBahn` in `effekte.js`): Kreis, Bogen, Welle, selbst gezeichnet oder von einer vorhandenen Form. Bei geschlossenen Bahnen sitzt die Mitte des Texts am Anfangspunkt.
-- Die Bahn aus Photoshop steht im Abschnitt „Txt2“, der nicht öffentlich beschrieben ist. Die App übernimmt sie nur, wenn sie zur Lage des Texts passt, sonst wird er beim Ändern gerade. Nur an einer selbst gebauten Datei geprüft. Nach Photoshop geht so ein Text als Bild.
+- Die Bahn aus Photoshop steht im Abschnitt „Txt2“, der nicht öffentlich beschrieben ist. Echte Dateien haben dort keine äußeren Klammern und eine eigene Lage der Bahn (`frameMatrix`). Geprüft an zwei echten Dateien. Passt die Bahn nicht zur Lage des Texts, wird er beim Ändern gerade.
+- Schreiben: `textbahn.js` legt „Txt2“ mit allen Texten der Datei an, aber nur, wenn wirklich eine Bahn dabei ist. Die Zeichenlagen, die Photoshop dort zwischenspeichert, fehlen. In echtem Photoshop noch nicht geprüft, deshalb gibt es beim Export ein Häkchen zum Abschalten.
 - Verkrümmen (`verb`, `KRUMM` in `formen.js`): die 15 Arten aus Photoshop mit Biegung und Verzerrung, für Texte, Bilder und Formen. Adobes Formeln sind nicht öffentlich, die Arten sind nach Augenschein nachgebaut. Nach Photoshop geht nur Art und Wert, dort rechnet Photoshop selbst.
 - Glanz (`glanz`) und Muster (`muster`): Kacheln aus der PSD liegen als Bild im Speicher, dazu fünf eingebaute Muster und eigene Bilder. Die Kachelbreite ist ein Anteil der Bildbreite. Farbflächen können auch ein Muster tragen.
 - Effekte (`fx`): Schlagschatten, Schein außen und innen, Kontur, Farb- und Verlaufsüberlagerung, Schatten nach innen, abgeflachte Kante (nur ungefähr wie Photoshop). „Füllung der Ebene“ blendet den Inhalt aus, die Effekte bleiben. Größen sind Anteile der Bildbreite.
@@ -111,7 +112,9 @@ Diese Datei hält fest, was besprochen und gebaut wurde. Sie ist öffentlich, de
 ## Filter (`filter.js`)
 - Weich, scharf, Bewegung, Mosaik, Rauschen als `e.filter` an jeder Ebene, Längen als Anteil der Bildbreite. An einer Einstellungsebene wirken sie auf alles darunter.
 - „Hintergrund unscharf“ ist eine Einstellungsebene hinter dem Motiv. Das freigestellte Motiv wird vor dem Weichzeichnen herausgenommen (`brauchtFrei`), sonst liefe es als Saum in den Hintergrund. Nicht wieder weglassen.
-- Nach Photoshop gehen Ebenen mit Filter als fertiges Bild, Ebeneneffekte bleiben änderbar.
+- Geeicht an der öffentlichen Testdatei `smart-filters` von ag-psd, in der Photoshops ungefiltertes und gefiltertes Bild liegen: Radius = Streuung, Mosaik am Ursprung des Fotos ausgerichtet, Bewegung = Abstand + 1 Pixel, Rauschen = Stärke mal Tonumfang. Nicht nach Gefühl ändern.
+- Smartfilter: Gaußscher Weichzeichner, Bewegungsunschärfe, Unscharf maskieren, Mosaik, Rauschen hinzufügen, in beide Richtungen. Andere Filter, Filter mit Maske, Deckkraft oder Mischmodus: die Ebene bleibt ein Bild. Die Reihenfolge (`folge`) gilt als „erster in der Liste wirkt zuerst“, das ist eine Annahme.
+- Nach Photoshop werden Bilder, Texte und Formen mit Filter zu Smart Objects. Einstellungsebenen mit Filter, Pinselebenen und Texte auf einer Bahn mit Filter gehen als fertiges Bild. Zu jedem Smartfilter gehören im Abschnitt „FEid“ das ungefilterte Bild und eine weiße Maske.
 
 ## Virtuelle Kopien (`app.js`)
 - Eigener Eintrag mit `kopieVon` = Schlüssel des Originals, ohne eigene Datei. `da()` und `datei()` in `werkstatt.js` fragen immer das Original.
@@ -209,7 +212,7 @@ Entfernen mit KI, Perspektive, Kameraprofile/Looks, Smart-Sammlungen. Die Form v
 
 ## Ideen für später
 1. Generatives Füllen mit erfundenem Inhalt bräuchte einen fremden Dienst, an den Fotos gehen. Nicht eingebaut, erst nach ausdrücklicher Entscheidung.
-2. Photoshop: Text auf einer Bahn bearbeitbar schreiben, Smartfilter lesen und schreiben.
+2. Photoshop: weitere Smartfilter (Feld-Weichzeichnung, Kurven als Filter), Filter mit eigener Maske oder Deckkraft.
 Vereinbarte Reihenfolge der Ausbaupakete: Ordnen (fertig), Zeigen (fertig), bessere Masken (fertig), gerade Linien (fertig).
 
 ## Große Ordner (gewünscht: mit 1400 Hochzeitsfotos flott)

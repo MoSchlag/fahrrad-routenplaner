@@ -148,7 +148,7 @@ function zeige(){
 }
 function mehr(){const s=document.createDocumentFragment();for(const f of liste.slice(gezeigt,gezeigt+200)){s.append(f.k=kachel(f))}gezeigt=Math.min(liste.length,gezeigt+200);$('#raster').append(s)}
 // in der großen Ansicht rollt nur die Mitte, deshalb richten sich die Wächter nach ihr
-let endwaechter,waechter;
+let endwaechter,waechter,psdBahnen=true;
 function wache(root){endwaechter?.disconnect();waechter?.disconnect();
   endwaechter=new IntersectionObserver(e=>{if(e[0].isIntersecting&&gezeigt<liste.length){mehr();endwaechter.unobserve($('#ende'));endwaechter.observe($('#ende'))}},{root,rootMargin:'1200px'});endwaechter.observe($('#ende'));
   waechter=new IntersectionObserver(es=>{for(const e of es){const f=fotos.get(e.target.dataset.k);if(!f) continue;f.sichtbar=e.isIntersecting;if(f.sichtbar){const i=schlange.indexOf(f);if(i>0){schlange.splice(i,1);schlange.unshift(f)}bildchen(f)}}},{root,rootMargin:'300px'})}
@@ -326,9 +326,9 @@ function exportDialog(l){
   const ohneDatei=l.filter(f=>!da(f)).length;l=l.filter(da);if(!l.length) return melde('Bitte zuerst den Ordner mit den Originalen verbinden.');
   dialog(l.length>1?`${l.length} Fotos exportieren`:'Foto exportieren',d=>{
     const g=el('select',{},...[[0,'Volle Größe'],[4096,'Groß, 4096 Pixel'],[2048,'Mittel, 2048 Pixel'],[1200,'Klein zum Verschicken, 1200 Pixel']].map(([v,t])=>el('option',{value:v,textContent:t}))),q=el('select',{},...[['.92','JPEG, sehr gut'],['.98','JPEG, höchste Qualität'],['.8','JPEG, kleine Datei'],['png','PNG, verlustfrei'],['psd','Photoshop-Datei mit Ebenen']].map(([v,t])=>el('option',{value:v,textContent:t})));
-    const ph=el('p',{className:'klein',hidden:true,textContent:'Foto und Ebenen kommen einzeln in die Datei, mit Masken, Gruppen und Mischmodi. Texte, Effekte, Formen, Smart Objects und Einstellungen bleiben dort bearbeitbar; Einstellungen werden zu Kurven und Kanalmixer. Rahmen, Effekte aus „Allerlei“ und Wasserzeichen sind nicht dabei.'});q.onchange=()=>ph.hidden=q.value!=='psd';
+    const ph=el('p',{className:'klein',hidden:true,textContent:'Foto und Ebenen kommen einzeln in die Datei, mit Masken, Gruppen und Mischmodi. Texte, Effekte, Formen, Smart Objects und Einstellungen bleiben dort bearbeitbar; Einstellungen werden zu Kurven und Kanalmixer. Rahmen, Effekte aus „Allerlei“ und Wasserzeichen sind nicht dabei.'});const hb=el('input',{type:'checkbox',checked:psdBahnen}),pb=el('label',{className:'klein haken',hidden:true},hb,' Text auf einer Bahn in Photoshop änderbar. Öffnet Photoshop die Datei nicht richtig, hier ausschalten; dann kommt er als Bild.'),mitBahn=l.some(f=>f.settings.ebenen.some(e=>e.teile&&e.art==='text'||e.ptext?.teile));hb.onchange=()=>psdBahnen=hb.checked;q.onchange=()=>{ph.hidden=q.value!=='psd';pb.hidden=ph.hidden||!mitBahn};
     const ws=el('select',{},el('option',{value:'',textContent:'Ohne'}),...(wzDa()?[el('option',{value:'an',textContent:'Mit '+(wz.bild?'Logo':`„${wz.text}“`)})]:[]),el('option',{value:'neu',textContent:wzDa()?'Ändern …':'Einrichten …'}));ws.value=wz.an&&wzDa()?'an':'';ws.onchange=()=>{if(ws.value==='neu') return wasserzeichen(()=>exportDialog(l),l[0]);wz.an=ws.value==='an';sp.setze('sonst','wasserzeichen',wz).catch(()=>{})};
-    d.append(el('label',{},'Größe',g),el('label',{},'Format',q),ph,el('label',{},'Wasserzeichen',ws));if(ohneDatei) d.append(el('p',{className:'warn',textContent:`${ohneDatei} Fotos fehlen, weil ihr Original nicht verbunden ist.`}));d.append(stapel(['Exportieren',()=>laufExport(l,+g.value,q.value,ws.value==='an'),'go']));
+    d.append(el('label',{},'Größe',g),el('label',{},'Format',q),ph,pb,el('label',{},'Wasserzeichen',ws));if(ohneDatei) d.append(el('p',{className:'warn',textContent:`${ohneDatei} Fotos fehlen, weil ihr Original nicht verbunden ist.`}));d.append(stapel(['Exportieren',()=>laufExport(l,+g.value,q.value,ws.value==='an'),'go']));
   });
 }
 async function laufExport(l,max,q,mitWz){
@@ -348,8 +348,8 @@ async function ausentwickelt(f,max,leer,inPsd){
   // in Kacheln rechnen, das schont den Speicher auf dem iPad
   const K=2048,male=(frei,ziel=x)=>{for(let b=0;b<H;b+=K)for(let a=0;a<B;a+=K){const k=Math.min(K,B-a),h=Math.min(K,H-b);w.zeichne(S,{breite:k,hoehe:h,dreh:f.drehung,frei,sicht:{x:a/B,y:b/H,w:k/B,h:h/H}});ziel.drawImage(w.c,a,b)}};
   male(0);let fr=null;if(brauchtFrei(S)){fr=el('canvas',{width:B,height:H});male(1,fr.getContext('2d'))}
-  if(inPsd){const P=new Schreiber(B,H),nimm=o=>P.dazu(o),A=await Angaben.neu(S,ebenen,id=>sp.hole('ebenen',id)).catch(e=>{console.warn(e);melde('Ohne Internet beim ersten Mal: Texte, Effekte und Smart Objects gehen als Bilder mit.',6000);return null});await nimm({name:'Foto',c});if(hatHinter(S)){await zerlege(x,S,ebenen,B,H,'hinten',nimm,A,fr);const m=el('canvas',{width:B,height:H});male(1,m.getContext('2d'));await nimm({name:'Motiv',c:m});x.drawImage(m,0,0);m.width=m.height=1}
-    w.lade(el('canvas',{width:2,height:2}));await zerlege(x,S,ebenen,B,H,'vorn',nimm,A);return P.fertig(c,ohne(f.name)+'-Ebenen.psd',{anhang:A?.anhang()})}
+  if(inPsd){const P=new Schreiber(B,H),nimm=o=>P.dazu(o),A=await Angaben.neu(S,ebenen,id=>sp.hole('ebenen',id),psdBahnen).catch(e=>{console.warn(e);melde('Ohne Internet beim ersten Mal: Texte, Effekte und Smart Objects gehen als Bilder mit.',6000);return null});await nimm({name:'Foto',c});if(hatHinter(S)){await zerlege(x,S,ebenen,B,H,'hinten',nimm,A,fr);const m=el('canvas',{width:B,height:H});male(1,m.getContext('2d'));await nimm({name:'Motiv',c:m});x.drawImage(m,0,0);m.width=m.height=1}
+    w.lade(el('canvas',{width:2,height:2}));await zerlege(x,S,ebenen,B,H,'vorn',nimm,A);return P.fertig(c,ohne(f.name)+'-Ebenen.psd',{anhang:A?[...A.anhang(),...await A.filterblock()]:[]})}
   if(hatHinter(S)){legeEbenen(x,S,ebenen,B,H,'hinten',fr);male(1)}
   let motiv;if(brauchtMotiv(S)){motiv=el('canvas',{width:B,height:H});male(1,motiv.getContext('2d'))}
   w.lade(el('canvas',{width:2,height:2}));legeEbenen(x,S,ebenen,B,H,'vorn');return {c:fertige(c,S,{leer,bilder:ebenen,motiv}),i};
@@ -604,7 +604,7 @@ async function psdOeffnen(f){
       if(!tief) melde(`Öffnet Ebene ${Math.min(++n,K.zahl)} von ${K.zahl} …`,600000);const o=m.ebene;if(!o) return;
       if(o.grund&&!tief){const b=await createImageBitmap(new Blob([o.bild]));x.drawImage(b,o.l,o.t,o.b,o.h);b.close();return}
       const {bild,maske,gruppe,schnitt,aus,grund,smart:q,l:_l,t:_t,b:_b,h:_h,...e}=o;let S=null;if(q&&!maske) try{S=await inhaltVon(q,tief)}catch(x){console.warn(q.name,x)}
-      if(S) Object.assign(e,{smart:q.id,w:0},ausEcken(q.ecken,K.W,K.H),q.netz?{netz:q.netz}:{});else if(bild) e.id=await lege(bild,'p');
+      if(S) Object.assign(e,{smart:q.id,w:0},ausEcken(q.ecken,K.W,K.H),q.netz?{netz:q.netz}:{},q.filter?{filter:q.filter}:{});else if(bild) e.id=await lege(bild,'p');
       await fxMuster(e,M,K.W/K.z,e.name);if(e.muster){const q=await nimmMuster(e.muster,M,K.W/K.z);if(!q){nicht.add(`Muster („${e.name}“)`);return}e.muster=q}
       if(e.werte?.lut){const q=e.werte.lut;try{e.werte.lut={bild:await lutAblegen(q.profil?q.roh:new TextDecoder('latin1').decode(q.roh),lege),name:String(q.name).split(/[\\/]/).pop()}}catch(x){console.warn(x);nicht.add(`Farb-Lookup („${e.name}“)`);return}}
       if(e.ptext){if(S) delete e.ptext;else e.ptext.g0=e.gr}if(e.art==='vektor') normiere(e,K.W,K.H);if(maske) e.maske={bild:await lege(maske,'q')};if(aus) e.aus=true;if(e.misch==='source-over') delete e.misch;if(e.art==='bild') e.w??=0;if(gruppe!==undefined) e.in='g'+gruppe;if(schnitt&&E.length&&E.at(-1).in===e.in) e.schnitt=true;E.push(e)});

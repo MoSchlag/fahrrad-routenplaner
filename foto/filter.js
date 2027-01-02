@@ -6,12 +6,13 @@ const VS=`#version 300 es
 in vec2 p;out vec2 v;void main(){v=p;gl_Position=vec4(p*2.-1.,0,1);}`,FS=`#version 300 es
 precision highp float;in vec2 v;out vec4 o;uniform sampler2D t,u;uniform int art;uniform vec2 px,r,ort;uniform float s,w;
 float hash(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
+float norm(vec2 z){return sqrt(-2.*log(max(1e-5,hash(z+.5))))*cos(6.2832*hash(z+17.3));}
 void main(){vec4 c=texture(t,v);
  if(art==0){float g=1.;int n=int(min(48.,ceil(s*2.6)));for(int i=1;i<=n;i++){float k=exp(-float(i*i)/(2.*s*s));c+=(texture(t,v+r*px*float(i))+texture(t,v-r*px*float(i)))*k;g+=2.*k;}o=c/g;}
  else if(art==1){vec4 q=vec4(0);for(int i=0;i<48;i++)q+=texture(t,v+r*px*(float(i)/47.-.5));o=q/48.;}
- else if(art==2){vec4 b=texture(u,v);vec3 k=c.a>0.?c.rgb/c.a:vec3(0),l=b.a>0.?b.rgb/b.a:k;o=vec4(clamp(k+(k-l)*w,0.,1.)*c.a,c.a);}
+ else if(art==2){vec4 b=texture(u,v);vec3 k=c.a>0.?c.rgb/c.a:vec3(0),l=b.a>0.?b.rgb/b.a:k;vec3 d=k-l;d*=step(s-1.,abs(d)*255.+.001);o=vec4(clamp(k+d*w,0.,1.)*c.a,c.a);}
  else if(art==3){vec2 z=(floor((v/px+ort)/s)+.5)*s-ort;vec4 q=vec4(0);for(int j=0;j<4;j++)for(int i=0;i<4;i++)q+=texture(t,clamp((z+(vec2(i,j)/3.-.5)*s*.8)*px,px*.5,1.-px*.5));o=q/16.;}
- else if(art==4){float n=hash(floor((v/px+ort)/s)+.5)+hash(floor((v/px+ort)/s)+17.3)-1.;o=vec4(clamp(c.rgb+n*w*c.a,vec3(0),vec3(c.a)),c.a);}
+ else if(art==4||art==6){vec2 z=floor((v/px+ort)/s);vec3 n=vec3(norm(z));if(art==6)n=vec3(n.r,norm(z+71.7),norm(z+143.1));o=vec4(clamp(c.rgb+n*w*c.a,vec3(0),vec3(c.a)),c.a);}
  else{vec4 b=texture(u,v);float a=b.a;o=c.a>0.?vec4(c.rgb/c.a*a,a):vec4(0);}}`; // 5: Farbe aus t, Deckung aus u
 let G;
 function bau(){
@@ -38,9 +39,16 @@ function gross(q,w,h){if(q.width===w&&q.height===h) return q;const c=leinen(w,h)
 const weich=(q,s)=>{if(s<.25) return q;const z=Math.min(1,9/s);return gross(gang(verkleinert(q,z),gauss(s*z),Math.ceil(s*z*2.6)+2),q.width,q.height)};
 const zug=(q,l,a)=>{const z=Math.min(1,90/l);return gross(gang(verkleinert(q,z),[{art:1,r:[Math.cos(a)*l*z,Math.sin(a)*l*z]}],Math.ceil(l*z/2)+2),q.width,q.height)};
 // q: Leinwand. voll: Einstellungsebene, der Umriss bleibt wie er ist. ohne: Motiv, das nicht in die Unschärfe laufen soll. ort: Ursprung des Fotos auf q
+const REIHE=['weich','laenge','mosaik','scharf','rausch'];
+export const schaerfeR=(f,B)=>f.radius>0?f.radius*B:Math.max(.6,B/2400);
+export const RAUSCHEN=.245; // Streuung bei voller Stärke, als Anteil des Tonumfangs
+// q: Leinwand. voll: Einstellungsebene, der Umriss bleibt wie er ist. ohne: Motiv, das nicht in die Unschärfe laufen soll. ort: Ursprung des Fotos auf q
+// f.folge: andere Reihenfolge, zum Beispiel aus Photoshop. Radien, Winkel und Rauschen sind an Photoshops eigenen Ergebnissen geeicht
 export function filtere(q,f,B,{voll=false,ohne=null,ort=[0,0]}={}){
-  let c=q;const unscharf=f.weich>0||f.laenge>0;
-  if(unscharf&&ohne){c=leinen(q.width,q.height);const x=c.getContext('2d');x.drawImage(q,0,0);x.globalCompositeOperation='destination-out';x.drawImage(ohne,0,0)}
-  if(f.weich>0) c=weich(c,f.weich*B);if(f.laenge>0) c=zug(c,Math.max(1,f.laenge*B),(f.winkel||0)*Math.PI/180);if(unscharf&&voll) c=gang(c,[{art:5}],1,q);
-  const o=[-ort[0],ort[1]];if(f.mosaik>0) c=gang(c,[{art:3,s:Math.max(1,f.mosaik*B),ort:o}],Math.ceil(f.mosaik*B)+2);if(f.scharf>0) c=gang(c,[{art:2,w:f.scharf/100}],1,weich(c,Math.max(.6,B/2400)));if(f.rausch>0) c=gang(c,[{art:4,s:Math.max(1,B/2200),w:f.rausch/100*.6,ort:o}],1);return c;
+  let c=q,frei=ohne;const o=[-ort[0],ort[1]],tu={
+    unscharf(r){if(frei){const t=leinen(q.width,q.height),x=t.getContext('2d');x.drawImage(c,0,0);x.globalCompositeOperation='destination-out';x.drawImage(frei,0,0);c=t;frei=null}c=r();if(voll) c=gang(c,[{art:5}],1,q)},
+    weich(){tu.unscharf(()=>weich(c,f.weich*B))},laenge(){tu.unscharf(()=>zug(c,Math.max(1,f.laenge*B),(f.winkel||0)*Math.PI/180))},
+    mosaik(){c=gang(c,[{art:3,s:Math.max(1,f.mosaik*B),ort:o}],Math.ceil(f.mosaik*B)+2)},scharf(){const r=schaerfeR(f,B);c=gang(c,[{art:2,w:f.scharf/100,s:1+(f.schwelle||0)}],1,weich(c,Math.sqrt(r*r+.2)))},
+    rausch(){c=gang(c,[{art:f.bunt?6:4,s:Math.max(1,B/2200),w:f.rausch/100*RAUSCHEN,ort:o}],1)}};
+  for(const k of f.folge||REIHE) if(f[k]>0&&REIHE.includes(k)) tu[k]();return c;
 }

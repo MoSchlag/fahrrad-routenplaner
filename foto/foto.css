@@ -127,3 +127,4 @@ body.lr{--g0:#3e3e40;--g1:#4b4b4e;--g2:#5b5b5f;--g3:#747479;--t:#f5f5f5;--t2:#d3
 .eintrag.innen{margin-left:18px}.eintrag.schnitt button:first-child::before{content:"↳ "}.eintrag span:first-child{flex:1;align-self:center;font-size:13.5px}
 ::placeholder{color:#c6c6cb;opacity:1}
 #regler .reihen button{white-space:normal;text-align:left;height:auto}
+label.haken{display:block}label.haken[hidden]{display:none}label.haken input{display:inline-block;width:auto;margin:0 6px 0 0;vertical-align:-1px}
