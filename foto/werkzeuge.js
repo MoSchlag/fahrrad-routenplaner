@@ -6,7 +6,7 @@ import {BAHNEN,KRUMM,FORMEN,neueForm as neueGestalt,knoten,normiere,verzerrt,ger
 import {istBahn,MUSTER,EFFEKT,satz,setze,aendereText,gibts,findeSchrift,hatFx,fxRand,skaliereFx} from './effekte.js';
 import {Palette,gesichtname,lichtstand} from './palette.js';
 import {gesichterIn,kasten as gkasten,VORGABE as GVORGABE} from './gesicht.js';
-import {FILTER,FARBFILTER,neuerTonwert,schaerfeR,hatFilter} from './filter.js';
+import {FILTER,FARBFILTER,neuerTonwert,neueBalance,neuesSW,schaerfeR,hatFilter} from './filter.js';
 import {kette,brauchtFrei,umfang,neueKurven,legeEbenen,hatHinter,ebenenmass,MISCHEN,MISCHEN_MEHR,ARTEN,EINSTELLUNG,istVoll,ebenenname,ordne,schiebe,mitglieder,raeumeSmart} from './ebenen.js';
 import {entferne} from './entfernen.js';
 import {mitStil,istStil} from './ordnung.js';
@@ -207,11 +207,14 @@ export class Labor{
   // ---- Farbkorrekturen, die nur diese Ebene ändern
   farbfilter(e){
     const F=e.filter||{},schalt=(k,bau)=>()=>{if(F[k]) delete e.filter[k];else (e.filter??={})[k]=bau();this.fest();this.panel()},kanaele=()=>this.reihe(...[['rgb','Alle'],['r','Rot'],['g','Grün'],['b','Blau']].map(([k,t])=>this.knopf(t,()=>{this.kanal=k;this.panel()},{an:this.kanal===k}))),
-      r=[el('p',{className:'klein gruppe',textContent:'Farbe, nur diese Ebene'}),this.reihe(this.knopf('Tonwertkorrektur als Filter',schalt('tonwert',neuerTonwert),{an:!!F.tonwert}),this.knopf('Gradationskurve als Filter',schalt('kurven',neueKurven),{an:!!F.kurven}),this.knopf('Farbton/Sättigung als Filter',schalt('farbton',()=>({h:0,s:0,l:0})),{an:!!F.farbton}))];
+      r=[el('p',{className:'klein gruppe',textContent:'Farbe, nur diese Ebene'}),this.reihe(this.knopf('Tonwertkorrektur als Filter',schalt('tonwert',neuerTonwert),{an:!!F.tonwert}),this.knopf('Gradationskurve als Filter',schalt('kurven',neueKurven),{an:!!F.kurven}),this.knopf('Farbton/Sättigung als Filter',schalt('farbton',()=>({h:0,s:0,l:0})),{an:!!F.farbton}),this.knopf('Farbbalance als Filter',schalt('balance',neueBalance),{an:!!F.balance}),this.knopf('Schwarzweiß als Filter',schalt('sw',neuesSW),{an:!!F.sw}))];
     if(F.tonwert||F.kurven) r.push(kanaele());
     if(F.tonwert){const T=F.tonwert[this.kanal],z=(t,i,a,b,s,g)=>this.schieber(t,T[i],a,b,s,g,v=>{T[i]=v;if(i===0) T[2]=Math.max(T[2],v+2);if(i===2) T[0]=Math.min(T[0],v-2)});r.push(z('Schwarz',0,0,253,1,0),z('Mitten',1,.1,5,.01,1),z('Weiß',2,2,255,1,255),z('Ausgabe dunkel',3,0,255,1,0),z('Ausgabe hell',4,0,255,1,255))}
     if(F.kurven) r.push(this.kurvenfeld(()=>e.filter.kurven));
-    if(F.farbton){const t=F.farbton;r.push(this.reihe(this.knopf('Einfärben',()=>{if(t.farb){delete t.farb;t.h=t.s=0}else Object.assign(t,{farb:true,h:35,s:25});this.fest();this.panel()},{an:!!t.farb})),this.schieber('Farbton',t.h,t.farb?0:-180,t.farb?360:180,1,t.farb?35:0,v=>t.h=v),this.schieber('Sättigung',t.s,t.farb?0:-100,100,1,t.farb?25:0,v=>t.s=v),this.schieber('Helligkeit',t.l,-100,100,1,0,v=>t.l=v))}return r;
+    if(F.farbton){const t=F.farbton;r.push(this.reihe(this.knopf('Einfärben',()=>{if(t.farb){delete t.farb;t.h=t.s=0}else Object.assign(t,{farb:true,h:35,s:25});this.fest();this.panel()},{an:!!t.farb})),this.schieber('Farbton',t.h,t.farb?0:-180,t.farb?360:180,1,t.farb?35:0,v=>t.h=v),this.schieber('Sättigung',t.s,t.farb?0:-100,100,1,t.farb?25:0,v=>t.s=v),this.schieber('Helligkeit',t.l,-100,100,1,0,v=>t.l=v))}
+    if(F.balance){const t=F.balance,b=this.balteil??='m',q=t[b];r.push(this.reihe(...[['s','Tiefen'],['m','Mitten'],['h','Lichter']].map(([k,n])=>this.knopf(n,()=>{this.balteil=k;this.panel()},{an:b===k})),this.knopf('Helligkeit erhalten',()=>{t.l=!t.l;this.fest();this.panel()},{an:!!t.l})),...['Cyan – Rot','Magenta – Grün','Gelb – Blau'].map((n,i)=>this.schieber(n,q[i],-100,100,1,0,v=>q[i]=v)))}
+    if(F.sw){const t=F.sw,w=neuesSW().w,f=this.farbfeld(t,'ton','Farbe der Tönung');r.push(...['Rottöne','Gelbtöne','Grüntöne','Cyantöne','Blautöne','Magentatöne'].map((n,i)=>this.schieber(n,t.w[i],-200,300,1,w[i],v=>t.w[i]=v)),this.reihe(this.knopf('Tönen',()=>{if(t.ton) delete t.ton;else t.ton='#e1d3b3';this.fest();this.panel()},{an:!!t.ton}),...(t.ton?[f]:[])))}
+    return r;
   }
   // ---- Selektive Farbkorrektur und Farb-Lookup in einer Einstellungsebene
   farbzusatz(e,neu){

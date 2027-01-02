@@ -1,9 +1,10 @@
 // Filter für Ebenen: weich, scharf, Bewegung, Mosaik, Rauschen. e.filter, Längen als Anteil der Bildbreite.
 export const FILTER={weich:['Weichzeichnen',0,8,.02],scharf:['Scharfzeichnen',0,300,1],laenge:['Bewegungsunschärfe',0,15,.05],mosaik:['Mosaik',0,15,.05],rausch:['Rauschen',0,100,1],kasten:['Gleichmäßig weich',0,8,.02],dreh:['Drehunschärfe',0,60,.5],hochpass:['Hochpass',0,5,.01],praeg:['Prägung',0,2,.01]};
-const REIHE=['tonwert','kurven','farbton','weich','kasten','laenge','dreh','mosaik','scharf','hochpass','praeg','rausch'];
+const REIHE=['tonwert','kurven','farbton','balance','sw','weich','kasten','laenge','dreh','mosaik','scharf','hochpass','praeg','rausch'];
 export const istUnscharf=f=>!!f&&['weich','kasten','laenge','dreh'].some(k=>f[k]>0);
-// Farbkorrekturen als Filter: kurven, tonwert {rgb,r,g,b: [Schwarz, Gamma, Weiß, Ausgabe dunkel, Ausgabe hell]}, farbton {h,s,l,farb}
-export const FARBFILTER=['tonwert','kurven','farbton'],neuerTonwert=()=>Object.fromEntries(['rgb','r','g','b'].map(k=>[k,[0,1,255,0,255]]));
+// Farbkorrekturen als Filter: kurven, tonwert {rgb,r,g,b: [Schwarz, Gamma, Weiß, Ausgabe dunkel, Ausgabe hell]}, farbton {h,s,l,farb},
+// balance {s,m,h: [Cyan–Rot, Magenta–Grün, Gelb–Blau] für Tiefen, Mitten, Lichter, l: Helligkeit erhalten}, sw {w: [Rot, Gelb, Grün, Cyan, Blau, Magenta], ton}
+export const FARBFILTER=['tonwert','kurven','farbton','balance','sw'],neueBalance=()=>({s:[0,0,0],m:[0,0,0],h:[0,0,0],l:true}),neuesSW=()=>({w:[40,60,40,60,20,80]}),neuerTonwert=()=>Object.fromEntries(['rgb','r','g','b'].map(k=>[k,[0,1,255,0,255]]));
 const an=(f,k)=>FARBFILTER.includes(k)?!!f[k]:f[k]>0;
 export const filterDa=e=>!!e.filter&&REIHE.some(k=>an(e.filter,k)); // auch wenn er ausgeschaltet ist
 export const hatFilter=e=>!!e.filter&&!e.filter.aus&&REIHE.some(k=>an(e.filter,k));
@@ -13,6 +14,8 @@ in vec2 p;out vec2 v;void main(){v=p;gl_Position=vec4(p*2.-1.,0,1);}`,FS=`#versi
 precision highp float;in vec2 v;out vec4 o;uniform sampler2D t,u;uniform int art;uniform vec2 px,r,ort;uniform float s,w;uniform vec4 Q[8];
 float rampe(float x,vec4 q){return (x<q.x?0.:x<q.y?(x-q.x)/(q.y-q.x):1.)*(x>q.w?0.:x>q.z?(q.w-x)/(q.w-q.z):1.);}
 float hash(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
+// Farbe auf eine bestimmte Helligkeit bringen, ohne aus dem Farbraum zu laufen
+vec3 aufhell(vec3 c,float l){const vec3 g=vec3(.3,.59,.11);c+=l-dot(c,g);float m=dot(c,g),a=min(c.r,min(c.g,c.b)),b=max(c.r,max(c.g,c.b));if(a<0.)c=m+(c-m)*m/max(m-a,1e-5);if(b>1.)c=m+(c-m)*(1.-m)/max(b-m,1e-5);return c;}
 float norm(vec2 z){return sqrt(-2.*log(max(1e-5,hash(z+.5))))*cos(6.2832*hash(z+17.3));}
 void main(){vec4 c=texture(t,v);
  if(art==0){float g=1.;int n=int(min(48.,ceil(s*2.6)));for(int i=1;i<=n;i++){float k=exp(-float(i*i)/(2.*s*s));c+=(texture(t,v+r*px*float(i))+texture(t,v-r*px*float(i)))*k;g+=2.*k;}o=c/g;}
@@ -31,6 +34,9 @@ void main(){vec4 c=texture(t,v);
   vec3 n=l+min(s,1.)*(clamp(abs(mod(h+vec3(0,4,2),6.)-3.)-1.,0.,1.)-.5)*(1.-abs(2.*l-1.));
   if(Q[0].w<.5){float S=Q[0].y;if(S<0.)n=l+(n-l)*(1.+S);else if(S>0.&&s>0.){float t=S+s>=1.?s:1.-S;n+=(n-l)*(1./max(t,1e-3)-1.);}}
   n=clamp(n,0.,1.);n=Q[0].z<0.?n*(1.+Q[0].z):n+(1.-n)*Q[0].z;o=vec4(clamp(n,0.,1.)*c.a,c.a);}
+ else if(art==13){vec3 k=c.a>0.?c.rgb/c.a:vec3(0),n=k+.3*(Q[0].xyz*(1.-k)*(1.-k)*min(vec3(1),k*6.)+Q[1].xyz*2.*k*(1.-k)+Q[2].xyz*k*k*min(vec3(1),(1.-k)*6.));n=clamp(n,0.,1.);if(Q[0].w>.5)n=aufhell(n,dot(k,vec3(.3,.59,.11)));o=vec4(clamp(n,0.,1.)*c.a,c.a);}
+ else if(art==14){vec3 k=c.a>0.?c.rgb/c.a:vec3(0);float a=max(k.r,max(k.g,k.b)),b=min(k.r,min(k.g,k.b)),m=k.r+k.g+k.b-a-b,e,z;e=a==k.r?Q[0].x:a==k.g?Q[0].z:Q[1].x;z=b==k.b?Q[0].y:b==k.r?Q[0].w:Q[1].y;
+  float g=clamp(b+(m-b)*z+(a-m)*e,0.,1.);o=vec4((Q[2].w>.5?clamp(aufhell(Q[2].xyz,g),0.,1.):vec3(g))*c.a,c.a);}
  else if(art>=19){vec4 b=texture(u,v);c*=w;vec3 S=c.a>0.?c.rgb/c.a:vec3(0),D=b.a>0.?b.rgb/b.a:vec3(0),m=S;
   if(s>1.5){vec3 g=vec3(.3,.59,.11);vec3 x=S*255.,y=D*255.;float k=rampe(dot(x,g),Q[0])*rampe(x.r,Q[2])*rampe(x.g,Q[4])*rampe(x.b,Q[6]);if(b.a>0.)k*=mix(1.,rampe(dot(y,g),Q[1])*rampe(y.r,Q[3])*rampe(y.g,Q[5])*rampe(y.b,Q[7]),b.a);c*=k;}
   if(art==19){o=c;return;}
@@ -82,6 +88,8 @@ export function filtere(q,f,B,{voll=false,ohne=null,ort=[0,0],H=q.height,maske=n
     hochpass(){c=gang(c,[{art:9}],1,weich(c,Math.max(.3,f.hochpass*B)))},praeg(){const d=f.praeg*B/2,a=(f.praegwinkel??135)*Math.PI/180;c=gang(c,[{art:10,r:[Math.cos(a)*d,Math.sin(a)*d],w:(f.praegkraft??100)/100}],Math.ceil(d)+2)},
     tonwert(){const T=f.tonwert,L=['rgb','r','g','b'].map(k=>T[k]);c=gang(c,[{art:11,q:[...L.flatMap(t=>[t[0]/255,t[2]/255,t[3]/255,t[4]/255]),...L.map(t=>Math.max(.05,t[1])),...Array(12).fill(0)]}],0)},
     farbton(){const t=f.farbton;c=gang(c,[{art:12,q:[t.h||0,(t.s||0)/100,(t.l||0)/100,t.farb?1:0,...Array(28).fill(0)]}],0)},
+    balance(){const t=f.balance,v=a=>a.map(x=>x/100);c=gang(c,[{art:13,q:[...v(t.s),t.l?1:0,...v(t.m),0,...v(t.h),...Array(21).fill(0)]}],0)},
+    sw(){const t=f.sw,w=t.w.map(x=>x/100),T=t.ton?[1,3,5].map(i=>parseInt(t.ton.slice(i,i+2),16)/255):[0,0,0];c=gang(c,[{art:14,q:[...w.slice(0,4),w[4],w[5],0,0,...T,t.ton?1:0,...Array(20).fill(0)]}],0)},
     kurven(){if(faerbe){const z=leinen(q.width,q.height);faerbe(c,z,{kurven:f.kurven});c=z}},
     mosaik(){c=gang(c,[{art:3,s:Math.max(1,f.mosaik*B),ort:o}],Math.ceil(f.mosaik*B)+2)},scharf(){const r=schaerfeR(f,B);c=gang(c,[{art:2,w:f.scharf/100,s:1+(f.schwelle||0)}],1,weich(c,Math.sqrt(r*r+.2)))},
     rausch(){c=gang(c,[{art:f.bunt?6:4,s:Math.max(1,B/2200),w:f.rausch/100*RAUSCHEN,ort:o}],1)}};
